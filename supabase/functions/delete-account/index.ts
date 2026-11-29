@@ -1,9 +1,8 @@
 // Closes the caller's account: removes the Potluck calendar from a linked Google
-// account (while its token still exists; 502 calendar_provider_error when Google
-// cannot be reached, so nothing is closed and the person can try again), tombstones
-// their data with delete_my_account() (as the caller, so the RPC's own checks
-// apply), then soft deletes the auth user so profile foreign keys and shared
-// ledgers stay intact. Avatar files are removed too.
+// account while its token still exists (best effort: closing never waits on
+// Google), tombstones their data with delete_my_account() (as the caller, so the
+// RPC's own checks apply), then soft deletes the auth user so profile foreign keys
+// and shared ledgers stay intact. Avatar files are removed too.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { adminClient } from '../_shared/admin.ts'
 import { googleFromEnv } from '../_shared/calendar/google.ts'
@@ -37,8 +36,10 @@ Deno.serve(async (req) => {
     .eq('user_id', uid)
   const provider = googleFromEnv(Deno.env.toObject())
   for (const link of links ?? []) {
-    if (!(await dropConnection(admin, provider, link))) {
-      return json({ error: 'calendar_provider_error' }, 502)
+    // A link Google could not be reached for is dropped by delete_my_account below, and the
+    // calendar stays in the person's Google account for them to delete (docs/security.md).
+    if (!(await dropConnection(admin, provider, link).catch(() => false))) {
+      console.error(`delete-account: Potluck calendar of ${link.id} left in Google`)
     }
   }
 

@@ -935,7 +935,7 @@ sequenceDiagram
   W->>E: POST /functions/v1/delete-account (Authorization: user JWT)
   E->>E: gateway verify_jwt, then auth.getUser()
   E->>DB: read as the user (check_request), then the linked calendar accounts
-  E->>E: each link: delete the Potluck calendar in Google, revoke, drop the row<br/>(Google unreachable: 502 calendar_provider_error, stop)
+  E->>E: each link: delete the Potluck calendar in Google, revoke, drop the row<br/>(Google unreachable: leave the calendar, go on)
   E->>DB: rpc delete_my_account() as the user
   DB->>DB: lock the row of every group the user is in, in id order
   DB->>DB: owned groups: hand to oldest active admin, else oldest active member,<br/>delete the group if nobody else active is left

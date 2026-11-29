@@ -245,20 +245,4 @@ describe('MePage', () => {
     )
     expect(authCallsTo('signOut')).toHaveLength(0)
   })
-
-  it('says the Potluck calendar is still in Google when closing could not remove it', async () => {
-    db().respond('functions:delete-account', {
-      error: {
-        message: 'non-2xx',
-        context: { json: async () => ({ error: 'calendar_provider_error' }) },
-      },
-    })
-    renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: t('account.delete.title') }))
-    const dialog = await screen.findByRole('dialog', { name: t('account.delete.title') })
-    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'DELETE' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: t('account.delete.submit') }))
-    expect(await screen.findByText(t('settings.calendar.errors.unreachable'))).toBeVisible()
-    expect(authCallsTo('signOut')).toHaveLength(0)
-  })
 })

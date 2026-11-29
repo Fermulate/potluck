@@ -225,9 +225,8 @@ export function isFlagOn(config: AppConfig | undefined, key: string): boolean {
 
 /**
  * Closes the account: the `delete-account` edge function removes the Potluck calendar of a linked
- * Google account, tombstones the profile as the caller, then removes the auth user. Sign out
- * afterwards. Throws the function's code, e.g. `calendar_provider_error` while Google cannot be
- * reached (nothing is closed then).
+ * Google account (best effort), tombstones the profile as the caller, then removes the auth user.
+ * Sign out afterwards. Throws the function's error code.
  */
 export async function deleteMyAccount(client: PotluckClient) {
   await invokeWithCodes(client, 'delete-account', {})

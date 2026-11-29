@@ -58,7 +58,7 @@ import { useUnreadCount } from '@/features/notifications/use-notifications'
 import { copyText } from '@/features/invites/share'
 import { signOut, useUserId } from '@/lib/auth'
 import { docsUrl, REPORT_PROBLEM_URL } from '@/lib/docs'
-import { errorCode, errorMessage } from '@/lib/errors'
+import { errorMessage } from '@/lib/errors'
 import { detectTimezone } from '@/lib/locale'
 import { avatarSrc, useMyProfile } from '@/lib/queries'
 import { supabase, supabaseUrl } from '@/lib/supabase'
@@ -382,12 +382,7 @@ function DeleteAccount() {
       toast.success(t('account.delete.done'))
       await navigate({ to: '/', replace: true })
     } catch (error) {
-      // A linked Google account whose Potluck calendar could not be deleted: nothing was closed.
-      toast.error(
-        errorCode(error) === 'calendar_provider_error'
-          ? t('settings.calendar.errors.unreachable')
-          : errorMessage(error),
-      )
+      toast.error(errorMessage(error))
       setBusy(false)
     }
   }
