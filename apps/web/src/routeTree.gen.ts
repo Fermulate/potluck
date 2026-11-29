@@ -36,6 +36,7 @@ import { Route as AppFriendsFriendIdRouteImport } from './routes/_app/friends/$f
 import { Route as AppGroupsIndexRouteImport } from './routes/_app/groups/index'
 import { Route as AppGroupsGroupIdRouteImport } from './routes/_app/groups/$groupId'
 import { Route as AppMeIndexRouteImport } from './routes/_app/me/index'
+import { Route as AppMeCalendarRouteImport } from './routes/_app/me/calendar'
 import { Route as AppNewExpenseRouteImport } from './routes/_app/new/expense'
 import { Route as AppNewPlanRouteImport } from './routes/_app/new/plan'
 import { Route as AppNewSettleRouteImport } from './routes/_app/new/settle'
@@ -189,6 +190,11 @@ const AppMeIndexRoute = AppMeIndexRouteImport.update({
   path: '/me/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppMeCalendarRoute = AppMeCalendarRouteImport.update({
+  id: '/me/calendar',
+  path: '/me/calendar',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppNewExpenseRoute = AppNewExpenseRouteImport.update({
   id: '/new/expense',
   path: '/new/expense',
@@ -308,6 +314,7 @@ export interface FileRoutesByFullPath {
   '/expenses/$expenseId': typeof AppExpensesExpenseIdRoute
   '/friends/$friendId': typeof AppFriendsFriendIdRoute
   '/groups/$groupId': typeof AppGroupsGroupIdRouteWithChildren
+  '/me/calendar': typeof AppMeCalendarRoute
   '/new/expense': typeof AppNewExpenseRoute
   '/new/plan': typeof AppNewPlanRoute
   '/new/settle': typeof AppNewSettleRoute
@@ -353,6 +360,7 @@ export interface FileRoutesByTo {
   '/p/$code': typeof PCodeRoute
   '/expenses/$expenseId': typeof AppExpensesExpenseIdRoute
   '/friends/$friendId': typeof AppFriendsFriendIdRoute
+  '/me/calendar': typeof AppMeCalendarRoute
   '/new/expense': typeof AppNewExpenseRoute
   '/new/plan': typeof AppNewPlanRoute
   '/new/settle': typeof AppNewSettleRoute
@@ -401,6 +409,7 @@ export interface FileRoutesById {
   '/_app/expenses/$expenseId': typeof AppExpensesExpenseIdRoute
   '/_app/friends/$friendId': typeof AppFriendsFriendIdRoute
   '/_app/groups/$groupId': typeof AppGroupsGroupIdRouteWithChildren
+  '/_app/me/calendar': typeof AppMeCalendarRoute
   '/_app/new/expense': typeof AppNewExpenseRoute
   '/_app/new/plan': typeof AppNewPlanRoute
   '/_app/new/settle': typeof AppNewSettleRoute
@@ -449,6 +458,7 @@ export interface FileRouteTypes {
     | '/expenses/$expenseId'
     | '/friends/$friendId'
     | '/groups/$groupId'
+    | '/me/calendar'
     | '/new/expense'
     | '/new/plan'
     | '/new/settle'
@@ -494,6 +504,7 @@ export interface FileRouteTypes {
     | '/p/$code'
     | '/expenses/$expenseId'
     | '/friends/$friendId'
+    | '/me/calendar'
     | '/new/expense'
     | '/new/plan'
     | '/new/settle'
@@ -541,6 +552,7 @@ export interface FileRouteTypes {
     | '/_app/expenses/$expenseId'
     | '/_app/friends/$friendId'
     | '/_app/groups/$groupId'
+    | '/_app/me/calendar'
     | '/_app/new/expense'
     | '/_app/new/plan'
     | '/_app/new/settle'
@@ -774,6 +786,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMeIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/me/calendar': {
+      id: '/_app/me/calendar'
+      path: '/me/calendar'
+      fullPath: '/me/calendar'
+      preLoaderRoute: typeof AppMeCalendarRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/new/expense': {
       id: '/_app/new/expense'
       path: '/new/expense'
@@ -939,6 +958,7 @@ interface AppRouteChildren {
   AppExpensesExpenseIdRoute: typeof AppExpensesExpenseIdRoute
   AppFriendsFriendIdRoute: typeof AppFriendsFriendIdRoute
   AppGroupsGroupIdRoute: typeof AppGroupsGroupIdRouteWithChildren
+  AppMeCalendarRoute: typeof AppMeCalendarRoute
   AppNewExpenseRoute: typeof AppNewExpenseRoute
   AppNewPlanRoute: typeof AppNewPlanRoute
   AppNewSettleRoute: typeof AppNewSettleRoute
@@ -962,6 +982,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppExpensesExpenseIdRoute: AppExpensesExpenseIdRoute,
   AppFriendsFriendIdRoute: AppFriendsFriendIdRoute,
   AppGroupsGroupIdRoute: AppGroupsGroupIdRouteWithChildren,
+  AppMeCalendarRoute: AppMeCalendarRoute,
   AppNewExpenseRoute: AppNewExpenseRoute,
   AppNewPlanRoute: AppNewPlanRoute,
   AppNewSettleRoute: AppNewSettleRoute,

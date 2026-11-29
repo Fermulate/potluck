@@ -37,6 +37,7 @@ export const help = {
     bestTimes: 'Comment les meilleurs horaires sont choisis',
     lockIn: 'Ce que fait le calage',
     calendarFeed: 'Comment marche le flux de calendrier',
+    googleCalendar: 'Comment marche la synchronisation avec Google Agenda',
     push: 'Configurer le push',
     deleteAccount: 'Ce qui arrive à tes groupes',
     twoFactor: 'Comment marche la connexion en deux étapes',

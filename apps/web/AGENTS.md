@@ -18,6 +18,8 @@ Per-feature notes (payers and refunds, repeating expenses, language, two-step si
   a validator returns every key, `undefined` when dropped, or the raw value shows through),
   no feature imports beyond the screen. A `loader` may call `prefetch.<screen>()` from
   `src/lib/prefetch.ts` and must not await it.
+- `/me/calendar` is where Google's consent page returns (`?code&state` or `?error`); `src/lib/supabase.ts`
+  tells the Supabase client not to read that page's URL as a sign in.
 - `/a/$code` (guest links), `/poll` and `/p/$code` (quick polls) are signed out. `/` is prerendered
   (`prerender-landing.ts`): nothing on the landing page may touch `window` during render.
 - Server data goes through `@potluck/api` functions and `queryOptions`; never `supabase.from()` in a component.

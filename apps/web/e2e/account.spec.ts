@@ -104,6 +104,9 @@ test('sign out everywhere ends every session', async ({ newUser, openAs }) => {
     .getByRole('button', { name: t('security.sessions.signOutAll') })
     .click()
   await expect(page).toHaveURL(/\/sign-in/)
+  await expect(
+    page.getByRole('button', { name: t('auth.signIn.submit'), exact: true }),
+  ).toBeVisible()
   expect((await user.client.auth.refreshSession()).error).not.toBeNull()
   await page.goto('/home')
   await expect(page).toHaveURL(/\/sign-in/)
@@ -136,6 +139,9 @@ test('a device left open leaves by itself after sign out everywhere, saying why'
   const laptop = await openAs(null)
   await signIn(laptop, user.email, user.password)
   await expect(laptop).toHaveURL(/\/home$/)
+  // The address changes before the screen's code has arrived. Leaving in that gap makes WebKit
+  // fail the import, the router reloads /home over it, and that reload cancels the goto.
+  await expect(laptop.getByRole('heading', { level: 1 })).toContainText(user.name)
   await laptop.goto('/me')
   await security(laptop)
     .getByRole('button', { name: t('security.sessions.signOutAll') })

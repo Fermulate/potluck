@@ -58,10 +58,17 @@ export async function clearRecoveryCodes(client: PotluckClient): Promise<number>
   return data ?? 0
 }
 
-/** POSTs to an edge function; a non 2xx answer with `{ error: code }` throws that code. */
-async function invokeWithCodes(client: PotluckClient, name: string, body: object): Promise<void> {
-  const { error } = await client.functions.invoke(name, { method: 'POST', body })
-  if (!error) return
+/**
+ * POSTs to an edge function and returns its JSON answer; a non 2xx answer with `{ error: code }`
+ * throws that code.
+ */
+export async function invokeWithCodes<T = unknown>(
+  client: PotluckClient,
+  name: string,
+  body: object,
+): Promise<T> {
+  const { data, error } = await client.functions.invoke(name, { method: 'POST', body })
+  if (!error) return data as T
   // A non 2xx answer carries the fetch response; its JSON body names the problem.
   const response = (error as { context?: { json?: unknown } }).context
   if (typeof response?.json === 'function') {

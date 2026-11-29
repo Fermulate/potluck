@@ -1,4 +1,5 @@
-// RFC 5545 text helpers. No Deno APIs, so the tests run under Node too.
+// RFC 5545 rendering of the calendar feed. No Deno APIs, so the tests run under Node too.
+import type { CalendarEntry } from '../_shared/calendar/entries.ts'
 
 /** Escapes a TEXT value. CRLF and bare CR count as line breaks, like LF. */
 export function escapeText(value: string): string {
@@ -35,17 +36,42 @@ export function fold(line: string): string {
   return out.join('\r\n')
 }
 
-export interface FeedMembership {
-  group_id: string
-  groups: { deleted_at: string | null } | { deleted_at: string | null }[] | null
+function stamp(iso: string): string {
+  return new Date(iso)
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d{3}/, '')
 }
 
-/** Groups whose plans go in the feed: every group the owner is in, except deleted ones. */
-export function liveGroupIds(memberships: readonly FeedMembership[]): string[] {
-  return memberships
-    .filter((m) => {
-      const group = Array.isArray(m.groups) ? m.groups[0] : m.groups
-      return !!group && !group.deleted_at
-    })
-    .map((m) => m.group_id)
+/** The whole VCALENDAR for a user's entries (see _shared/calendar/entries.ts for which). */
+export function renderFeed(entries: readonly CalendarEntry[], now: Date): string {
+  const dtstamp = stamp(now.toISOString())
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Potluck//Plans//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'X-WR-CALNAME:Potluck',
+    'REFRESH-INTERVAL;VALUE=DURATION:PT1H',
+  ]
+  for (const e of entries) {
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${e.id}@potluck`,
+      `DTSTAMP:${dtstamp}`,
+      `LAST-MODIFIED:${stamp(e.updatedAt)}`,
+      `DTSTART:${stamp(e.start)}`,
+      `DTEND:${stamp(e.end)}`,
+      `SUMMARY:${escapeText(e.title)}`,
+      `STATUS:${e.status.toUpperCase()}`,
+      `URL:${e.url}`,
+    )
+    const description = [e.description, e.groupLine].filter(Boolean).join('\n')
+    lines.push(`DESCRIPTION:${escapeText(description)}`)
+    if (e.location) lines.push(`LOCATION:${escapeText(e.location)}`)
+    lines.push('END:VEVENT')
+  }
+  lines.push('END:VCALENDAR')
+  return lines.map(fold).join('\r\n') + '\r\n'
 }

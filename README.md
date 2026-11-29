@@ -24,7 +24,7 @@ Live at https://potluck.fermulate.com (user guide at https://docs.potluck.fermul
 - Live heatmap as friends fill it in
 - Ranked best times, with who can and cannot make each one
 - Lock in a time, RSVP, and get reminders the day before
-- Personal calendar feed (`.ics`) for every plan you are part of
+- Your plans in your calendar: Google Calendar sync (a Potluck calendar kept up to date, once the OAuth app is set up), and a personal `.ics` feed for Apple Calendar, Outlook and the rest
 - Quick polls: share an availability link that up to 15 people answer without an account
 
 **Everywhere**

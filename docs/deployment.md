@@ -90,15 +90,31 @@ npx supabase secrets set --project-ref <ref> \
   APP_URL=https://potluck.fermulate.com
 ```
 
-| Secret              | Read by                               | Notes                                                                                          |
-| ------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `VAPID_PUBLIC_KEY`  | `notify`                              | same value as the `VITE_VAPID_PUBLIC_KEY` variable                                             |
-| `VAPID_PRIVATE_KEY` | `notify`                              | without the key pair `notify` answers `{ skipped: 'vapid_not_configured' }`                    |
-| `VAPID_SUBJECT`     | `notify`                              | a `mailto:` or https URL for push services to contact. Defaults to `APP_URL`                   |
-| `EDGE_SECRET`       | `notify`, `fx-sync`, `receipts-sweep` | shared with the database. Must equal the Vault `edge_secret`                                   |
-| `APP_URL`           | `notify`, `ics-feed`                  | base for links in push messages and calendar events. Defaults to https://potluck.fermulate.com |
+| Secret                          | Read by                                                   | Notes                                                                                                                                                                  |
+| ------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VAPID_PUBLIC_KEY`              | `notify`                                                  | same value as the `VITE_VAPID_PUBLIC_KEY` variable                                                                                                                     |
+| `VAPID_PRIVATE_KEY`             | `notify`                                                  | without the key pair `notify` answers `{ skipped: 'vapid_not_configured' }`                                                                                            |
+| `VAPID_SUBJECT`                 | `notify`                                                  | a `mailto:` or https URL for push services to contact. Defaults to `APP_URL`                                                                                           |
+| `EDGE_SECRET`                   | `notify`, `fx-sync`, `receipts-sweep`, `calendar-sync`    | shared with the database. Must equal the Vault `edge_secret`                                                                                                           |
+| `APP_URL`                       | `notify`, `ics-feed`, `calendar-connect`, `calendar-sync` | base for links in push messages and calendar events, and the OAuth redirect `APP_URL/me/calendar`. Defaults to https://potluck.fermulate.com                           |
+| `GOOGLE_CALENDAR_CLIENT_ID`     | `calendar-connect`, `calendar-sync`, `delete-account`     | Google Calendar sync. Without it and the secret, connecting answers `calendar_not_configured` and nothing is pushed. See [Google Calendar sync](#google-calendar-sync) |
+| `GOOGLE_CALENDAR_CLIENT_SECRET` | same                                                      | same                                                                                                                                                                   |
 
 `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are provided by the platform. Generate VAPID keys with `npx web-push generate-vapid-keys`.
+
+## Google Calendar sync
+
+Off until a person does all of this ([ADR 23](adr/0023-calendar-sync-to-google-and-feeds.md)). The `.ics` feed needs none of it.
+
+1. In the Google Cloud project that already holds Google sign in, enable the **Google Calendar API** (APIs and services, Library).
+2. On the OAuth consent screen (Google Auth Platform, Data access), add the scopes `openid`, `.../auth/userinfo.email` and `https://www.googleapis.com/auth/calendar.app.created`. The console labels each scope as non-sensitive, sensitive or restricted. If `calendar.app.created` shows as sensitive, submit the app for sensitive scope verification (no security assessment; Google asks for a demo video, the privacy policy and why the scope is needed). Until it is verified, add the people who test it as test users (at most 100), and they see an unverified app warning.
+3. Under Clients, create an OAuth client of type **Web application** (or add to the existing web client) with the authorized redirect URI `https://potluck.fermulate.com/me/calendar` (`APP_URL` plus `/me/calendar`; add `http://localhost:5173/me/calendar` on a separate test client for local work). PR previews cannot connect: their origins are not registered.
+4. Set the edge function secrets: `npx supabase secrets set --project-ref <ref> GOOGLE_CALENDAR_CLIENT_ID=... GOOGLE_CALENDAR_CLIENT_SECRET=...`. They never go in the repository or in GitHub.
+5. Check that the Vault entries `project_url` and `edge_secret` exist ([below](#vault-entries)): the `calendar-sync` cron reaches the function through them.
+6. Check that the user guide ([Fermulate/potluck-docs](https://github.com/Fermulate/potluck-docs)) has published the `## Google Calendar` section of its account page. The Help link on the Google Calendar row opens `/account/#google-calendar` (`apps/web/src/features/help/topics.ts`), and that row only shows once the flag is on.
+7. Turn it on in a migration: `update public.app_config set value = 'true' where key = 'google_calendar_sync';`, and keep it `false` in `supabase/seed.sql` so local stacks without a client keep the button hidden. Setting it back to `false` hides Connect and stops the cron; existing connections wait.
+
+Quotas: each sync run costs one token refresh, one calendar read and one call per changed plan. That stays inside the Calendar API's free quota and Supabase's free function invocations.
 
 ## Vault entries
 

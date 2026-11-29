@@ -205,16 +205,40 @@ export const settings = {
   calendar: {
     title: 'Calendar',
     feed: 'Calendar feed',
-    feedHint: 'Subscribe to your Potluck plans from any calendar app.',
+    feedHint:
+      'Subscribe from Apple Calendar, Outlook or any other calendar app. Changes show up the next time your app checks the feed.',
     copyFeed: 'Copy feed link',
     subscribe: 'Subscribe',
     resetFeed: 'Reset link',
     resetFeedHint: 'The old link stops working.',
-    connect: 'Connect a calendar',
-    connectHint: 'We only read when you are busy, never what you are doing.',
+    google: 'Google Calendar',
+    googleHint:
+      'Potluck adds a Potluck calendar to your Google account and keeps your plans in it up to date. It cannot see your other calendars.',
+    connectGoogle: 'Connect Google Calendar',
     connected: 'Connected',
+    connectedAs: 'Connected as {email}',
+    updatedAt: 'Updated {time}',
+    firstSync: 'Adding your plans now.',
+    reconnectHint:
+      'Google stopped letting Potluck in, so your plans are not updating. Connect again to fix it.',
+    reconnect: 'Reconnect',
     disconnect: 'Disconnect',
-    comingSoon: 'Coming soon',
+    disconnectTitle: 'Disconnect Google Calendar?',
+    disconnectHint:
+      'Potluck deletes its Potluck calendar from your Google account and stops updating it.',
+    disconnected: 'Google Calendar disconnected.',
+    connectedToast: 'Google Calendar connected. Your plans show up within a few minutes.',
+    connecting: 'Connecting Google Calendar',
+    errors: {
+      notConfigured: 'Google Calendar is not available right now.',
+      expired: 'That took too long. Try connecting again.',
+      scopeMissing:
+        'Potluck needs permission to manage its own calendar. Try again and leave that box ticked.',
+      denied: 'Google Calendar was not connected.',
+      failed: 'Google Calendar could not be connected. Try again in a minute.',
+      unreachable:
+        'Google could not be reached, so its Potluck calendar is still there. Try again in a minute.',
+    },
   },
   privacy: {
     title: 'Privacy',

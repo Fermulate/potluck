@@ -374,6 +374,33 @@ $$;
 ALTER FUNCTION "private"."blocked_pair"("people" "uuid"[], "fresh" "uuid"[]) OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "private"."calendar_connections_forget_secrets"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  delete from vault.secrets s
+  where s.id in (old.refresh_token_secret_id, old.access_token_secret_id);
+  return null;
+end;
+$$;
+
+
+ALTER FUNCTION "private"."calendar_connections_forget_secrets"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "private"."calendar_mark"("uids" "uuid"[]) RETURNS "void"
+    LANGUAGE "sql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  update public.calendar_connections c set sync_version = c.sync_version + 1
+  where c.user_id = any (uids);
+$$;
+
+
+ALTER FUNCTION "private"."calendar_mark"("uids" "uuid"[]) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "private"."can_manage_event"("eid" "uuid") RETURNS boolean
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO ''
@@ -1371,6 +1398,29 @@ $$;
 ALTER FUNCTION "private"."events_activity"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "private"."events_calendar_mark"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  gids uuid[];
+begin
+  gids := case tg_op
+    when 'INSERT' then array[new.group_id]
+    when 'DELETE' then array[old.group_id]
+    else array[old.group_id, new.group_id]
+  end;
+  perform private.calendar_mark(array(
+    select distinct m.user_id from public.group_members m where m.group_id = any (gids)
+  ));
+  return null;
+end;
+$$;
+
+
+ALTER FUNCTION "private"."events_calendar_mark"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "private"."events_notify"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -2277,6 +2327,22 @@ $$;
 
 
 ALTER FUNCTION "private"."groups_activity"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "private"."groups_calendar_mark"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  perform private.calendar_mark(array(
+    select m.user_id from public.group_members m where m.group_id = new.id
+  ));
+  return null;
+end;
+$$;
+
+
+ALTER FUNCTION "private"."groups_calendar_mark"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "private"."guard_group_currency"() RETURNS "trigger"
@@ -3679,6 +3745,20 @@ $$;
 ALTER FUNCTION "private"."profile_needs_account"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "private"."profiles_calendar_mark"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  perform private.calendar_mark(array[new.id]);
+  return null;
+end;
+$$;
+
+
+ALTER FUNCTION "private"."profiles_calendar_mark"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "private"."purge_deleted_groups"("keep" interval DEFAULT '30 days'::interval) RETURNS integer
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -4141,6 +4221,36 @@ $$;
 
 
 ALTER FUNCTION "private"."release_held_invites"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "private"."request_calendar_sync"() RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  if not coalesce(
+    (select c.value = 'true'::jsonb from public.app_config c where c.key = 'google_calendar_sync'),
+    false
+  ) then
+    return;
+  end if;
+  if exists (
+    select 1
+    from public.calendar_connections c
+    join public.profiles p on p.id = c.user_id and p.deleted_at is null
+    where c.status = 'active'
+      and c.sync_version > c.synced_version
+      and c.refresh_token_secret_id is not null
+      and (c.lease_until is null or c.lease_until < now())
+      and (c.retry_at is null or c.retry_at <= now())
+  ) then
+    perform private.invoke_edge_function('calendar-sync');
+  end if;
+end;
+$$;
+
+
+ALTER FUNCTION "private"."request_calendar_sync"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "private"."require_can_add_people"("gid" "uuid") RETURNS "public"."group_role"
@@ -5571,6 +5681,24 @@ $$;
 ALTER FUNCTION "private"."unsubscribe_token"("uid" "uuid", "category" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "private"."user_calendar_mark"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  perform private.calendar_mark(case tg_op
+    when 'INSERT' then array[new.user_id]
+    when 'DELETE' then array[old.user_id]
+    else array[old.user_id, new.user_id]
+  end);
+  return null;
+end;
+$$;
+
+
+ALTER FUNCTION "private"."user_calendar_mark"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "private"."user_time_zone"("uid" "uuid") RETURNS "text"
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO ''
@@ -5973,6 +6101,79 @@ $$;
 ALTER FUNCTION "public"."block_user"("user_id" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."calendar_connection_save"("target" "uuid", "provider" "text", "account_email" "text", "refresh_token" "text") RETURNS "uuid"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+#variable_conflict use_column
+declare
+  c public.calendar_connections;
+  sid uuid;
+begin
+  if coalesce(refresh_token, '') = '' then
+    raise exception using message = 'invalid_payload', detail = 'A refresh token is required', errcode = '22023';
+  end if;
+
+  insert into public.calendar_connections (user_id, provider, account_email)
+  values (target, calendar_connection_save.provider, calendar_connection_save.account_email)
+  on conflict (user_id, provider) do nothing;
+
+  select * into c from public.calendar_connections cc
+  where cc.user_id = target and cc.provider = calendar_connection_save.provider
+  for update;
+
+  if c.account_email is not null
+     and lower(c.account_email) is distinct from lower(calendar_connection_save.account_email) then
+    delete from public.calendar_sync_items i where i.connection_id = c.id;
+    c.calendar_id := null;
+  end if;
+
+  -- Replace the secret rather than update it, so a dangling secret id can never strand the token.
+  delete from vault.secrets s
+  where s.id = c.refresh_token_secret_id or s.name = 'calendar_refresh:' || c.id;
+  sid := vault.create_secret(calendar_connection_save.refresh_token, 'calendar_refresh:' || c.id);
+
+  update public.calendar_connections cc set
+    account_email = calendar_connection_save.account_email,
+    refresh_token_secret_id = sid,
+    calendar_id = c.calendar_id,
+    status = 'active',
+    failures = 0,
+    retry_at = null,
+    last_error = null,
+    lease_until = null,
+    sync_version = cc.sync_version + 1
+  where cc.id = c.id;
+
+  return c.id;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."calendar_connection_save"("target" "uuid", "provider" "text", "account_email" "text", "refresh_token" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_events_for"("target" "uuid", "since" timestamp with time zone) RETURNS TABLE("id" "uuid", "title" "text", "description" "text", "location" "text", "starts_at" timestamp with time zone, "ends_at" timestamp with time zone, "duration_minutes" integer, "timezone" "text", "status" "public"."event_status", "updated_at" timestamp with time zone, "group_name" "text", "rsvp" "public"."rsvp_status")
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select e.id, e.title, e.description, e.location, e.starts_at, e.ends_at, e.duration_minutes,
+         e.timezone, e.status, e.updated_at, g.name, r.status
+  from public.group_members m
+  join public.groups g on g.id = m.group_id and g.deleted_at is null
+  join public.events e on e.group_id = m.group_id
+  left join public.event_rsvps r on r.event_id = e.id and r.user_id = target
+  where m.user_id = target
+    and e.status in ('scheduled', 'done', 'cancelled')
+    and e.starts_at is not null
+    and e.starts_at >= since
+  order by e.starts_at, e.id;
+$$;
+
+
+ALTER FUNCTION "public"."calendar_events_for"("target" "uuid", "since" timestamp with time zone) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."calendar_feed_token"("rotate" boolean DEFAULT false) RETURNS "text"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -6000,6 +6201,90 @@ $$;
 
 
 ALTER FUNCTION "public"."calendar_feed_token"("rotate" boolean) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_refresh_token"("connection" "uuid") RETURNS "text"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select s.decrypted_secret
+  from public.calendar_connections c
+  join vault.decrypted_secrets s on s.id = c.refresh_token_secret_id
+  where c.id = connection;
+$$;
+
+
+ALTER FUNCTION "public"."calendar_refresh_token"("connection" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_sync_claim"("max_count" integer DEFAULT 20) RETURNS TABLE("id" "uuid", "user_id" "uuid", "calendar_id" "text", "created_at" timestamp with time zone, "sync_version" bigint, "timezone" "text", "locale" "text")
+    LANGUAGE "sql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  with picked as (
+    select c.id
+    from public.calendar_connections c
+    join public.profiles p on p.id = c.user_id
+    where c.status = 'active'
+      and c.sync_version > c.synced_version
+      and c.refresh_token_secret_id is not null
+      and (c.lease_until is null or c.lease_until < now())
+      and (c.retry_at is null or c.retry_at <= now())
+      and p.deleted_at is null
+    order by c.last_synced_at nulls first, c.id
+    limit greatest(1, least(max_count, 100))
+    for update of c skip locked
+  )
+  update public.calendar_connections c
+  set lease_until = now() + interval '5 minutes'
+  from picked, public.profiles p
+  where c.id = picked.id and p.id = c.user_id
+  returning c.id, c.user_id, c.calendar_id, c.created_at, c.sync_version, p.timezone, p.locale;
+$$;
+
+
+ALTER FUNCTION "public"."calendar_sync_claim"("max_count" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_sync_finish"("connection" "uuid", "version" bigint, "remote_calendar" "text", "outcome" "text", "error_code" "text" DEFAULT NULL::"text") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  if outcome is null or outcome not in ('ok', 'retry', 'reconnect') then
+    raise exception using message = 'invalid_payload', detail = 'Outcome must be ok, retry or reconnect', errcode = '22023';
+  end if;
+
+  if outcome = 'ok' then
+    update public.calendar_connections c set
+      synced_version = greatest(c.synced_version, least(version, c.sync_version)),
+      last_synced_at = now(),
+      calendar_id = remote_calendar,
+      failures = 0,
+      retry_at = null,
+      last_error = null,
+      lease_until = null
+    where c.id = connection;
+  elsif outcome = 'retry' then
+    update public.calendar_connections c set
+      failures = c.failures + 1,
+      retry_at = now() + least(interval '1 minute' * power(2, least(c.failures, 10)), interval '6 hours'),
+      last_error = error_code,
+      calendar_id = coalesce(remote_calendar, c.calendar_id),
+      lease_until = null
+    where c.id = connection;
+  else
+    update public.calendar_connections c set
+      status = 'reconnect',
+      last_error = error_code,
+      lease_until = null
+    where c.id = connection;
+  end if;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."calendar_sync_finish"("connection" "uuid", "version" bigint, "remote_calendar" "text", "outcome" "text", "error_code" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."can_split_with"("person" "uuid") RETURNS boolean
@@ -11385,7 +11670,16 @@ CREATE TABLE IF NOT EXISTS "public"."calendar_connections" (
     "refresh_token_secret_id" "uuid",
     "last_synced_at" timestamp with time zone,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    CONSTRAINT "calendar_connections_provider_check" CHECK (("provider" = ANY (ARRAY['google'::"text", 'microsoft'::"text"])))
+    "status" "text" DEFAULT 'active'::"text" NOT NULL,
+    "calendar_id" "text",
+    "sync_version" bigint DEFAULT 1 NOT NULL,
+    "synced_version" bigint DEFAULT 0 NOT NULL,
+    "lease_until" timestamp with time zone,
+    "retry_at" timestamp with time zone,
+    "failures" integer DEFAULT 0 NOT NULL,
+    "last_error" "text",
+    CONSTRAINT "calendar_connections_provider_check" CHECK (("provider" = ANY (ARRAY['google'::"text", 'microsoft'::"text"]))),
+    CONSTRAINT "calendar_connections_status_check" CHECK (("status" = ANY (ARRAY['active'::"text", 'reconnect'::"text"])))
 );
 
 
@@ -11393,6 +11687,18 @@ ALTER TABLE "public"."calendar_connections" OWNER TO "postgres";
 
 
 COMMENT ON COLUMN "public"."calendar_connections"."access_token_secret_id" IS 'vault.secrets id; never readable by clients.';
+
+
+
+COMMENT ON COLUMN "public"."calendar_connections"."refresh_token_secret_id" IS 'vault.secrets id (calendar_refresh:<id>); never readable by clients.';
+
+
+
+COMMENT ON COLUMN "public"."calendar_connections"."status" IS 'reconnect: the provider refused the refresh token; the user has to connect again.';
+
+
+
+COMMENT ON COLUMN "public"."calendar_connections"."sync_version" IS 'Bumped by triggers on every change that can move this user''s calendar. Dirty while above synced_version.';
 
 
 
@@ -11408,6 +11714,37 @@ ALTER TABLE "public"."calendar_feed_tokens" OWNER TO "postgres";
 
 
 COMMENT ON TABLE "public"."calendar_feed_tokens" IS 'Secret token per user for the ics-feed edge function. Read only by its owner.';
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."calendar_oauth_states" (
+    "state_hash" "text" NOT NULL,
+    "user_id" "uuid" NOT NULL,
+    "code_verifier" "text" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."calendar_oauth_states" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."calendar_oauth_states" IS 'Pending calendar connects: sha256 hex of the OAuth state and the PKCE verifier. Service role only.';
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."calendar_sync_items" (
+    "connection_id" "uuid" NOT NULL,
+    "event_id" "uuid" NOT NULL,
+    "remote_id" "text" NOT NULL,
+    "content_hash" "text" NOT NULL,
+    "synced_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."calendar_sync_items" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."calendar_sync_items" IS 'What calendar sync last pushed per connection and plan. Service role only.';
 
 
 
@@ -12081,6 +12418,16 @@ ALTER TABLE ONLY "public"."calendar_feed_tokens"
 
 
 
+ALTER TABLE ONLY "public"."calendar_oauth_states"
+    ADD CONSTRAINT "calendar_oauth_states_pkey" PRIMARY KEY ("state_hash");
+
+
+
+ALTER TABLE ONLY "public"."calendar_sync_items"
+    ADD CONSTRAINT "calendar_sync_items_pkey" PRIMARY KEY ("connection_id", "event_id");
+
+
+
 ALTER TABLE ONLY "public"."comments"
     ADD CONSTRAINT "comments_pkey" PRIMARY KEY ("id");
 
@@ -12377,6 +12724,14 @@ CREATE INDEX "blocks_blocked_id_idx" ON "public"."blocks" USING "btree" ("blocke
 
 
 
+CREATE INDEX "calendar_connections_dirty_idx" ON "public"."calendar_connections" USING "btree" ("retry_at") WHERE (("status" = 'active'::"text") AND ("sync_version" > "synced_version"));
+
+
+
+CREATE INDEX "calendar_oauth_states_user_id_idx" ON "public"."calendar_oauth_states" USING "btree" ("user_id");
+
+
+
 CREATE INDEX "comments_author_id_idx" ON "public"."comments" USING "btree" ("author_id");
 
 
@@ -12649,6 +13004,10 @@ CREATE OR REPLACE TRIGGER "blocks_release_held_invites" AFTER DELETE ON "public"
 
 
 
+CREATE OR REPLACE TRIGGER "calendar_connections_forget_secrets" AFTER DELETE ON "public"."calendar_connections" FOR EACH ROW EXECUTE FUNCTION "private"."calendar_connections_forget_secrets"();
+
+
+
 CREATE OR REPLACE TRIGGER "comments_activity" AFTER INSERT ON "public"."comments" FOR EACH ROW EXECUTE FUNCTION "private"."comments_activity"();
 
 
@@ -12673,6 +13032,14 @@ CREATE OR REPLACE TRIGGER "comments_set_group" BEFORE INSERT ON "public"."commen
 
 
 
+CREATE OR REPLACE TRIGGER "event_rsvps_calendar_mark" AFTER INSERT OR DELETE ON "public"."event_rsvps" FOR EACH ROW EXECUTE FUNCTION "private"."user_calendar_mark"();
+
+
+
+CREATE OR REPLACE TRIGGER "event_rsvps_calendar_mark_update" AFTER UPDATE ON "public"."event_rsvps" FOR EACH ROW WHEN ((("old"."status" IS DISTINCT FROM "new"."status") OR ("old"."user_id" IS DISTINCT FROM "new"."user_id"))) EXECUTE FUNCTION "private"."user_calendar_mark"();
+
+
+
 CREATE OR REPLACE TRIGGER "event_rsvps_require_open_group" BEFORE INSERT OR UPDATE ON "public"."event_rsvps" FOR EACH ROW EXECUTE FUNCTION "private"."guard_open_group_write"();
 
 
@@ -12682,6 +13049,14 @@ CREATE OR REPLACE TRIGGER "event_rsvps_set_updated_at" BEFORE UPDATE ON "public"
 
 
 CREATE OR REPLACE TRIGGER "events_activity" AFTER INSERT OR UPDATE ON "public"."events" FOR EACH ROW EXECUTE FUNCTION "private"."events_activity"();
+
+
+
+CREATE OR REPLACE TRIGGER "events_calendar_mark" AFTER INSERT OR DELETE ON "public"."events" FOR EACH ROW EXECUTE FUNCTION "private"."events_calendar_mark"();
+
+
+
+CREATE OR REPLACE TRIGGER "events_calendar_mark_update" AFTER UPDATE ON "public"."events" FOR EACH ROW WHEN ((("old"."title" IS DISTINCT FROM "new"."title") OR ("old"."description" IS DISTINCT FROM "new"."description") OR ("old"."location" IS DISTINCT FROM "new"."location") OR ("old"."starts_at" IS DISTINCT FROM "new"."starts_at") OR ("old"."ends_at" IS DISTINCT FROM "new"."ends_at") OR ("old"."duration_minutes" IS DISTINCT FROM "new"."duration_minutes") OR ("old"."status" IS DISTINCT FROM "new"."status") OR ("old"."timezone" IS DISTINCT FROM "new"."timezone") OR ("old"."group_id" IS DISTINCT FROM "new"."group_id"))) EXECUTE FUNCTION "private"."events_calendar_mark"();
 
 
 
@@ -12765,6 +13140,14 @@ CREATE OR REPLACE TRIGGER "group_members_befriend" AFTER INSERT ON "public"."gro
 
 
 
+CREATE OR REPLACE TRIGGER "group_members_calendar_mark" AFTER INSERT OR DELETE ON "public"."group_members" FOR EACH ROW EXECUTE FUNCTION "private"."user_calendar_mark"();
+
+
+
+CREATE OR REPLACE TRIGGER "group_members_calendar_mark_update" AFTER UPDATE OF "user_id" ON "public"."group_members" FOR EACH ROW WHEN (("old"."user_id" IS DISTINCT FROM "new"."user_id")) EXECUTE FUNCTION "private"."user_calendar_mark"();
+
+
+
 CREATE OR REPLACE TRIGGER "group_members_forget_placeholder" AFTER DELETE ON "public"."group_members" FOR EACH ROW EXECUTE FUNCTION "private"."forget_removed_placeholder"();
 
 
@@ -12798,6 +13181,10 @@ CREATE OR REPLACE TRIGGER "group_members_track_former" AFTER INSERT OR DELETE ON
 
 
 CREATE OR REPLACE TRIGGER "groups_activity" AFTER INSERT OR UPDATE ON "public"."groups" FOR EACH ROW EXECUTE FUNCTION "private"."groups_activity"();
+
+
+
+CREATE OR REPLACE TRIGGER "groups_calendar_mark" AFTER UPDATE OF "name", "deleted_at" ON "public"."groups" FOR EACH ROW WHEN ((("old"."name" IS DISTINCT FROM "new"."name") OR ("old"."deleted_at" IS DISTINCT FROM "new"."deleted_at"))) EXECUTE FUNCTION "private"."groups_calendar_mark"();
 
 
 
@@ -12850,6 +13237,10 @@ CREATE OR REPLACE TRIGGER "payment_methods_check" BEFORE INSERT OR UPDATE ON "pu
 
 
 CREATE CONSTRAINT TRIGGER "placeholders_forget_profile" AFTER DELETE ON "public"."placeholders" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "private"."forget_orphan_placeholder"();
+
+
+
+CREATE OR REPLACE TRIGGER "profiles_calendar_mark" AFTER UPDATE OF "locale" ON "public"."profiles" FOR EACH ROW WHEN (("old"."locale" IS DISTINCT FROM "new"."locale")) EXECUTE FUNCTION "private"."profiles_calendar_mark"();
 
 
 
@@ -13051,6 +13442,16 @@ ALTER TABLE ONLY "public"."calendar_connections"
 
 ALTER TABLE ONLY "public"."calendar_feed_tokens"
     ADD CONSTRAINT "calendar_feed_tokens_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."calendar_oauth_states"
+    ADD CONSTRAINT "calendar_oauth_states_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."calendar_sync_items"
+    ADD CONSTRAINT "calendar_sync_items_connection_id_fkey" FOREIGN KEY ("connection_id") REFERENCES "public"."calendar_connections"("id") ON DELETE CASCADE;
 
 
 
@@ -13487,15 +13888,17 @@ CREATE POLICY "busy_blocks: read own" ON "public"."busy_blocks" FOR SELECT TO "a
 ALTER TABLE "public"."calendar_connections" ENABLE ROW LEVEL SECURITY;
 
 
-CREATE POLICY "calendar_connections: delete own" ON "public"."calendar_connections" FOR DELETE TO "authenticated" USING (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
-
-
-
 CREATE POLICY "calendar_connections: read own" ON "public"."calendar_connections" FOR SELECT TO "authenticated" USING (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
 
 
 
 ALTER TABLE "public"."calendar_feed_tokens" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."calendar_oauth_states" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."calendar_sync_items" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."comments" ENABLE ROW LEVEL SECURITY;
@@ -13898,6 +14301,14 @@ REVOKE ALL ON FUNCTION "private"."blocked_pair"("people" "uuid"[], "fresh" "uuid
 
 
 
+REVOKE ALL ON FUNCTION "private"."calendar_connections_forget_secrets"() FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "private"."calendar_mark"("uids" "uuid"[]) FROM PUBLIC;
+
+
+
 GRANT ALL ON FUNCTION "private"."can_manage_event"("eid" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "private"."can_manage_event"("eid" "uuid") TO "service_role";
 
@@ -14046,6 +14457,10 @@ REVOKE ALL ON FUNCTION "private"."event_slots"("ev" "public"."events", "slots" "
 
 
 
+REVOKE ALL ON FUNCTION "private"."events_calendar_mark"() FROM PUBLIC;
+
+
+
 REVOKE ALL ON FUNCTION "private"."expenses_notify_removal"() FROM PUBLIC;
 
 
@@ -14110,6 +14525,10 @@ REVOKE ALL ON FUNCTION "private"."group_members_pause_recurring"() FROM PUBLIC;
 
 GRANT ALL ON FUNCTION "private"."group_role"("gid" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "private"."group_role"("gid" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "private"."groups_calendar_mark"() FROM PUBLIC;
 
 
 
@@ -14317,6 +14736,10 @@ REVOKE ALL ON FUNCTION "private"."profile_needs_account"() FROM PUBLIC;
 
 
 
+REVOKE ALL ON FUNCTION "private"."profiles_calendar_mark"() FROM PUBLIC;
+
+
+
 REVOKE ALL ON FUNCTION "private"."purge_deleted_groups"("keep" interval) FROM PUBLIC;
 
 
@@ -14400,6 +14823,10 @@ REVOKE ALL ON FUNCTION "private"."referenced_in_group"("gid" "uuid", "uid" "uuid
 
 
 REVOKE ALL ON FUNCTION "private"."release_held_invites"() FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "private"."request_calendar_sync"() FROM PUBLIC;
 
 
 
@@ -14503,6 +14930,10 @@ REVOKE ALL ON FUNCTION "private"."unsubscribe_token"("uid" "uuid", "category" "t
 
 
 
+REVOKE ALL ON FUNCTION "private"."user_calendar_mark"() FROM PUBLIC;
+
+
+
 REVOKE ALL ON FUNCTION "private"."user_time_zone"("uid" "uuid") FROM PUBLIC;
 
 
@@ -14552,9 +14983,34 @@ GRANT ALL ON FUNCTION "public"."block_user"("user_id" "uuid") TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."calendar_connection_save"("target" "uuid", "provider" "text", "account_email" "text", "refresh_token" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_connection_save"("target" "uuid", "provider" "text", "account_email" "text", "refresh_token" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_events_for"("target" "uuid", "since" timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_events_for"("target" "uuid", "since" timestamp with time zone) TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."calendar_feed_token"("rotate" boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."calendar_feed_token"("rotate" boolean) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."calendar_feed_token"("rotate" boolean) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_refresh_token"("connection" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_refresh_token"("connection" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_sync_claim"("max_count" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_sync_claim"("max_count" integer) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_sync_finish"("connection" "uuid", "version" bigint, "remote_calendar" "text", "outcome" "text", "error_code" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_sync_finish"("connection" "uuid", "version" bigint, "remote_calendar" "text", "outcome" "text", "error_code" "text") TO "service_role";
 
 
 
@@ -15327,7 +15783,6 @@ GRANT ALL ON SEQUENCE "public"."busy_blocks_id_seq" TO "service_role";
 
 
 GRANT ALL ON TABLE "public"."calendar_connections" TO "service_role";
-GRANT DELETE ON TABLE "public"."calendar_connections" TO "authenticated";
 
 
 
@@ -15355,8 +15810,20 @@ GRANT SELECT("created_at") ON TABLE "public"."calendar_connections" TO "authenti
 
 
 
+GRANT SELECT("status") ON TABLE "public"."calendar_connections" TO "authenticated";
+
+
+
 GRANT ALL ON TABLE "public"."calendar_feed_tokens" TO "service_role";
 GRANT SELECT ON TABLE "public"."calendar_feed_tokens" TO "authenticated";
+
+
+
+GRANT ALL ON TABLE "public"."calendar_oauth_states" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."calendar_sync_items" TO "service_role";
 
 
 
@@ -15624,6 +16091,7 @@ ALTER PUBLICATION "supabase_realtime" ADD TABLE ONLY "public"."settlements";
 -- pg_cron jobs (from cron.job)
 --
 
+-- cron calendar-sync '* * * * *': select private.request_calendar_sync()
 -- cron email-notifications '* * * * *': select private.send_email_notifications()
 -- cron event-reminders '5 * * * *': select private.send_event_reminders(); select private.finish_past_events()
 -- cron fx-sync '30 16 * * *': select private.invoke_edge_function('fx-sync')

@@ -40,7 +40,7 @@ packages/i18n/         strings per feature, t(), money and date formatting (no D
 packages/tokens/       design tokens as TypeScript (no DOM)
 packages/ui/           web React components
 supabase/migrations/   schema, RLS, RPCs, triggers, storage, realtime, cron
-supabase/functions/    edge functions: notify, fx-sync, ics-feed, delete-account
+supabase/functions/    edge functions: notify, fx-sync, ics-feed, delete-account, calendar-connect, calendar-sync
 supabase/tests/        pgTAP tests
 supabase/schema/       generated snapshot of the live schema
 supabase/snippets/     local only: perf volume data and explain plans for the hot paths

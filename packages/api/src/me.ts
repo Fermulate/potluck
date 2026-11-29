@@ -3,6 +3,7 @@
  * Platform-neutral: no DOM imports.
  */
 import { queryOptions } from '@tanstack/react-query'
+import { invokeWithCodes } from './account'
 import type { Database, Json } from './database.types'
 import type { PotluckClient } from './index'
 
@@ -223,12 +224,12 @@ export function isFlagOn(config: AppConfig | undefined, key: string): boolean {
 // Account ----------------------------------------------------------------------
 
 /**
- * Closes the account: the `delete-account` edge function tombstones the profile as the caller,
- * then removes the auth user. Sign out afterwards.
+ * Closes the account: the `delete-account` edge function removes the Potluck calendar of a linked
+ * Google account (best effort), tombstones the profile as the caller, then removes the auth user.
+ * Sign out afterwards. Throws the function's error code.
  */
 export async function deleteMyAccount(client: PotluckClient) {
-  const { error } = await client.functions.invoke('delete-account', { method: 'POST' })
-  if (error) throw error
+  await invokeWithCodes(client, 'delete-account', {})
 }
 
 // Calendar feed ----------------------------------------------------------------

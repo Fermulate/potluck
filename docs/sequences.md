@@ -32,6 +32,7 @@ Participants used throughout:
 - [Recurring expenses](#recurring-expenses)
 - [Import a spreadsheet](#import-a-spreadsheet)
 - [Daily FX sync](#daily-fx-sync)
+- [Calendar sync to Google](#calendar-sync-to-google)
 - [Notification settings, email and the monthly summary](#notification-settings-email-and-the-monthly-summary)
 - [Delete an account](#delete-an-account)
 - [Two-step sign in](#two-step-sign-in)
@@ -820,6 +821,54 @@ sequenceDiagram
 
 To backfill, call the function with `?from=YYYY-MM-DD` and the secret header. It fetches the range from Frankfurter and upserts every day in it.
 
+## Calendar sync to Google
+
+Connecting (once), then every change after it.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor U as Member
+  participant W as Web app
+  participant C as Edge calendar-connect
+  participant G as Google
+  participant DB as DB
+  participant CR as pg_cron
+  participant S as Edge calendar-sync
+
+  U->>W: Me > Calendar > Connect Google Calendar
+  W->>C: { action: start } (JWT)
+  C->>DB: read as caller (check_request: two-step, session)
+  C->>DB: calendar_oauth_states += sha256(state), PKCE verifier
+  C-->>W: consent URL
+  W->>W: sessionStorage = state
+  W->>G: open consent page (calendar.app.created, openid email)
+  G-->>W: /me/calendar?code&state
+  W->>W: state matches this tab, or stop
+  W->>C: { action: finish, code, state }
+  C->>DB: delete the state row (single use, caller's, under 10 min)
+  C->>G: token exchange (client secret, PKCE verifier)
+  G-->>C: refresh token, scope, id_token
+  C->>DB: calendar_connection_save: refresh token to Vault, dirty
+  Note over DB: later: a plan changes, an RSVP, a member joins or leaves
+  DB->>DB: triggers bump sync_version for everyone it moves
+  CR->>DB: every minute: request_calendar_sync()
+  alt flag off, or nothing dirty
+    DB-->>CR: return, no call
+  else
+    DB->>S: invoke_edge_function('calendar-sync')
+    S->>DB: calendar_sync_claim (5 minute lease)
+    S-->>DB: 202, keeps working
+    S->>G: refresh access token
+    S->>G: GET the Potluck calendar (404: make a new one)
+    S->>DB: calendar_events_for, calendar_sync_items
+    S->>G: put changed plans (event id = plan id), delete unwanted ones
+    S->>DB: record each item, then calendar_sync_finish(ok, claimed version)
+  end
+```
+
+A refused refresh token finishes as `reconnect` (Me shows Reconnect); rate limits and outages finish as `retry` with a backoff, and so does a run in which Google refused one plan as invalid, after its other changes went through. Disconnect deletes the Potluck calendar in Google, revokes the token and deletes the row; while Google cannot be reached it answers `calendar_provider_error` and keeps the row.
+
 ## Notification settings, email and the monthly summary
 
 Every notification lands in the inbox. Where else it goes is decided once, when the row is inserted, from the person's settings ([ADR 11](adr/0011-notification-prefs-and-email.md)). Email waits a minute in an outbox so quick fixes fold into one message.
@@ -885,6 +934,8 @@ sequenceDiagram
   U->>W: confirm delete
   W->>E: POST /functions/v1/delete-account (Authorization: user JWT)
   E->>E: gateway verify_jwt, then auth.getUser()
+  E->>DB: read as the user (check_request), then the linked calendar accounts
+  E->>E: each link: delete the Potluck calendar in Google, revoke, drop the row<br/>(Google unreachable: leave the calendar, go on)
   E->>DB: rpc delete_my_account() as the user
   DB->>DB: lock the row of every group the user is in, in id order
   DB->>DB: owned groups: hand to oldest active admin, else oldest active member,<br/>delete the group if nobody else active is left

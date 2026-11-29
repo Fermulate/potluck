@@ -90,6 +90,7 @@ test.describe('accessibility', () => {
       .getByRole('button', { name: t('groups.settings.delete') })
       .click()
     await expect(page).toHaveURL(/\/groups$/)
+    await expect(page.getByRole('heading', { level: 1, name: t('groups.title') })).toBeVisible()
     await page.goto(`/groups/${gone.id}`)
     await expect(
       page.getByRole('heading', {

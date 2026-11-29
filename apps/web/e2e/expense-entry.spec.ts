@@ -245,6 +245,7 @@ test.describe('expense entry', () => {
       .getByRole('button', { name: t('expenses.quick.theyOweAll', { name: ben.name }) })
       .click()
     await save(page, group)
+    await expect(page.getByRole('link', { name: new RegExp(description) })).toBeVisible()
     await page.goto(`/groups/${group.id}/balances`)
     await expect(
       page.getByText(t('balances.owesYou', { name: ben.name, amount: usd(8000) })),

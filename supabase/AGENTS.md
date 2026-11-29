@@ -67,6 +67,10 @@ repeating expenses, guests, two-step sign in, seats, notifications):
 - A new notification type is ONE row in your migration, or it ignores settings and is never emailed:
   `insert into private.notification_types (type, category) values ('<type>', '<category>') on conflict (type) do nothing;`
   Then its copy (inbox, push, email) and, for a new category, its rows and labels: see the feature notes linked at the top.
+- Calendar sync (ADR 23): triggers on `events`, `event_rsvps`, `group_members` (insert, delete, and a seat claim's
+  `user_id` rewrite), `groups` and `profiles` (`locale`) bump
+  `calendar_connections.sync_version`. A new plan field a calendar shows joins the `events` trigger's
+  `when` list and `calendar_events_for` ([architecture](../docs/architecture.md#migration-notes-by-feature)).
 - Deleted groups (ADR 20) keep their rows 30 days; raw `group_members` / `groups` reads add `g.deleted_at is null`.
 - After the migration: `pnpm db:reset`, `pnpm db:test`, `pnpm gen:db`, then update `01_schema.test.sql`
   and `docs/architecture.md`.

@@ -180,16 +180,40 @@ export const settings = {
   calendar: {
     title: 'Calendario',
     feed: 'Feed de calendario',
-    feedHint: 'Suscríbete a tus planes de Potluck desde cualquier app de calendario.',
+    feedHint:
+      'Suscríbete desde Calendario de Apple, Outlook o cualquier otra app de calendario. Los cambios aparecen la próxima vez que tu app revise el feed.',
     copyFeed: 'Copiar enlace del feed',
     subscribe: 'Suscribirse',
     resetFeed: 'Restablecer enlace',
     resetFeedHint: 'El enlace antiguo deja de funcionar.',
-    connect: 'Conectar un calendario',
-    connectHint: 'Solo vemos cuándo estás ocupado, nunca qué estás haciendo.',
+    google: 'Google Calendar',
+    googleHint:
+      'Potluck añade un calendario Potluck a tu cuenta de Google y mantiene tus planes al día en él. No puede ver tus otros calendarios.',
+    connectGoogle: 'Conectar Google Calendar',
     connected: 'Conectado',
+    connectedAs: 'Conectado como {email}',
+    updatedAt: 'Actualizado {time}',
+    firstSync: 'Añadiendo tus planes ahora.',
+    reconnectHint:
+      'Google dejó de dar acceso a Potluck, así que tus planes no se actualizan. Conecta de nuevo para arreglarlo.',
+    reconnect: 'Volver a conectar',
     disconnect: 'Desconectar',
-    comingSoon: 'Muy pronto',
+    disconnectTitle: '¿Desconectar Google Calendar?',
+    disconnectHint:
+      'Potluck borra su calendario Potluck de tu cuenta de Google y deja de actualizarlo.',
+    disconnected: 'Google Calendar desconectado.',
+    connectedToast: 'Google Calendar conectado. Tus planes aparecerán en unos minutos.',
+    connecting: 'Conectando Google Calendar',
+    errors: {
+      notConfigured: 'Google Calendar no está disponible ahora mismo.',
+      expired: 'Tardó demasiado. Intenta conectar de nuevo.',
+      scopeMissing:
+        'Potluck necesita permiso para gestionar su propio calendario. Inténtalo de nuevo y deja esa casilla marcada.',
+      denied: 'No se conectó Google Calendar.',
+      failed: 'No se pudo conectar Google Calendar. Inténtalo de nuevo en un minuto.',
+      unreachable:
+        'No se pudo contactar con Google, así que su calendario Potluck sigue ahí. Inténtalo de nuevo en un minuto.',
+    },
   },
   privacy: {
     title: 'Privacidad',

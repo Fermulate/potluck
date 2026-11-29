@@ -60,10 +60,11 @@ import { signOut, useUserId } from '@/lib/auth'
 import { docsUrl, REPORT_PROBLEM_URL } from '@/lib/docs'
 import { errorMessage } from '@/lib/errors'
 import { detectTimezone } from '@/lib/locale'
-import { avatarSrc, useFlag, useMyProfile } from '@/lib/queries'
+import { avatarSrc, useMyProfile } from '@/lib/queries'
 import { supabase, supabaseUrl } from '@/lib/supabase'
 import { useTheme } from '@/styles/use-theme'
 import { AvatarPicker } from './avatar-picker'
+import { GoogleCalendarRow } from './google-calendar'
 import { BlockedPeopleSection } from './blocked-people'
 import { NotificationPrefs } from './notification-prefs'
 import { PaymentMethodsSection } from './payment-methods'
@@ -284,7 +285,6 @@ function NotificationsSection() {
 function CalendarSection() {
   const userId = useUserId()
   const queryClient = useQueryClient()
-  const importOn = useFlag('calendar_import')
   const token = useQuery(calendarFeedTokenQueryOptions(supabase, userId))
   const [confirmReset, setConfirmReset] = useState(false)
   const url = token.data ? calendarFeedUrl(supabaseUrl, token.data) : null
@@ -344,13 +344,7 @@ function CalendarSection() {
           <p className="text-sm text-mute">{errorMessage(token.error)}</p>
         )}
       </div>
-      <div className="flex items-center justify-between gap-3 border-t border-line pt-5">
-        <div>
-          <p className="font-semibold">{t('settings.calendar.connect')}</p>
-          <p className="text-sm text-mute">{t('settings.calendar.connectHint')}</p>
-        </div>
-        {!importOn && <Badge tone="saffron">{t('settings.calendar.comingSoon')}</Badge>}
-      </div>
+      <GoogleCalendarRow />
       <ConfirmDialog
         open={confirmReset}
         onOpenChange={setConfirmReset}

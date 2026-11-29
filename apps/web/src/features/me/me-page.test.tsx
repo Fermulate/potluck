@@ -19,7 +19,7 @@ vi.mock('@/lib/auth', async (importOriginal) => ({
 let profile: ProfileRow
 let rejectUpdates = false
 
-function seed({ calendarImport = false, unread = 0 } = {}) {
+function seed({ unread = 0 } = {}) {
   profile = {
     id: 'u-ava',
     display_name: 'Ava Chen',
@@ -33,7 +33,7 @@ function seed({ calendarImport = false, unread = 0 } = {}) {
   } as ProfileRow
   const fake = resetDb({
     tables: {
-      app_config: [{ key: 'calendar_import', value: calendarImport }],
+      app_config: [{ key: 'calendar_import', value: false }],
       notifications: Array.from({ length: unread }, (_, i) => ({
         id: `n${i}`,
         user_id: 'u-ava',
@@ -191,7 +191,8 @@ describe('MePage', () => {
       'href',
       'webcal://db.test/functions/v1/ics-feed?token=tok-1',
     )
-    expect(screen.getByText(t('settings.calendar.comingSoon'))).toBeInTheDocument()
+    // Google Calendar sync is off: no connect button, and the busy-time teaser is gone.
+    expect(screen.queryByText(t('settings.calendar.google'))).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: t('settings.calendar.copyFeed') }))
     await screen.findByText(t('common.copied'))
@@ -204,13 +205,6 @@ describe('MePage', () => {
       expect(feed).toHaveValue('https://db.test/functions/v1/ics-feed?token=tok-2'),
     )
     expect(db().rpcArgs('calendar_feed_token')).toEqual([{ rotate: false }, { rotate: true }])
-  })
-
-  it('hides the coming soon badge once calendar import is on', async () => {
-    seed({ calendarImport: true })
-    await renderLoaded()
-    await screen.findByRole('textbox', { name: t('settings.calendar.feed') })
-    expect(screen.queryByText(t('settings.calendar.comingSoon'))).not.toBeInTheDocument()
   })
 
   it('signs out and goes back to the landing page', async () => {
