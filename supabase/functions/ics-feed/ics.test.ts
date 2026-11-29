@@ -52,7 +52,7 @@ const entry = (over: Partial<CalendarEntry> = {}): CalendarEntry => ({
   timezone: 'Europe/Berlin',
   status: 'confirmed',
   updatedAt: '2026-11-29T10:00:00.000Z',
-  groupName: 'Taco club',
+  groupLine: 'Group: Taco club',
   url: 'https://potluck.test/plans/p1',
   ...over,
 })

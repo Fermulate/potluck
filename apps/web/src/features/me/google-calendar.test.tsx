@@ -87,7 +87,7 @@ describe('GoogleCalendarRow', () => {
     )
     await waitFor(() => expect(assign).toHaveBeenCalledWith(CONSENT))
     expect(sessionStorage.getItem('potluck.calendar-connect-state')).toBe('st-1')
-    expect(functionBodies()).toEqual([{ action: 'start', provider: 'google' }])
+    expect(functionBodies()).toEqual([{ action: 'start' }])
   })
 
   it('says why a connect could not start', async () => {
@@ -126,7 +126,22 @@ describe('GoogleCalendarRow', () => {
     })
     fireEvent.click(within(dialog).getByRole('button', { name: t('settings.calendar.disconnect') }))
     expect(await screen.findByText(t('settings.calendar.disconnected'))).toBeVisible()
-    expect(functionBodies()).toEqual([{ action: 'disconnect', provider: 'google' }])
+    expect(functionBodies()).toEqual([{ action: 'disconnect' }])
+  })
+
+  it('says the calendar is still there when Google could not be reached to disconnect', async () => {
+    seed({ linked: [connection()] }).respond(
+      'functions:calendar-connect',
+      refused('calendar_provider_error'),
+    )
+    renderRow()
+    fireEvent.click(await screen.findByRole('button', { name: t('settings.calendar.disconnect') }))
+    const dialog = await screen.findByRole('dialog', {
+      name: t('settings.calendar.disconnectTitle'),
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: t('settings.calendar.disconnect') }))
+    expect(await screen.findByText(t('settings.calendar.errors.unreachable'))).toBeVisible()
+    expect(screen.getByRole('button', { name: t('settings.calendar.disconnect') })).toBeVisible()
   })
 
   it('asks to reconnect when Google refused Potluck', async () => {
@@ -178,9 +193,7 @@ describe('CalendarCallbackPage', () => {
     const { router } = renderCallback({ code: 'code-1', state: 'st-1' })
     await waitFor(() => expect(router.state.location.pathname).toBe('/me'))
     expect(toasts().success).toEqual([t('settings.calendar.connectedToast')])
-    expect(functionBodies()).toEqual([
-      { action: 'finish', provider: 'google', code: 'code-1', state: 'st-1' },
-    ])
+    expect(functionBodies()).toEqual([{ action: 'finish', code: 'code-1', state: 'st-1' }])
     expect(sessionStorage.getItem('potluck.calendar-connect-state')).toBeNull()
   })
 

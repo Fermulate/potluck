@@ -23,6 +23,22 @@ export interface CandidateRow {
 
 export type EntryStatus = 'confirmed' | 'tentative' | 'cancelled'
 
+// The line naming the plan's group, per language, keyed by the reader's `profiles.locale`. The
+// app's strings live in packages/i18n; edge functions only ship what is under supabase/functions.
+const GROUP_LINE: Record<string, string> = {
+  en: 'Group: {name}',
+  de: 'Gruppe: {name}',
+  es: 'Grupo: {name}',
+  fr: 'Groupe : {name}',
+  pt: 'Grupo: {name}',
+}
+
+/** "Group: Taco club" in a profile locale ("es", "pt-BR"), English when we do not speak it. */
+function groupLine(name: string, locale: string | null | undefined): string {
+  const base = (locale ?? 'en').toLowerCase().split(/[-_]/)[0] ?? 'en'
+  return (GROUP_LINE[base] ?? GROUP_LINE.en!).replace('{name}', () => name)
+}
+
 export interface CalendarEntry {
   /** The plan's id. */
   id: string
@@ -32,20 +48,25 @@ export interface CalendarEntry {
   /** ISO instants in UTC. */
   start: string
   end: string
-  /** IANA zone the plan was made in. */
+  /** The zone the plan was made in, as stored (`events.timezone`). */
   timezone: string
   status: EntryStatus
   updatedAt: string
-  groupName: string
+  /** The plan's group, in the reader's language: "Group: Taco club". */
+  groupLine: string
   url: string
 }
 
 /**
  * Declined plans are left out. Called off plans stay, as cancelled (the feed shows them that way;
  * Google sync removes them). A maybe is tentative; going, no answer and done plans are confirmed.
- * A plan with no end lasts its duration.
+ * A plan with no end lasts its duration. locale is the reader's `profiles.locale`.
  */
-export function toEntries(rows: readonly CandidateRow[], appUrl: string): CalendarEntry[] {
+export function toEntries(
+  rows: readonly CandidateRow[],
+  appUrl: string,
+  locale: string | null | undefined,
+): CalendarEntry[] {
   return rows
     .filter((row) => row.rsvp !== 'declined')
     .map((row) => {
@@ -68,7 +89,7 @@ export function toEntries(rows: readonly CandidateRow[], appUrl: string): Calend
               ? 'tentative'
               : 'confirmed',
         updatedAt: new Date(row.updated_at).toISOString(),
-        groupName: row.group_name,
+        groupLine: groupLine(row.group_name, locale),
         url: `${appUrl.replace(/\/$/, '')}/plans/${row.id}`,
       }
     })

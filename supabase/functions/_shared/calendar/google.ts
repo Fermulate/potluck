@@ -36,12 +36,16 @@ async function readJson(res: Response): Promise<Record<string, unknown>> {
   }
 }
 
+/** A 4xx that names no other kind: this request is refused, however often it is sent. */
+const refusal = (status: number) => (status >= 400 && status < 500 ? 'rejected' : 'retry')
+
 /** Token and revoke endpoints answer OAuth errors: { error: 'invalid_grant', ... }. */
 async function tokenError(res: Response): Promise<ProviderError> {
   const body = await readJson(res)
   if (body.error === 'invalid_grant') return new ProviderError('auth', 'invalid_grant')
+  if (res.status === 429) return new ProviderError('retry', 'rate_limited')
   return new ProviderError(
-    'retry',
+    refusal(res.status),
     `token_${typeof body.error === 'string' ? body.error : res.status}`,
   )
 }
@@ -61,7 +65,21 @@ async function apiError(res: Response): Promise<ProviderError> {
       ? new ProviderError('retry', 'rate_limited')
       : new ProviderError('auth', 'forbidden')
   }
-  return new ProviderError('retry', `http_${res.status}`)
+  // 401: the access token stopped working mid run; the next run starts with a fresh one.
+  return new ProviderError(res.status === 401 ? 'retry' : refusal(res.status), `http_${res.status}`)
+}
+
+/**
+ * Google takes IANA zone names only. Postgres also keeps forms such as "UTC+3": those are left
+ * out, and the instant in dateTime still says when.
+ */
+function ianaZone(zone: string): string | undefined {
+  try {
+    const name = new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone
+    return /^[A-Za-z]/.test(name) ? name : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /** The email claim of an id_token. It came straight from Google's token endpoint over TLS. */
@@ -84,6 +102,16 @@ function emailFromIdToken(idToken: unknown): string | null {
 /** Google event ids are base32hex (a-v, 0-9), 5 to 1024 long: a uuid without dashes is one. */
 export function googleEventId(planId: string): string {
   return planId.replace(/-/g, '').toLowerCase()
+}
+
+/** The adapter when both edge function secrets are set. Without them nothing connects or syncs. */
+export function googleFromEnv(env: Record<string, string | undefined>): CalendarProvider | null {
+  return env.GOOGLE_CALENDAR_CLIENT_ID && env.GOOGLE_CALENDAR_CLIENT_SECRET
+    ? googleProvider({
+        clientId: env.GOOGLE_CALENDAR_CLIENT_ID,
+        clientSecret: env.GOOGLE_CALENDAR_CLIENT_SECRET,
+      })
+    : null
 }
 
 export function googleProvider(config: GoogleConfig): CalendarProvider {
@@ -167,10 +195,7 @@ export function googleProvider(config: GoogleConfig): CalendarProvider {
     async refresh(refreshToken) {
       const body = await token({ grant_type: 'refresh_token', refresh_token: refreshToken })
       if (typeof body.access_token !== 'string') throw new ProviderError('retry', 'token_malformed')
-      return {
-        accessToken: body.access_token,
-        refreshToken: typeof body.refresh_token === 'string' ? body.refresh_token : null,
-      }
+      return { accessToken: body.access_token }
     },
 
     async revoke(tokenValue) {
@@ -187,8 +212,12 @@ export function googleProvider(config: GoogleConfig): CalendarProvider {
     },
 
     async createCalendar(accessToken, { name, timeZone }) {
+      const zone = ianaZone(timeZone)
       const res = await ok(
-        await api(accessToken, 'POST', '/calendars', { summary: name, timeZone }),
+        await api(accessToken, 'POST', '/calendars', {
+          summary: name,
+          ...(zone ? { timeZone: zone } : {}),
+        }),
       )
       const id = (await readJson(res)).id
       if (typeof id !== 'string') throw new ProviderError('retry', 'calendar_malformed')
@@ -201,9 +230,11 @@ export function googleProvider(config: GoogleConfig): CalendarProvider {
 
     render(entry: CalendarEntry): RemoteEvent {
       const remoteId = googleEventId(entry.id)
-      const description = [entry.description, `Group: ${entry.groupName}`, entry.url]
+      const description = [entry.description, entry.groupLine, entry.url]
         .filter(Boolean)
         .join('\n\n')
+      const zone = ianaZone(entry.timezone)
+      const at = (dateTime: string) => ({ dateTime, ...(zone ? { timeZone: zone } : {}) })
       return {
         remoteId,
         body: {
@@ -212,8 +243,8 @@ export function googleProvider(config: GoogleConfig): CalendarProvider {
           description,
           // Update replaces the whole event, so a location that was removed is left out.
           ...(entry.location ? { location: entry.location } : {}),
-          start: { dateTime: entry.start, timeZone: entry.timezone },
-          end: { dateTime: entry.end, timeZone: entry.timezone },
+          start: at(entry.start),
+          end: at(entry.end),
           status: entry.status,
           source: { title: 'Potluck', url: entry.url },
           extendedProperties: { private: { potluck_event_id: entry.id } },

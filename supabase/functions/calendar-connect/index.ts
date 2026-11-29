@@ -1,17 +1,19 @@
-// Connects and disconnects a user's calendar account. POST JSON, signed in:
-//   { action: 'start', provider }               -> { url }          the provider's consent page
-//   { action: 'finish', provider, code, state } -> { ok, email }    after the provider redirects back
-//   { action: 'disconnect', provider }          -> { ok }           removes the Potluck calendar,
-//                                                                   revokes the token, drops the row
+// Connects and disconnects a user's Google account for calendar sync. POST JSON, signed in:
+//   { action: 'start' }               -> { url }          Google's consent page
+//   { action: 'finish', code, state } -> { ok, email }    after Google redirects back
+//   { action: 'disconnect' }          -> { ok }           removes the Potluck calendar, revokes
+//                                                         the token, drops the row
 // Errors: 400 invalid_request, calendar_link_expired, calendar_scope_missing; 401
-// not_authenticated; 502 calendar_provider_error; 503 calendar_not_configured.
+// not_authenticated; 502 calendar_provider_error (also a disconnect, or a connect of another
+// account, while Google cannot be reached to delete the calendar: the link stays, try again);
+// 503 calendar_not_configured.
 // The redirect URI is built here (APP_URL/me/calendar), never taken from the client.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { adminClient } from '../_shared/admin.ts'
 import { pkce, randomToken, sha256Hex } from '../_shared/calendar/crypto.ts'
+import { googleFromEnv } from '../_shared/calendar/google.ts'
 import { ProviderError, type CalendarProvider } from '../_shared/calendar/provider.ts'
-import { providerFromEnv } from '../_shared/calendar/providers.ts'
-import { refreshTokenOf } from '../_shared/calendar/store.ts'
+import { dropConnection, refreshTokenOf } from '../_shared/calendar/store.ts'
 import { acceptGrant, removeRemote } from '../_shared/calendar/sync.ts'
 import { corsHeaders, json } from '../_shared/http.ts'
 
@@ -42,7 +44,6 @@ async function start(db: Db, uid: string, provider: CalendarProvider) {
   const { error } = await db.from('calendar_oauth_states').insert({
     state_hash: await sha256Hex(state),
     user_id: uid,
-    provider: provider.id,
     code_verifier: verifier,
   })
   if (error) return json({ error: error.message }, 500)
@@ -64,12 +65,11 @@ async function finish(
     .from('calendar_oauth_states')
     .delete()
     .eq('state_hash', await sha256Hex(state))
-    .select('user_id, provider, code_verifier, created_at')
+    .select('user_id, code_verifier, created_at')
     .maybeSingle()
   if (
     !pending ||
     pending.user_id !== uid ||
-    pending.provider !== provider.id ||
     Date.now() - new Date(pending.created_at).getTime() > STATE_TTL_MS
   ) {
     return json({ error: 'calendar_link_expired' }, 400)
@@ -87,7 +87,8 @@ async function finish(
   const accepted = await acceptGrant(provider, grant)
   if (!accepted.ok) return json({ error: accepted.error }, 400)
 
-  // Another account than before: clear out the old account's Potluck calendar first.
+  // Another account than before: clear out the old account's Potluck calendar first. While
+  // Google cannot be reached for that, the old link stays and the new grant is given back.
   const { data: previous } = await db
     .from('calendar_connections')
     .select('id, account_email, calendar_id')
@@ -98,7 +99,11 @@ async function finish(
     previous?.account_email &&
     previous.account_email.toLowerCase() !== accepted.email?.toLowerCase()
   ) {
-    await removeRemote(provider, await refreshTokenOf(db, previous.id), previous.calendar_id)
+    const refreshToken = await refreshTokenOf(db, previous.id)
+    if (!(await removeRemote(provider, refreshToken, previous.calendar_id))) {
+      await provider.revoke(accepted.refreshToken).catch(() => {})
+      return json({ error: 'calendar_provider_error' }, 502)
+    }
   }
 
   const { error } = await db.rpc('calendar_connection_save', {
@@ -111,21 +116,17 @@ async function finish(
   return json({ ok: true, email: accepted.email })
 }
 
-async function disconnect(db: Db, uid: string, providerId: string) {
+async function disconnect(db: Db, uid: string, provider: CalendarProvider | null) {
   const { data: connection } = await db
     .from('calendar_connections')
     .select('id, calendar_id')
     .eq('user_id', uid)
-    .eq('provider', providerId)
+    .eq('provider', 'google')
     .maybeSingle()
   if (!connection) return json({ ok: true })
-  const provider = providerFromEnv(providerId, Deno.env.toObject())
-  if (provider) {
-    await removeRemote(provider, await refreshTokenOf(db, connection.id), connection.calendar_id)
+  if (!(await dropConnection(db, provider, connection))) {
+    return json({ error: 'calendar_provider_error' }, 502)
   }
-  // The row's delete trigger drops its Vault secrets; its sync items cascade.
-  const { error } = await db.from('calendar_connections').delete().eq('id', connection.id)
-  if (error) return json({ error: error.message }, 500)
   return json({ ok: true })
 }
 
@@ -149,14 +150,14 @@ Deno.serve(async (req) => {
   if (sessionError) return json({ error: sessionError.message }, 403)
 
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null
-  if (!body || typeof body.provider !== 'string') return json({ error: 'invalid_request' }, 400)
+  if (!body) return json({ error: 'invalid_request' }, 400)
   const db = adminClient()
+  const provider = googleFromEnv(Deno.env.toObject())
 
-  if (body.action === 'disconnect') return disconnect(db, uid, body.provider)
+  if (body.action === 'disconnect') return disconnect(db, uid, provider)
   if (body.action !== 'start' && body.action !== 'finish') {
     return json({ error: 'invalid_request' }, 400)
   }
-  const provider = providerFromEnv(body.provider, Deno.env.toObject())
   if (!provider) return json({ error: 'calendar_not_configured' }, 503)
   return body.action === 'start'
     ? start(db, uid, provider)

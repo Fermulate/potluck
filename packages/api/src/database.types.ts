@@ -339,7 +339,6 @@ export type Database = {
         Row: {
           code_verifier: string
           created_at: string
-          provider: string
           state_hash: string
           user_id: string
         }
@@ -347,14 +346,12 @@ export type Database = {
         Insert: {
           code_verifier: string
           created_at?: string
-          provider: string
           state_hash: string
           user_id: string
         }
         Update: {
           code_verifier?: string
           created_at?: string
-          provider?: string
           state_hash?: string
           user_id?: string
         }
@@ -2098,17 +2095,13 @@ export type Database = {
       }
       calendar_feed_token: { Args: { rotate?: boolean }; Returns: string }
       calendar_refresh_token: { Args: { connection: string }; Returns: string }
-      calendar_refresh_token_save: {
-        Args: { connection: string; refresh_token: string }
-        Returns: undefined
-      }
       calendar_sync_claim: {
         Args: { max_count?: number }
         Returns: {
           calendar_id: string
           created_at: string
           id: string
-          provider: string
+          locale: string
           sync_version: number
           timezone: string
           user_id: string

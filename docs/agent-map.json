@@ -279,7 +279,7 @@
         "invite_used_up",
         "invite_wrong_email"
       ],
-      "snapshotLine": 5750,
+      "snapshotLine": 5764,
       "definedIn": "supabase/migrations/20261113201107_friends_and_blocks.sql"
     },
     {
@@ -297,7 +297,7 @@
         "invite_used_up",
         "invite_wrong_email"
       ],
-      "snapshotLine": 5805,
+      "snapshotLine": 5819,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -307,7 +307,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["invalid_friend", "not_a_friend"],
-      "snapshotLine": 5875,
+      "snapshotLine": 5889,
       "definedIn": "supabase/migrations/20261113201107_friends_and_blocks.sql"
     },
     {
@@ -317,7 +317,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["already_member", "placeholder_exists"],
-      "snapshotLine": 5902,
+      "snapshotLine": 5916,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -327,7 +327,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 5980,
+      "snapshotLine": 5994,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -337,7 +337,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["invalid_friend", "person_not_found"],
-      "snapshotLine": 6049,
+      "snapshotLine": 6063,
       "definedIn": "supabase/migrations/20261113201107_friends_and_blocks.sql"
     },
     {
@@ -347,7 +347,7 @@
       "securityDefiner": true,
       "execute": ["service_role"],
       "raises": ["invalid_payload"],
-      "snapshotLine": 6086,
+      "snapshotLine": 6100,
       "definedIn": "supabase/migrations/20261129052217_calendar_sync.sql"
     },
     {
@@ -357,7 +357,7 @@
       "securityDefiner": true,
       "execute": ["service_role"],
       "raises": [],
-      "snapshotLine": 6138,
+      "snapshotLine": 6152,
       "definedIn": "supabase/migrations/20261129052217_calendar_sync.sql"
     },
     {
@@ -367,7 +367,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["not_authenticated"],
-      "snapshotLine": 6159,
+      "snapshotLine": 6173,
       "definedIn": "supabase/migrations/20261105160000_edge_function_hooks.sql"
     },
     {
@@ -377,27 +377,17 @@
       "securityDefiner": true,
       "execute": ["service_role"],
       "raises": [],
-      "snapshotLine": 6188,
-      "definedIn": "supabase/migrations/20261129052217_calendar_sync.sql"
-    },
-    {
-      "name": "public.calendar_refresh_token_save",
-      "args": "connection uuid, refresh_token text",
-      "returns": "void",
-      "securityDefiner": true,
-      "execute": ["service_role"],
-      "raises": ["invalid_payload"],
       "snapshotLine": 6202,
       "definedIn": "supabase/migrations/20261129052217_calendar_sync.sql"
     },
     {
       "name": "public.calendar_sync_claim",
       "args": "max_count integer DEFAULT 20",
-      "returns": "TABLE(id uuid, user_id uuid, provider text, calendar_id text, created_at timestamp with time zone, sync_version bigint, timezone text)",
+      "returns": "TABLE(id uuid, user_id uuid, calendar_id text, created_at timestamp with time zone, sync_version bigint, timezone text, locale text)",
       "securityDefiner": true,
       "execute": ["service_role"],
       "raises": [],
-      "snapshotLine": 6227,
+      "snapshotLine": 6216,
       "definedIn": "supabase/migrations/20261129052217_calendar_sync.sql"
     },
     {
@@ -407,7 +397,7 @@
       "securityDefiner": true,
       "execute": ["service_role"],
       "raises": ["invalid_payload"],
-      "snapshotLine": 6256,
+      "snapshotLine": 6245,
       "definedIn": "supabase/migrations/20261129052217_calendar_sync.sql"
     },
     {
@@ -417,7 +407,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 6297,
+      "snapshotLine": 6286,
       "definedIn": "supabase/migrations/20261114154849_block_shared_expenses.sql"
     },
     {
@@ -427,7 +417,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["event_done"],
-      "snapshotLine": 6333,
+      "snapshotLine": 6322,
       "definedIn": "supabase/migrations/20261105071521_rpc_events_timeline.sql"
     },
     {
@@ -437,7 +427,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 6360,
+      "snapshotLine": 6349,
       "definedIn": "supabase/migrations/20261113100301_two_factor_storage_and_limits.sql"
     },
     {
@@ -447,7 +437,7 @@
       "securityDefiner": true,
       "execute": ["anon", "authenticated", "service_role"],
       "raises": ["not_allowed", "quick_poll_not_found"],
-      "snapshotLine": 6383,
+      "snapshotLine": 6372,
       "definedIn": "supabase/migrations/20261122232215_quick_polls.sql"
     },
     {
@@ -457,7 +447,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 6406,
+      "snapshotLine": 6395,
       "definedIn": "supabase/migrations/20261113091955_expense_entry.sql"
     },
     {
@@ -467,7 +457,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 6420,
+      "snapshotLine": 6409,
       "definedIn": "supabase/migrations/20261114193218_request_keys.sql"
     },
     {
@@ -477,7 +467,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 6446,
+      "snapshotLine": 6435,
       "definedIn": "supabase/migrations/20261114193218_request_keys.sql"
     },
     {
@@ -487,7 +477,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["invalid_email", "invalid_friend", "too_many_invites"],
-      "snapshotLine": 6498,
+      "snapshotLine": 6487,
       "definedIn": "supabase/migrations/20261113201107_friends_and_blocks.sql"
     },
     {
@@ -497,7 +487,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["group_name_required", "invalid_currency"],
-      "snapshotLine": 6581,
+      "snapshotLine": 6570,
       "definedIn": "supabase/migrations/20261105071504_rpc_groups.sql"
     },
     {
@@ -507,7 +497,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["group_name_required", "invalid_currency", "trip_dates_invalid"],
-      "snapshotLine": 6619,
+      "snapshotLine": 6608,
       "definedIn": "supabase/migrations/20261113213126_group_types_restore_and_whiteboard.sql"
     },
     {
@@ -522,7 +512,7 @@
         "invalid_guest_limit",
         "invalid_guest_link_ttl"
       ],
-      "snapshotLine": 6687,
+      "snapshotLine": 6676,
       "definedIn": "supabase/migrations/20261113170311_guest_links.sql"
     },
     {
@@ -539,7 +529,7 @@
         "invalid_role",
         "not_allowed"
       ],
-      "snapshotLine": 6762,
+      "snapshotLine": 6751,
       "definedIn": "supabase/migrations/20261105071508_rpc_invites.sql"
     },
     {
@@ -549,7 +539,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["mfa_required"],
-      "snapshotLine": 6816,
+      "snapshotLine": 6805,
       "definedIn": "supabase/migrations/20261113100257_two_factor_enforcement.sql"
     },
     {
@@ -570,7 +560,7 @@
         "invalid_quick_poll_window",
         "quick_poll_rate_limited"
       ],
-      "snapshotLine": 6853,
+      "snapshotLine": 6842,
       "definedIn": "supabase/migrations/20261122232215_quick_polls.sql"
     },
     {
@@ -580,7 +570,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["split_member_not_in_group"],
-      "snapshotLine": 6967,
+      "snapshotLine": 6956,
       "definedIn": "supabase/migrations/20261113091955_expense_entry.sql"
     },
     {
@@ -590,7 +580,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["direct_group_not_deletable", "group_has_balances", "not_allowed"],
-      "snapshotLine": 7005,
+      "snapshotLine": 6994,
       "definedIn": "supabase/migrations/20261113213127_deleted_groups_everywhere.sql"
     },
     {
@@ -600,7 +590,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["not_authenticated"],
-      "snapshotLine": 7056,
+      "snapshotLine": 7045,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -610,7 +600,7 @@
       "securityDefiner": true,
       "execute": ["anon", "authenticated", "service_role"],
       "raises": ["not_allowed", "quick_poll_not_found"],
-      "snapshotLine": 7136,
+      "snapshotLine": 7125,
       "definedIn": "supabase/migrations/20261122232215_quick_polls.sql"
     },
     {
@@ -620,7 +610,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["member_not_in_group", "not_allowed", "settlement_not_found"],
-      "snapshotLine": 7183,
+      "snapshotLine": 7172,
       "definedIn": "supabase/migrations/20261106010000_integrity_fixes.sql"
     },
     {
@@ -630,7 +620,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["invalid_cursor"],
-      "snapshotLine": 7228,
+      "snapshotLine": 7217,
       "definedIn": "supabase/migrations/20261113172837_search_insights.sql"
     },
     {
@@ -640,7 +630,7 @@
       "securityDefiner": true,
       "execute": ["service_role"],
       "raises": [],
-      "snapshotLine": 7319,
+      "snapshotLine": 7308,
       "definedIn": "supabase/migrations/20261113062656_notification_prefs_and_email.sql"
     },
     {
@@ -650,7 +640,7 @@
       "securityDefiner": true,
       "execute": ["anon", "authenticated", "service_role"],
       "raises": ["invalid_payload", "invalid_unsubscribe_link"],
-      "snapshotLine": 7354,
+      "snapshotLine": 7343,
       "definedIn": "supabase/migrations/20261113100301_two_factor_storage_and_limits.sql"
     },
     {
@@ -660,7 +650,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 7444,
+      "snapshotLine": 7433,
       "definedIn": "supabase/migrations/20261113213127_deleted_groups_everywhere.sql"
     },
     {
@@ -670,7 +660,7 @@
       "securityDefiner": true,
       "execute": ["service_role"],
       "raises": [],
-      "snapshotLine": 7522,
+      "snapshotLine": 7511,
       "definedIn": "supabase/migrations/20261113100257_two_factor_enforcement.sql"
     },
     {
@@ -680,7 +670,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["invalid_cursor", "invalid_friend"],
-      "snapshotLine": 7533,
+      "snapshotLine": 7522,
       "definedIn": "supabase/migrations/20261113172837_search_insights.sql"
     },
     {
@@ -690,7 +680,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 7638,
+      "snapshotLine": 7627,
       "definedIn": "supabase/migrations/20261113213127_deleted_groups_everywhere.sql"
     },
     {
@@ -700,7 +690,7 @@
       "securityDefiner": true,
       "execute": ["anon", "authenticated", "service_role"],
       "raises": ["invite_not_found"],
-      "snapshotLine": 7676,
+      "snapshotLine": 7665,
       "definedIn": "supabase/migrations/20261113201107_friends_and_blocks.sql"
     },
     {
@@ -710,7 +700,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["invalid_friend", "not_a_friend"],
-      "snapshotLine": 7725,
+      "snapshotLine": 7714,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -720,7 +710,7 @@
       "securityDefiner": true,
       "execute": ["anon", "authenticated", "service_role"],
       "raises": ["guest_link_not_found"],
-      "snapshotLine": 7786,
+      "snapshotLine": 7775,
       "definedIn": "supabase/migrations/20261113170311_guest_links.sql"
     },
     {
@@ -730,7 +720,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["import_too_large", "invalid_import", "not_a_friend"],
-      "snapshotLine": 7896,
+      "snapshotLine": 7885,
       "definedIn": "supabase/migrations/20261113204239_export_and_import.sql"
     },
     {
@@ -740,7 +730,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["import_too_large", "invalid_import"],
-      "snapshotLine": 8252,
+      "snapshotLine": 8241,
       "definedIn": "supabase/migrations/20261113204239_export_and_import.sql"
     },
     {
@@ -750,7 +740,7 @@
       "securityDefiner": true,
       "execute": ["anon", "authenticated", "service_role"],
       "raises": ["invite_not_found"],
-      "snapshotLine": 8313,
+      "snapshotLine": 8302,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -760,7 +750,7 @@
       "securityDefiner": true,
       "execute": ["anon", "authenticated", "service_role"],
       "raises": ["invite_not_found"],
-      "snapshotLine": 8372,
+      "snapshotLine": 8361,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -770,7 +760,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["member_has_balance", "owner_must_transfer"],
-      "snapshotLine": 8464,
+      "snapshotLine": 8453,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -787,7 +777,7 @@
         "not_allowed",
         "split_member_not_in_group"
       ],
-      "snapshotLine": 8519,
+      "snapshotLine": 8508,
       "definedIn": "supabase/migrations/20261113153242_recurring_editing.sql"
     },
     {
@@ -797,7 +787,7 @@
       "securityDefiner": true,
       "execute": ["service_role"],
       "raises": [],
-      "snapshotLine": 8636,
+      "snapshotLine": 8625,
       "definedIn": "supabase/migrations/20261113100257_two_factor_enforcement.sql"
     },
     {
@@ -807,7 +797,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 8650,
+      "snapshotLine": 8639,
       "definedIn": "supabase/migrations/20261113100257_two_factor_enforcement.sql"
     },
     {
@@ -817,7 +807,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 8661,
+      "snapshotLine": 8650,
       "definedIn": "supabase/migrations/20261113201107_friends_and_blocks.sql"
     },
     {
@@ -827,7 +817,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 8682,
+      "snapshotLine": 8671,
       "definedIn": "supabase/migrations/20261113213126_group_types_restore_and_whiteboard.sql"
     },
     {
@@ -837,7 +827,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 8700,
+      "snapshotLine": 8689,
       "definedIn": "supabase/migrations/20261113201107_friends_and_blocks.sql"
     },
     {
@@ -847,7 +837,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 8733,
+      "snapshotLine": 8722,
       "definedIn": "supabase/migrations/20261113100301_two_factor_storage_and_limits.sql"
     },
     {
@@ -857,7 +847,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 8759,
+      "snapshotLine": 8748,
       "definedIn": "supabase/migrations/20261113213127_deleted_groups_everywhere.sql"
     },
     {
@@ -867,7 +857,7 @@
       "securityDefiner": true,
       "execute": ["service_role"],
       "raises": [],
-      "snapshotLine": 8814,
+      "snapshotLine": 8803,
       "definedIn": "supabase/migrations/20261113100301_two_factor_storage_and_limits.sql"
     },
     {
@@ -877,7 +867,7 @@
       "securityDefiner": true,
       "execute": ["service_role"],
       "raises": [],
-      "snapshotLine": 8827,
+      "snapshotLine": 8816,
       "definedIn": "supabase/migrations/20261114015104_expense_attachments.sql"
     },
     {
@@ -887,7 +877,7 @@
       "securityDefiner": true,
       "execute": ["anon", "authenticated", "service_role"],
       "raises": ["quick_poll_not_found"],
-      "snapshotLine": 8844,
+      "snapshotLine": 8833,
       "definedIn": "supabase/migrations/20261122232215_quick_polls.sql"
     },
     {
@@ -897,7 +887,7 @@
       "securityDefiner": true,
       "execute": ["service_role"],
       "raises": [],
-      "snapshotLine": 8903,
+      "snapshotLine": 8892,
       "definedIn": "supabase/migrations/20261113100301_two_factor_storage_and_limits.sql"
     },
     {
@@ -913,7 +903,7 @@
         "note_too_long",
         "nothing_owed"
       ],
-      "snapshotLine": 8950,
+      "snapshotLine": 8939,
       "definedIn": "supabase/migrations/20261113115303_debt_reminders.sql"
     },
     {
@@ -923,7 +913,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["member_not_found", "placeholder_already_reminded", "placeholder_no_email"],
-      "snapshotLine": 9014,
+      "snapshotLine": 9003,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -933,7 +923,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["friend_has_balance"],
-      "snapshotLine": 9057,
+      "snapshotLine": 9046,
       "definedIn": "supabase/migrations/20261113201107_friends_and_blocks.sql"
     },
     {
@@ -943,7 +933,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["guest_not_found"],
-      "snapshotLine": 9084,
+      "snapshotLine": 9073,
       "definedIn": "supabase/migrations/20261113170311_guest_links.sql"
     },
     {
@@ -959,7 +949,7 @@
         "not_allowed",
         "use_leave_group"
       ],
-      "snapshotLine": 9116,
+      "snapshotLine": 9105,
       "definedIn": "supabase/migrations/20261106010000_integrity_fixes.sql"
     },
     {
@@ -969,7 +959,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["member_has_balance", "member_not_found", "not_allowed"],
-      "snapshotLine": 9163,
+      "snapshotLine": 9152,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -979,7 +969,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["event_not_polling", "member_not_found"],
-      "snapshotLine": 9201,
+      "snapshotLine": 9190,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -989,7 +979,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["split_member_not_in_group"],
-      "snapshotLine": 9270,
+      "snapshotLine": 9259,
       "definedIn": "supabase/migrations/20261113091955_expense_entry.sql"
     },
     {
@@ -999,7 +989,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["group_not_found", "not_a_member"],
-      "snapshotLine": 9316,
+      "snapshotLine": 9305,
       "definedIn": "supabase/migrations/20261113213127_deleted_groups_everywhere.sql"
     },
     {
@@ -1009,7 +999,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["member_not_in_group", "not_allowed", "settlement_not_found"],
-      "snapshotLine": 9363,
+      "snapshotLine": 9352,
       "definedIn": "supabase/migrations/20261113115254_payments_v2.sql"
     },
     {
@@ -1019,7 +1009,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["guest_link_not_found", "not_allowed"],
-      "snapshotLine": 9408,
+      "snapshotLine": 9397,
       "definedIn": "supabase/migrations/20261113170311_guest_links.sql"
     },
     {
@@ -1029,7 +1019,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["whiteboard_conflict", "whiteboard_too_long"],
-      "snapshotLine": 9459,
+      "snapshotLine": 9448,
       "definedIn": "supabase/migrations/20261113213126_group_types_restore_and_whiteboard.sql"
     },
     {
@@ -1039,7 +1029,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["event_not_schedulable", "starts_at_required"],
-      "snapshotLine": 9520,
+      "snapshotLine": 9509,
       "definedIn": "supabase/migrations/20261106010000_integrity_fixes.sql"
     },
     {
@@ -1049,7 +1039,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["invalid_cursor", "invalid_date_range", "invalid_query"],
-      "snapshotLine": 9554,
+      "snapshotLine": 9543,
       "definedIn": "supabase/migrations/20261113172837_search_insights.sql"
     },
     {
@@ -1059,7 +1049,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["duplicate_slot", "event_not_polling", "invalid_slot", "invalid_slots"],
-      "snapshotLine": 9816,
+      "snapshotLine": 9805,
       "definedIn": "supabase/migrations/20261106020000_availability_lock.sql"
     },
     {
@@ -1069,7 +1059,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["invalid_splits", "split_member_not_in_group"],
-      "snapshotLine": 9905,
+      "snapshotLine": 9894,
       "definedIn": "supabase/migrations/20261113091955_expense_entry.sql"
     },
     {
@@ -1079,7 +1069,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 9988,
+      "snapshotLine": 9977,
       "definedIn": "supabase/migrations/20261114015104_expense_attachments.sql"
     },
     {
@@ -1100,7 +1090,7 @@
         "guest_slots_required",
         "invalid_guest_name"
       ],
-      "snapshotLine": 10005,
+      "snapshotLine": 9994,
       "definedIn": "supabase/migrations/20261113170311_guest_links.sql"
     },
     {
@@ -1115,7 +1105,7 @@
         "not_allowed",
         "use_transfer_ownership"
       ],
-      "snapshotLine": 10095,
+      "snapshotLine": 10084,
       "definedIn": "supabase/migrations/20261105071504_rpc_groups.sql"
     },
     {
@@ -1125,7 +1115,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["invalid_notification_category", "notification_setting_required"],
-      "snapshotLine": 10135,
+      "snapshotLine": 10124,
       "definedIn": "supabase/migrations/20261113100301_two_factor_storage_and_limits.sql"
     },
     {
@@ -1144,7 +1134,7 @@
         "quick_poll_rate_limited",
         "quick_poll_slots_required"
       ],
-      "snapshotLine": 10172,
+      "snapshotLine": 10161,
       "definedIn": "supabase/migrations/20261122232215_quick_polls.sql"
     },
     {
@@ -1154,7 +1144,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 10257,
+      "snapshotLine": 10246,
       "definedIn": "supabase/migrations/20261113115301_group_debts_and_bulk_settle.sql"
     },
     {
@@ -1170,7 +1160,7 @@
         "invalid_recipient",
         "member_not_found"
       ],
-      "snapshotLine": 10296,
+      "snapshotLine": 10285,
       "definedIn": "supabase/migrations/20261106010000_integrity_fixes.sql"
     },
     {
@@ -1180,7 +1170,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 10354,
+      "snapshotLine": 10343,
       "definedIn": "supabase/migrations/20261113115254_payments_v2.sql"
     },
     {
@@ -1190,7 +1180,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 10391,
+      "snapshotLine": 10380,
       "definedIn": "supabase/migrations/20261114193218_request_keys.sql"
     },
     {
@@ -1200,7 +1190,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["invalid_amount", "invalid_parties", "invalid_payload", "nothing_owed"],
-      "snapshotLine": 10419,
+      "snapshotLine": 10408,
       "definedIn": "supabase/migrations/20261113213127_deleted_groups_everywhere.sql"
     },
     {
@@ -1210,7 +1200,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 10503,
+      "snapshotLine": 10492,
       "definedIn": "supabase/migrations/20261105210000_query_performance.sql"
     },
     {
@@ -1220,7 +1210,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["not_allowed", "recurring_not_found"],
-      "snapshotLine": 10563,
+      "snapshotLine": 10552,
       "definedIn": "supabase/migrations/20261113153242_recurring_editing.sql"
     },
     {
@@ -1230,7 +1220,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["invalid_currency", "invalid_date_range"],
-      "snapshotLine": 10612,
+      "snapshotLine": 10601,
       "definedIn": "supabase/migrations/20261113172837_search_insights.sql"
     },
     {
@@ -1240,7 +1230,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["already_owner", "member_not_found", "not_allowed"],
-      "snapshotLine": 10757,
+      "snapshotLine": 10746,
       "definedIn": "supabase/migrations/20261105071504_rpc_groups.sql"
     },
     {
@@ -1250,7 +1240,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["expense_not_found"],
-      "snapshotLine": 10795,
+      "snapshotLine": 10784,
       "definedIn": "supabase/migrations/20261113091955_expense_entry.sql"
     },
     {
@@ -1260,7 +1250,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": ["expense_not_found"],
-      "snapshotLine": 10814,
+      "snapshotLine": 10803,
       "definedIn": "supabase/migrations/20261113091955_expense_entry.sql"
     },
     {
@@ -1276,7 +1266,7 @@
         "placeholder_exists",
         "too_many_invites"
       ],
-      "snapshotLine": 10830,
+      "snapshotLine": 10819,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -1301,7 +1291,7 @@
         "split_member_not_in_group",
         "splits_sum_mismatch"
       ],
-      "snapshotLine": 10933,
+      "snapshotLine": 10922,
       "definedIn": "supabase/migrations/20261113153242_recurring_editing.sql"
     },
     {
@@ -1317,7 +1307,7 @@
         "settlement_deleted",
         "settlement_not_found"
       ],
-      "snapshotLine": 11203,
+      "snapshotLine": 11192,
       "definedIn": "supabase/migrations/20261113115254_payments_v2.sql"
     }
   ],
@@ -2491,13 +2481,23 @@
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
+      "name": "private.profiles_calendar_mark",
+      "args": "",
+      "returns": "trigger",
+      "securityDefiner": true,
+      "execute": [],
+      "raises": [],
+      "snapshotLine": 3748,
+      "definedIn": "supabase/migrations/20261129052217_calendar_sync.sql"
+    },
+    {
       "name": "private.purge_deleted_groups",
       "args": "keep interval DEFAULT '30 days'::interval",
       "returns": "integer",
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 3748,
+      "snapshotLine": 3762,
       "definedIn": "supabase/migrations/20261113213126_group_types_restore_and_whiteboard.sql"
     },
     {
@@ -2507,7 +2507,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 3780,
+      "snapshotLine": 3794,
       "definedIn": "supabase/migrations/20261122232215_quick_polls.sql"
     },
     {
@@ -2517,7 +2517,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 3798,
+      "snapshotLine": 3812,
       "definedIn": "supabase/migrations/20261113062656_notification_prefs_and_email.sql"
     },
     {
@@ -2527,7 +2527,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 3817,
+      "snapshotLine": 3831,
       "definedIn": "supabase/migrations/20261113062656_notification_prefs_and_email.sql"
     },
     {
@@ -2537,7 +2537,7 @@
       "securityDefiner": false,
       "execute": [],
       "raises": [],
-      "snapshotLine": 3888,
+      "snapshotLine": 3902,
       "definedIn": "supabase/migrations/20261122232215_quick_polls.sql"
     },
     {
@@ -2547,7 +2547,7 @@
       "securityDefiner": false,
       "execute": [],
       "raises": [],
-      "snapshotLine": 3906,
+      "snapshotLine": 3920,
       "definedIn": "supabase/migrations/20261122232215_quick_polls.sql"
     },
     {
@@ -2557,7 +2557,7 @@
       "securityDefiner": false,
       "execute": ["PUBLIC"],
       "raises": [],
-      "snapshotLine": 3841,
+      "snapshotLine": 3855,
       "definedIn": "supabase/migrations/20261105071410_extensions_and_private_schema.sql"
     },
     {
@@ -2567,7 +2567,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 3917,
+      "snapshotLine": 3931,
       "definedIn": "supabase/migrations/20261114015104_expense_attachments.sql"
     },
     {
@@ -2577,7 +2577,7 @@
       "securityDefiner": false,
       "execute": [],
       "raises": [],
-      "snapshotLine": 3943,
+      "snapshotLine": 3957,
       "definedIn": "supabase/migrations/20261113100257_two_factor_enforcement.sql"
     },
     {
@@ -2587,7 +2587,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 3957,
+      "snapshotLine": 3971,
       "definedIn": "supabase/migrations/20261113153242_recurring_editing.sql"
     },
     {
@@ -2597,7 +2597,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 3970,
+      "snapshotLine": 3984,
       "definedIn": "supabase/migrations/20261113153242_recurring_editing.sql"
     },
     {
@@ -2607,7 +2607,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 3982,
+      "snapshotLine": 3996,
       "definedIn": "supabase/migrations/20261113153242_recurring_editing.sql"
     },
     {
@@ -2617,7 +2617,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 3997,
+      "snapshotLine": 4011,
       "definedIn": "supabase/migrations/20261114154849_block_shared_expenses.sql"
     },
     {
@@ -2627,7 +2627,7 @@
       "securityDefiner": false,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 4015,
+      "snapshotLine": 4029,
       "definedIn": "supabase/migrations/20261113153242_recurring_editing.sql"
     },
     {
@@ -2637,7 +2637,7 @@
       "securityDefiner": false,
       "execute": [],
       "raises": [],
-      "snapshotLine": 4031,
+      "snapshotLine": 4045,
       "definedIn": "supabase/migrations/20261113153242_recurring_editing.sql"
     },
     {
@@ -2647,7 +2647,7 @@
       "securityDefiner": false,
       "execute": [],
       "raises": [],
-      "snapshotLine": 4053,
+      "snapshotLine": 4067,
       "definedIn": "supabase/migrations/20261113153242_recurring_editing.sql"
     },
     {
@@ -2657,7 +2657,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": ["split_member_not_in_group"],
-      "snapshotLine": 4068,
+      "snapshotLine": 4082,
       "definedIn": "supabase/migrations/20261113153242_recurring_editing.sql"
     },
     {
@@ -2667,7 +2667,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 4087,
+      "snapshotLine": 4101,
       "definedIn": "supabase/migrations/20261113153242_recurring_editing.sql"
     },
     {
@@ -2677,7 +2677,7 @@
       "securityDefiner": false,
       "execute": [],
       "raises": [],
-      "snapshotLine": 4115,
+      "snapshotLine": 4129,
       "definedIn": "supabase/migrations/20261113153242_recurring_editing.sql"
     },
     {
@@ -2687,7 +2687,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 4137,
+      "snapshotLine": 4151,
       "definedIn": "supabase/migrations/20261113091955_expense_entry.sql"
     },
     {
@@ -2697,7 +2697,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 4170,
+      "snapshotLine": 4184,
       "definedIn": "supabase/migrations/20261113201107_friends_and_blocks.sql"
     },
     {
@@ -2707,7 +2707,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 4212,
+      "snapshotLine": 4226,
       "definedIn": "supabase/migrations/20261129052217_calendar_sync.sql"
     },
     {
@@ -2717,7 +2717,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": ["direct_group", "not_allowed"],
-      "snapshotLine": 4242,
+      "snapshotLine": 4256,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -2727,7 +2727,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": ["group_archived"],
-      "snapshotLine": 4266,
+      "snapshotLine": 4280,
       "definedIn": "supabase/migrations/20261106000000_review_fixes.sql"
     },
     {
@@ -2737,7 +2737,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": ["group_deleted"],
-      "snapshotLine": 4281,
+      "snapshotLine": 4295,
       "definedIn": "supabase/migrations/20261113213126_group_types_restore_and_whiteboard.sql"
     },
     {
@@ -2747,7 +2747,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": ["group_deleted", "not_a_member"],
-      "snapshotLine": 4297,
+      "snapshotLine": 4311,
       "definedIn": "supabase/migrations/20261113213126_group_types_restore_and_whiteboard.sql"
     },
     {
@@ -2757,7 +2757,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": ["blocked_person", "not_a_friend"],
-      "snapshotLine": 4324,
+      "snapshotLine": 4338,
       "definedIn": "supabase/migrations/20261114154849_block_shared_expenses.sql"
     },
     {
@@ -2767,7 +2767,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": ["group_archived"],
-      "snapshotLine": 4346,
+      "snapshotLine": 4360,
       "definedIn": "supabase/migrations/20261106010000_integrity_fixes.sql"
     },
     {
@@ -2777,7 +2777,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": ["account_deleted", "not_authenticated"],
-      "snapshotLine": 4361,
+      "snapshotLine": 4375,
       "definedIn": "supabase/migrations/20261105071504_rpc_groups.sql"
     },
     {
@@ -2787,7 +2787,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 4382,
+      "snapshotLine": 4396,
       "definedIn": "supabase/migrations/20261113153242_recurring_editing.sql"
     },
     {
@@ -2797,7 +2797,7 @@
       "securityDefiner": true,
       "execute": ["authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 4399,
+      "snapshotLine": 4413,
       "definedIn": "supabase/migrations/20261106000000_review_fixes.sql"
     },
     {
@@ -2827,7 +2827,7 @@
         "splits_required",
         "splits_sum_mismatch"
       ],
-      "snapshotLine": 4415,
+      "snapshotLine": 4429,
       "definedIn": "supabase/migrations/20261113091955_expense_entry.sql"
     },
     {
@@ -2837,7 +2837,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 4936,
+      "snapshotLine": 4950,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -2847,7 +2847,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 4955,
+      "snapshotLine": 4969,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -2857,7 +2857,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 5141,
+      "snapshotLine": 5155,
       "definedIn": "supabase/migrations/20261105071542_cron_jobs.sql"
     },
     {
@@ -2867,7 +2867,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 5192,
+      "snapshotLine": 5206,
       "definedIn": "supabase/migrations/20261113062656_notification_prefs_and_email.sql"
     },
     {
@@ -2877,7 +2877,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 5225,
+      "snapshotLine": 5239,
       "definedIn": "supabase/migrations/20261113153242_recurring_editing.sql"
     },
     {
@@ -2887,7 +2887,7 @@
       "securityDefiner": true,
       "execute": ["anon", "authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 5306,
+      "snapshotLine": 5320,
       "definedIn": "supabase/migrations/20261114072312_signed_out_sessions.sql"
     },
     {
@@ -2897,7 +2897,7 @@
       "securityDefiner": false,
       "execute": ["PUBLIC"],
       "raises": [],
-      "snapshotLine": 5323,
+      "snapshotLine": 5337,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -2907,7 +2907,7 @@
       "securityDefiner": true,
       "execute": ["PUBLIC"],
       "raises": [],
-      "snapshotLine": 5340,
+      "snapshotLine": 5354,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -2917,7 +2917,7 @@
       "securityDefiner": true,
       "execute": ["PUBLIC"],
       "raises": [],
-      "snapshotLine": 5380,
+      "snapshotLine": 5394,
       "definedIn": "supabase/migrations/20261105071531_notification_triggers.sql"
     },
     {
@@ -2927,7 +2927,7 @@
       "securityDefiner": true,
       "execute": ["PUBLIC"],
       "raises": [],
-      "snapshotLine": 5406,
+      "snapshotLine": 5420,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -2937,7 +2937,7 @@
       "securityDefiner": true,
       "execute": ["PUBLIC", "authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 5450,
+      "snapshotLine": 5464,
       "definedIn": "supabase/migrations/20261105071444_policy_helpers.sql"
     },
     {
@@ -2947,7 +2947,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 5466,
+      "snapshotLine": 5480,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -2957,7 +2957,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": ["too_many_invites"],
-      "snapshotLine": 5503,
+      "snapshotLine": 5517,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -2967,7 +2967,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 5523,
+      "snapshotLine": 5537,
       "definedIn": "supabase/migrations/20261113201103_placeholder_members.sql"
     },
     {
@@ -2977,7 +2977,7 @@
       "securityDefiner": true,
       "execute": ["PUBLIC"],
       "raises": [],
-      "snapshotLine": 5543,
+      "snapshotLine": 5557,
       "definedIn": "supabase/migrations/20261114015104_expense_attachments.sql"
     },
     {
@@ -2987,7 +2987,7 @@
       "securityDefiner": true,
       "execute": ["PUBLIC"],
       "raises": [],
-      "snapshotLine": 5588,
+      "snapshotLine": 5602,
       "definedIn": "supabase/migrations/20261113091955_expense_entry.sql"
     },
     {
@@ -2997,7 +2997,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 5606,
+      "snapshotLine": 5620,
       "definedIn": "supabase/migrations/20261106010000_integrity_fixes.sql"
     },
     {
@@ -3007,7 +3007,7 @@
       "securityDefiner": false,
       "execute": ["PUBLIC", "anon", "authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 5634,
+      "snapshotLine": 5648,
       "definedIn": "supabase/migrations/20261105071410_extensions_and_private_schema.sql"
     },
     {
@@ -3017,7 +3017,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 5650,
+      "snapshotLine": 5664,
       "definedIn": "supabase/migrations/20261113062656_notification_prefs_and_email.sql"
     },
     {
@@ -3027,7 +3027,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 5670,
+      "snapshotLine": 5684,
       "definedIn": "supabase/migrations/20261129052217_calendar_sync.sql"
     },
     {
@@ -3037,7 +3037,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 5684,
+      "snapshotLine": 5698,
       "definedIn": "supabase/migrations/20261113153242_recurring_editing.sql"
     },
     {
@@ -3047,7 +3047,7 @@
       "securityDefiner": false,
       "execute": ["PUBLIC"],
       "raises": [],
-      "snapshotLine": 5697,
+      "snapshotLine": 5711,
       "definedIn": "supabase/migrations/20261113115254_payments_v2.sql"
     },
     {
@@ -3057,7 +3057,7 @@
       "securityDefiner": false,
       "execute": ["PUBLIC", "authenticated", "service_role"],
       "raises": [],
-      "snapshotLine": 5708,
+      "snapshotLine": 5722,
       "definedIn": "supabase/migrations/20261113115259_payment_methods.sql"
     },
     {
@@ -3067,7 +3067,7 @@
       "securityDefiner": true,
       "execute": [],
       "raises": [],
-      "snapshotLine": 5732,
+      "snapshotLine": 5746,
       "definedIn": "supabase/migrations/20261114015104_expense_attachments.sql"
     }
   ],
@@ -4371,7 +4371,6 @@
         "private.apply_attachments",
         "private.save_expense",
         "public.calendar_connection_save",
-        "public.calendar_refresh_token_save",
         "public.calendar_sync_finish",
         "public.email_unsubscribe",
         "public.make_expense_recurring",

@@ -3745,6 +3745,20 @@ $$;
 ALTER FUNCTION "private"."profile_needs_account"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "private"."profiles_calendar_mark"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  perform private.calendar_mark(array[new.id]);
+  return null;
+end;
+$$;
+
+
+ALTER FUNCTION "private"."profiles_calendar_mark"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "private"."purge_deleted_groups"("keep" interval DEFAULT '30 days'::interval) RETURNS integer
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -6199,32 +6213,7 @@ $$;
 ALTER FUNCTION "public"."calendar_refresh_token"("connection" "uuid") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."calendar_refresh_token_save"("connection" "uuid", "refresh_token" "text") RETURNS "void"
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO ''
-    AS $$
-declare
-  sid uuid;
-begin
-  if coalesce(refresh_token, '') = '' then
-    raise exception using message = 'invalid_payload', detail = 'A refresh token is required', errcode = '22023';
-  end if;
-  select c.refresh_token_secret_id into sid from public.calendar_connections c where c.id = connection for update;
-  if not found then
-    return;
-  end if;
-  delete from vault.secrets s where s.id = sid or s.name = 'calendar_refresh:' || connection;
-  update public.calendar_connections c
-  set refresh_token_secret_id = vault.create_secret(refresh_token, 'calendar_refresh:' || connection)
-  where c.id = connection;
-end;
-$$;
-
-
-ALTER FUNCTION "public"."calendar_refresh_token_save"("connection" "uuid", "refresh_token" "text") OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."calendar_sync_claim"("max_count" integer DEFAULT 20) RETURNS TABLE("id" "uuid", "user_id" "uuid", "provider" "text", "calendar_id" "text", "created_at" timestamp with time zone, "sync_version" bigint, "timezone" "text")
+CREATE OR REPLACE FUNCTION "public"."calendar_sync_claim"("max_count" integer DEFAULT 20) RETURNS TABLE("id" "uuid", "user_id" "uuid", "calendar_id" "text", "created_at" timestamp with time zone, "sync_version" bigint, "timezone" "text", "locale" "text")
     LANGUAGE "sql" SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
@@ -6246,7 +6235,7 @@ CREATE OR REPLACE FUNCTION "public"."calendar_sync_claim"("max_count" integer DE
   set lease_until = now() + interval '5 minutes'
   from picked, public.profiles p
   where c.id = picked.id and p.id = c.user_id
-  returning c.id, c.user_id, c.provider, c.calendar_id, c.created_at, c.sync_version, p.timezone;
+  returning c.id, c.user_id, c.calendar_id, c.created_at, c.sync_version, p.timezone, p.locale;
 $$;
 
 
@@ -11727,10 +11716,8 @@ COMMENT ON TABLE "public"."calendar_feed_tokens" IS 'Secret token per user for t
 CREATE TABLE IF NOT EXISTS "public"."calendar_oauth_states" (
     "state_hash" "text" NOT NULL,
     "user_id" "uuid" NOT NULL,
-    "provider" "text" NOT NULL,
     "code_verifier" "text" NOT NULL,
-    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    CONSTRAINT "calendar_oauth_states_provider_check" CHECK (("provider" = 'google'::"text"))
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
 );
 
 
@@ -13245,6 +13232,10 @@ CREATE CONSTRAINT TRIGGER "placeholders_forget_profile" AFTER DELETE ON "public"
 
 
 
+CREATE OR REPLACE TRIGGER "profiles_calendar_mark" AFTER UPDATE OF "locale" ON "public"."profiles" FOR EACH ROW WHEN (("old"."locale" IS DISTINCT FROM "new"."locale")) EXECUTE FUNCTION "private"."profiles_calendar_mark"();
+
+
+
 CREATE OR REPLACE TRIGGER "profiles_forget_closed_account" AFTER UPDATE OF "deleted_at" ON "public"."profiles" FOR EACH ROW WHEN ((("old"."deleted_at" IS NULL) AND ("new"."deleted_at" IS NOT NULL))) EXECUTE FUNCTION "private"."forget_closed_account"();
 
 
@@ -14737,6 +14728,10 @@ REVOKE ALL ON FUNCTION "private"."profile_needs_account"() FROM PUBLIC;
 
 
 
+REVOKE ALL ON FUNCTION "private"."profiles_calendar_mark"() FROM PUBLIC;
+
+
+
 REVOKE ALL ON FUNCTION "private"."purge_deleted_groups"("keep" interval) FROM PUBLIC;
 
 
@@ -14998,11 +14993,6 @@ GRANT ALL ON FUNCTION "public"."calendar_feed_token"("rotate" boolean) TO "servi
 
 REVOKE ALL ON FUNCTION "public"."calendar_refresh_token"("connection" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."calendar_refresh_token"("connection" "uuid") TO "service_role";
-
-
-
-REVOKE ALL ON FUNCTION "public"."calendar_refresh_token_save"("connection" "uuid", "refresh_token" "text") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."calendar_refresh_token_save"("connection" "uuid", "refresh_token" "text") TO "service_role";
 
 
 

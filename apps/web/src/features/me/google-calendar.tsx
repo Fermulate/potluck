@@ -14,7 +14,7 @@ import { CalendarCheck, Link2Off, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Help } from '@/features/help/help'
 import { useUserId } from '@/lib/auth'
-import { errorMessage } from '@/lib/errors'
+import { errorCode, errorMessage } from '@/lib/errors'
 import { useFlag, useViewerTimezone } from '@/lib/queries'
 import { supabase } from '@/lib/supabase'
 
@@ -31,6 +31,13 @@ const CODES = {
 function connectError(error: unknown): string {
   const code = error instanceof Error ? error.message : ''
   return code in CODES ? t(CODES[code as keyof typeof CODES]) : errorMessage(error)
+}
+
+/** Why a disconnect stopped: Google could not be reached to delete the calendar. */
+function disconnectError(error: unknown): string {
+  return errorCode(error) === 'calendar_provider_error'
+    ? t('settings.calendar.errors.unreachable')
+    : errorMessage(error)
 }
 
 function rememberState(state: string | null) {
@@ -52,7 +59,7 @@ function rememberedState(): string | null {
 
 /** Sends the browser to Google's consent page; it comes back to `/me/calendar`. */
 async function connectGoogle() {
-  const url = await startCalendarConnect(supabase, 'google')
+  const url = await startCalendarConnect(supabase)
   rememberState(new URL(url).searchParams.get('state'))
   window.location.assign(url)
 }
@@ -106,10 +113,10 @@ export function GoogleCalendarRow() {
 
   async function onDisconnect() {
     try {
-      await disconnectCalendar(supabase, 'google')
+      await disconnectCalendar(supabase)
       toast.success(t('settings.calendar.disconnected'))
     } catch (error) {
-      toast.error(connectError(error))
+      toast.error(disconnectError(error))
     } finally {
       await queryClient.invalidateQueries({ queryKey: calendarConnectionKeys.all(userId) })
     }
@@ -191,7 +198,7 @@ export function CalendarCallbackPage({
       if (error)
         throw new Error(error === 'access_denied' ? 'access_denied' : 'calendar_provider_error')
       if (!code || !state || state !== expected) throw new Error('calendar_link_expired')
-      await finishCalendarConnect(supabase, 'google', code, state)
+      await finishCalendarConnect(supabase, code, state)
     }
 
     finish()

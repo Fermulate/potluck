@@ -211,6 +211,8 @@ export const settings = {
         'Potluck necesita permiso para gestionar su propio calendario. Inténtalo de nuevo y deja esa casilla marcada.',
       denied: 'No se conectó Google Calendar.',
       failed: 'No se pudo conectar Google Calendar. Inténtalo de nuevo en un minuto.',
+      unreachable:
+        'No se pudo contactar con Google, así que su calendario Potluck sigue ahí. Inténtalo de nuevo en un minuto.',
     },
   },
   privacy: {

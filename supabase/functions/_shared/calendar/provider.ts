@@ -1,15 +1,16 @@
-// What a calendar provider adapter does for the engine and the connect flow. Google is the only
-// adapter; another one (Microsoft Graph) plugs into the registry in providers.ts.
+// What the calendar adapter does for the engine and the connect flow. Google (google.ts) is the
+// only one.
 // No Deno APIs, so the tests run under Node too.
 import type { CalendarEntry } from './entries.ts'
 
 /**
  * Every provider failure, classified once by the adapter:
- *   auth   the provider refused our refresh token or our access: the user has to connect again
- *   retry  rate limits, server errors, network: try again later
- *   gone   the calendar or event is not there (any more)
+ *   auth      the provider refused our refresh token or our access: the user has to connect again
+ *   retry     rate limits, server errors, network: the same request may work later
+ *   rejected  the provider refused this one request as invalid: other requests may still work
+ *   gone      the calendar or event is not there (any more)
  */
-export type ErrorKind = 'auth' | 'retry' | 'gone'
+export type ErrorKind = 'auth' | 'retry' | 'rejected' | 'gone'
 
 export class ProviderError extends Error {
   readonly kind: ErrorKind
@@ -43,8 +44,8 @@ export interface CalendarProvider {
   readonly calendarScope: string
   authorizeUrl(input: { redirectUri: string; state: string; codeChallenge: string }): string
   exchangeCode(input: { code: string; codeVerifier: string; redirectUri: string }): Promise<Grant>
-  /** A fresh access token. refreshToken is set when the provider rotated it. */
-  refresh(refreshToken: string): Promise<{ accessToken: string; refreshToken: string | null }>
+  /** A fresh access token. */
+  refresh(refreshToken: string): Promise<{ accessToken: string }>
   revoke(token: string): Promise<void>
   /** Resolves when the calendar is there; throws gone when it is not. */
   checkCalendar(accessToken: string, calendarId: string): Promise<void>

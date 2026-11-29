@@ -43,7 +43,8 @@ Out of scope: a compromised Supabase or Cloudflare account, a malicious maintain
 
 These are real today. Each should become an issue.
 
-- **Google may hold a copy after disconnect.** Disconnect and account closing delete the Potluck calendar and revoke the token, best effort. If Google is down or the token was already refused, the calendar stays in the person's Google account with the plans it last had, and they delete it there.
+- **Google may hold a copy after disconnect.** Disconnect and account closing delete the Potluck calendar and revoke the token before the link is dropped; while Google is down they stop and keep the link, so the person can try again. If the token was already refused (the person removed Potluck's access in Google), nothing can delete the calendar: it stays in their Google account with the plans it last had, and they delete it there.
+- **Closing an account waits on Google.** With a Google account linked, `delete-account` answers `calendar_provider_error` during a Google outage and closes nothing until a later try gets through.
 - **A changed Google account leaves its old calendar when the old token no longer works.** Connecting a different account first tries to delete the old Potluck calendar with the old token.
 - **Removed attachments can linger.** Taking a file off an expense deletes it only when the person removing it uploaded it or is an admin (the bucket's delete rule); otherwise the file stays in the group folder, readable by members with nothing pointing at it, until the daily `receipts-sweep` deletes it once it is a day old. Deleting an expense keeps its files (it can be restored).
 - **Avatar files outlive the account.** The profile's `avatar_path` is cleared, but the file stays in the public `avatars` bucket, at a URL anyone who saw it can still open.
@@ -110,7 +111,7 @@ There is no analytics or tracking code in the app.
 
 Users close their account from the app, which calls the `delete-account` edge function with their JWT. The flow is drawn in [sequences.md](sequences.md#delete-an-account).
 
-What is removed: push subscriptions, calendar links (the Potluck calendar in a linked Google account is deleted and its token revoked, best effort), busy blocks, notifications, availability, availability requests, RSVPs, friendships, blocks, and memberships in groups where the balance is zero. Open invites the user created are revoked, except the claim links of seats they added, which stay usable. Groups they owned pass to the longest-standing admin, else the longest-standing member, and are deleted if nobody else is left. The auth user is soft deleted, so the email can no longer sign in.
+What is removed: push subscriptions, calendar links (the Potluck calendar in a linked Google account is deleted and its token revoked first; closing stops and can be tried again while Google cannot be reached), busy blocks, notifications, availability, availability requests, RSVPs, friendships, blocks, and memberships in groups where the balance is zero. Open invites the user created are revoked, except the claim links of seats they added, which stay usable. Groups they owned pass to the longest-standing admin, else the longest-standing member, and are deleted if nobody else is left. The auth user is soft deleted, so the email can no longer sign in.
 
 What stays, and why: the profile row stays as a tombstone named "Former member" with no avatar, because other people's expenses and settlements reference it and their balances must not change. Memberships with an open balance stay so nobody's debt disappears. Expenses, splits, settlements, comments and activity the user took part in stay in their groups.
 

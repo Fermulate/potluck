@@ -1,12 +1,13 @@
-// Closes the caller's account: tombstones their data with delete_my_account()
-// (as the caller, so the RPC's own checks apply), then soft deletes the auth
-// user so profile foreign keys and shared ledgers stay intact. Avatar files
-// are removed too, and so are the Potluck calendars in linked calendar accounts.
+// Closes the caller's account: removes the Potluck calendar from a linked Google
+// account (while its token still exists; 502 calendar_provider_error when Google
+// cannot be reached, so nothing is closed and the person can try again), tombstones
+// their data with delete_my_account() (as the caller, so the RPC's own checks
+// apply), then soft deletes the auth user so profile foreign keys and shared
+// ledgers stay intact. Avatar files are removed too.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { adminClient } from '../_shared/admin.ts'
-import { providerFromEnv } from '../_shared/calendar/providers.ts'
-import { refreshTokenOf } from '../_shared/calendar/store.ts'
-import { removeRemote } from '../_shared/calendar/sync.ts'
+import { googleFromEnv } from '../_shared/calendar/google.ts'
+import { dropConnection } from '../_shared/calendar/store.ts'
 import { corsHeaders, json } from '../_shared/http.ts'
 
 Deno.serve(async (req) => {
@@ -25,26 +26,24 @@ Deno.serve(async (req) => {
 
   const admin = adminClient()
   const uid = userData.user.id
-  // delete_my_account drops the calendar connections and their tokens: read them first.
+  // The calendar connections go first, with the service role, which skips
+  // private.check_request(). One read as the caller applies it, so a session that
+  // delete_my_account would refuse removes nothing.
+  const { error: sessionError } = await asUser.from('calendar_connections').select('id').limit(1)
+  if (sessionError) return json({ error: sessionError.message }, 400)
   const { data: links } = await admin
     .from('calendar_connections')
-    .select('id, provider, calendar_id')
+    .select('id, calendar_id')
     .eq('user_id', uid)
-  const calendars = await Promise.all(
-    (links ?? []).map(async (link) => ({
-      ...link,
-      refreshToken: await refreshTokenOf(admin, link.id).catch(() => null),
-    })),
-  )
+  const provider = googleFromEnv(Deno.env.toObject())
+  for (const link of links ?? []) {
+    if (!(await dropConnection(admin, provider, link))) {
+      return json({ error: 'calendar_provider_error' }, 502)
+    }
+  }
 
   const { error: rpcError } = await asUser.rpc('delete_my_account')
   if (rpcError) return json({ error: rpcError.message }, 400)
-
-  const env = Deno.env.toObject()
-  for (const calendar of calendars) {
-    const provider = providerFromEnv(calendar.provider, env)
-    if (provider) await removeRemote(provider, calendar.refreshToken, calendar.calendar_id)
-  }
 
   // Avatar files live under `<uid>/` in the public avatars bucket.
   const { data: files } = await admin.storage.from('avatars').list(uid, { limit: 1000 })

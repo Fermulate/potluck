@@ -1,7 +1,7 @@
 -- Calendar sync: who can touch the new tables and RPCs, the dirty counter and its triggers, the
 -- claim and finish of a run, tokens in Vault, the candidate query and the cron wake-up.
 begin;
-select plan(79);
+select plan(78);
 
 select tests.create_user('ann');
 select tests.create_user('bob');
@@ -10,7 +10,7 @@ select tests.create_user('dan');
 select tests.create_user('eve');
 select tests.remember('g', tests.group_with('ann', array['bob', 'dan'], '{}', 'Taco club'));
 select tests.remember('g2', tests.group_with('cat'));
-update public.profiles set timezone = 'Europe/Berlin' where id = tests.uid('ann');
+update public.profiles set timezone = 'Europe/Berlin', locale = 'fr' where id = tests.uid('ann');
 
 -- Connections are made by the calendar-connect function with the service role.
 set local role service_role;
@@ -36,7 +36,7 @@ select throws_ok(
 );
 select throws_ok($$ select * from public.calendar_oauth_states $$, '42501', null, 'users cannot read pending connects');
 select throws_ok(
-  $$ insert into public.calendar_oauth_states (state_hash, user_id, provider, code_verifier) values ('h', auth.uid(), 'google', 'v') $$,
+  $$ insert into public.calendar_oauth_states (state_hash, user_id, code_verifier) values ('h', auth.uid(), 'v') $$,
   '42501', null, 'users cannot write pending connects'
 );
 select throws_ok(
@@ -61,7 +61,6 @@ select is(
      'public.calendar_events_for(uuid, timestamp with time zone)',
      'public.calendar_connection_save(uuid, text, text, text)',
      'public.calendar_refresh_token(uuid)',
-     'public.calendar_refresh_token_save(uuid, text)',
      'public.calendar_sync_claim(integer)',
      'public.calendar_sync_finish(uuid, bigint, text, text, text)'
    ]) f
@@ -74,7 +73,6 @@ select ok(
      'public.calendar_events_for(uuid, timestamp with time zone)',
      'public.calendar_connection_save(uuid, text, text, text)',
      'public.calendar_refresh_token(uuid)',
-     'public.calendar_refresh_token_save(uuid, text)',
      'public.calendar_sync_claim(integer)',
      'public.calendar_sync_finish(uuid, bigint, text, text, text)'
    ]) f),
@@ -134,23 +132,6 @@ select calendar_connection_save(tests.uid('ann'), 'google', 'ann.other@gmail.tes
 reset role;
 select is((select calendar_id from public.calendar_connections where id = tests.id('ca')), null, 'another account forgets the calendar');
 select is((select count(*)::int from public.calendar_sync_items where connection_id = tests.id('ca')), 0, 'and its items');
-
--- A rotated refresh token is kept without touching the sync state.
-select set_config('tests.v', (select sync_version::text from public.calendar_connections where id = tests.id('ca')), true);
-set local role service_role;
-select calendar_refresh_token_save(tests.id('ca'), 'rt-ann-5');
-select is(calendar_refresh_token(tests.id('ca')), 'rt-ann-5', 'a rotated token replaces the old one');
-reset role;
-select is(
-  (select sync_version from public.calendar_connections where id = tests.id('ca')),
-  current_setting('tests.v')::bigint,
-  'rotating the token does not mark the connection dirty'
-);
-select is(
-  (select count(*)::int from vault.secrets s where s.name = 'calendar_refresh:' || tests.id('ca')),
-  1,
-  'still one Vault secret'
-);
 
 -- Dirty tracking -----------------------------------------------------------------------------------
 
@@ -228,6 +209,14 @@ select is(pg_temp.marked(), array['ann', 'bob'], 'deleting a group marks its mem
 update public.groups set deleted_at = null where id = tests.id('g');
 
 select pg_temp.snap();
+update public.profiles set locale = 'de' where id = tests.uid('bob');
+select is(pg_temp.marked(), array['bob'], 'a new language marks that user, whose events name the group in it');
+
+select pg_temp.snap();
+update public.profiles set display_name = 'Bobby' where id = tests.uid('bob');
+select is(pg_temp.marked(), '{}'::text[], 'other profile changes mark nobody');
+
+select pg_temp.snap();
 update public.events set status = 'cancelled' where id = tests.id('e');
 select is(pg_temp.marked(), array['ann', 'bob'], 'calling a plan off marks the members');
 
@@ -241,10 +230,10 @@ update public.calendar_connections set synced_version = sync_version, lease_unti
 update public.calendar_connections set sync_version = sync_version + 1 where id = tests.id('ca');
 set local role service_role;
 select results_eq(
-  $$ select id, user_id, provider, timezone, sync_version = (select c.sync_version from public.calendar_connections c where c.id = tests.id('ca'))
+  $$ select id, user_id, timezone, locale, sync_version = (select c.sync_version from public.calendar_connections c where c.id = tests.id('ca'))
      from calendar_sync_claim() $$,
-  $$ values (tests.id('ca'), tests.uid('ann'), 'google'::text, 'Europe/Berlin'::text, true) $$,
-  'a claim hands out only dirty connections, with the owner''s time zone and the version it read'
+  $$ values (tests.id('ca'), tests.uid('ann'), 'Europe/Berlin'::text, 'fr'::text, true) $$,
+  'a claim hands out only dirty connections, with the owner''s time zone and language and the version it read'
 );
 reset role;
 select ok(

@@ -22,7 +22,7 @@ Deno.serve(async (req) => {
 
   const { data: profile } = await db
     .from('profiles')
-    .select('deleted_at')
+    .select('deleted_at, locale')
     .eq('id', owner.user_id)
     .maybeSingle()
   if (!profile || profile.deleted_at) return new Response('Not found', { status: 404 })
@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
   })
   if (error) return new Response('Try again later', { status: 503 })
 
-  return new Response(renderFeed(toEntries(rows ?? [], appUrl), new Date()), {
+  return new Response(renderFeed(toEntries(rows ?? [], appUrl, profile.locale), new Date()), {
     headers: {
       'Content-Type': 'text/calendar; charset=utf-8',
       'Cache-Control': 'private, max-age=900',

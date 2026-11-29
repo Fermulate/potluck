@@ -1,10 +1,9 @@
-// Run with `pnpm test:functions`. The Google connect request and the provider registry.
+// Run with `pnpm test:functions`. The Google connect request and the credential gate.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { pkce } from './crypto.ts'
 import { FAKE_CLIENT, FakeGoogle } from './fake-google.ts'
-import { GOOGLE_CALENDAR_SCOPE, googleProvider } from './google.ts'
-import { providerFromEnv } from './providers.ts'
+import { GOOGLE_CALENDAR_SCOPE, googleFromEnv, googleProvider } from './google.ts'
 
 test('the consent URL asks for the least scope, offline access and PKCE', async () => {
   const provider = googleProvider(FAKE_CLIENT)
@@ -75,10 +74,25 @@ test('a network failure is a retry', async () => {
   await assert.rejects(provider.refresh('rt'), { kind: 'retry', code: 'network' })
 })
 
-test('only providers with an adapter and credentials are connectable', () => {
+test('Google is connectable only with both of its secrets', () => {
   const env = { GOOGLE_CALENDAR_CLIENT_ID: 'id', GOOGLE_CALENDAR_CLIENT_SECRET: 'secret' }
-  assert.equal(providerFromEnv('google', env)?.id, 'google')
-  assert.equal(providerFromEnv('google', { GOOGLE_CALENDAR_CLIENT_ID: 'id' }), null)
-  assert.equal(providerFromEnv('microsoft', env), null)
-  assert.equal(providerFromEnv('toString', env), null)
+  const url = googleFromEnv(env)?.authorizeUrl({
+    redirectUri: 'https://potluck.test/me/calendar',
+    state: 's1',
+    codeChallenge: 'c1',
+  })
+  assert.equal(new URL(url!).searchParams.get('client_id'), 'id')
+  assert.equal(googleFromEnv({ GOOGLE_CALENDAR_CLIENT_ID: 'id' }), null)
+  assert.equal(googleFromEnv({ GOOGLE_CALENDAR_CLIENT_SECRET: 'secret' }), null)
+  assert.equal(googleFromEnv({}), null)
+})
+
+test('a request Google refuses as invalid is rejected, an outage is a retry', async () => {
+  const answers = [new Response('{}', { status: 400 }), new Response('{}', { status: 503 })]
+  const provider = googleProvider({ ...FAKE_CLIENT, fetch: async () => answers.shift()! })
+  await assert.rejects(provider.deleteEvent('at', 'cal', 'ev'), {
+    kind: 'rejected',
+    code: 'http_400',
+  })
+  await assert.rejects(provider.deleteEvent('at', 'cal', 'ev'), { kind: 'retry', code: 'http_503' })
 })

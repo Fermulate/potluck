@@ -3,7 +3,7 @@
 // shared secret. Answers 202 at once and syncs the claimed connections in the background; a run
 // that dies leaves its lease to expire and the next claim repairs it.
 import { adminClient } from '../_shared/admin.ts'
-import { providerFromEnv } from '../_shared/calendar/providers.ts'
+import { googleFromEnv } from '../_shared/calendar/google.ts'
 import { supabaseStore } from '../_shared/calendar/store.ts'
 import { syncConnection, type ClaimedConnection } from '../_shared/calendar/sync.ts'
 import { hasEdgeSecret, json } from '../_shared/http.ts'
@@ -16,18 +16,17 @@ const PARALLEL = 4
 
 async function syncAll(claimed: ClaimedConnection[]) {
   const store = supabaseStore(adminClient())
-  const env = Deno.env.toObject()
+  const provider = googleFromEnv(Deno.env.toObject())
   const queue = [...claimed]
   const outcomes: Record<string, number> = {}
   const worker = async () => {
     for (let connection = queue.shift(); connection; connection = queue.shift()) {
       try {
-        const provider = providerFromEnv(connection.provider, env)
         let outcome: string
         if (provider) {
           outcome = (await syncConnection({ connection, store, provider, appUrl })).outcome
         } else {
-          // No credentials for this provider (yet): back off instead of holding the lease.
+          // No credentials (yet): back off instead of holding the lease.
           outcome = 'retry'
           await store.finish(
             connection.id,

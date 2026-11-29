@@ -1,6 +1,7 @@
 -- Calendar sync: a user's plans pushed into a "Potluck" calendar in their Google account, kept
--- right when a plan changes, is called off, or their RSVP or membership changes. Apple, Outlook
--- and the rest keep using the .ics feed. Flag app_config.google_calendar_sync (off by default).
+-- right when a plan changes, is called off, or their RSVP, membership or language changes. Apple,
+-- Outlook and the rest keep using the .ics feed. Flag app_config.google_calendar_sync (off by
+-- default).
 --
 --   calendar_connections   reused from the busy-time import (flag calendar_import, still off).
 --                          New: status ('reconnect' when the provider refused our refresh
@@ -63,7 +64,6 @@ grant all on table public.calendar_sync_items to service_role;
 create table public.calendar_oauth_states (
   state_hash text primary key,
   user_id uuid not null references public.profiles (id) on delete cascade,
-  provider text not null check (provider in ('google')),
   code_verifier text not null,
   created_at timestamptz not null default now()
 );
@@ -199,35 +199,6 @@ $$;
 revoke execute on function public.calendar_refresh_token(uuid) from public, anon, authenticated;
 grant execute on function public.calendar_refresh_token(uuid) to service_role;
 
--- A provider may hand back a new refresh token when we refresh; keep it without touching the
--- sync state (a run is in flight and holds the lease).
-create or replace function public.calendar_refresh_token_save(connection uuid, refresh_token text)
-returns void
-language plpgsql
-volatile
-security definer
-set search_path = ''
-as $$
-declare
-  sid uuid;
-begin
-  if coalesce(refresh_token, '') = '' then
-    raise exception using message = 'invalid_payload', detail = 'A refresh token is required', errcode = '22023';
-  end if;
-  select c.refresh_token_secret_id into sid from public.calendar_connections c where c.id = connection for update;
-  if not found then
-    return;
-  end if;
-  delete from vault.secrets s where s.id = sid or s.name = 'calendar_refresh:' || connection;
-  update public.calendar_connections c
-  set refresh_token_secret_id = vault.create_secret(refresh_token, 'calendar_refresh:' || connection)
-  where c.id = connection;
-end;
-$$;
-
-revoke execute on function public.calendar_refresh_token_save(uuid, text) from public, anon, authenticated;
-grant execute on function public.calendar_refresh_token_save(uuid, text) to service_role;
-
 -- A disconnected (or closed) account takes its tokens with it.
 create or replace function private.calendar_connections_forget_secrets()
 returns trigger
@@ -250,17 +221,18 @@ for each row execute function private.calendar_connections_forget_secrets();
 
 -- Runs ---------------------------------------------------------------------------------------------
 
--- Hands out up to max_count dirty connections, each leased for 5 minutes. A run that dies leaves
--- the lease to expire; the next claim picks the connection up again.
+-- Hands out up to max_count dirty connections, each leased for 5 minutes, with the owner's time
+-- zone (for a new calendar) and language (for the text Potluck writes into an event). A run that
+-- dies leaves the lease to expire; the next claim picks the connection up again.
 create or replace function public.calendar_sync_claim(max_count integer default 20)
 returns table (
   id uuid,
   user_id uuid,
-  provider text,
   calendar_id text,
   created_at timestamptz,
   sync_version bigint,
-  timezone text
+  timezone text,
+  locale text
 )
 language sql
 volatile
@@ -285,7 +257,7 @@ as $$
   set lease_until = now() + interval '5 minutes'
   from picked, public.profiles p
   where c.id = picked.id and p.id = c.user_id
-  returning c.id, c.user_id, c.provider, c.calendar_id, c.created_at, c.sync_version, p.timezone;
+  returning c.id, c.user_id, c.calendar_id, c.created_at, c.sync_version, p.timezone, p.locale;
 $$;
 
 revoke execute on function public.calendar_sync_claim(integer) from public, anon, authenticated;
@@ -450,6 +422,27 @@ after update of name, deleted_at on public.groups
 for each row
 when (old.name is distinct from new.name or old.deleted_at is distinct from new.deleted_at)
 execute function private.groups_calendar_mark();
+
+-- An event names its group in the owner's language.
+create or replace function private.profiles_calendar_mark()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform private.calendar_mark(array[new.id]);
+  return null;
+end;
+$$;
+
+revoke execute on function private.profiles_calendar_mark() from public, anon, authenticated;
+
+create trigger profiles_calendar_mark
+after update of locale on public.profiles
+for each row
+when (old.locale is distinct from new.locale)
+execute function private.profiles_calendar_mark();
 
 -- Cron ---------------------------------------------------------------------------------------------
 

@@ -226,6 +226,8 @@ export const settings = {
         "Potluck a besoin de l'autorisation de gérer son propre agenda. Réessaie et laisse cette case cochée.",
       denied: "Google Agenda n'a pas été connecté.",
       failed: 'Impossible de connecter Google Agenda. Réessaie dans une minute.',
+      unreachable:
+        'Impossible de joindre Google, son agenda Potluck est donc toujours là. Réessaie dans une minute.',
     },
   },
   privacy: {

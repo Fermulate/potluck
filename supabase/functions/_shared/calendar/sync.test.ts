@@ -19,6 +19,7 @@ import {
 const APP = 'https://potluck.test'
 const PLAN_A = '0b6f7a4e-1c2d-4e5f-8a9b-0c1d2e3f4a5b'
 const PLAN_B = '1c7a8b5f-2d3e-4f60-9bac-1d2e3f4a5b6c'
+const PLAN_C = '2d8b9c60-3e4f-4a71-8cbd-2e3f4a5b6c7d'
 
 function row(id: string, over: Partial<CandidateRow> = {}): CandidateRow {
   return {
@@ -84,9 +85,6 @@ class MemoryStore implements SyncStore {
   async refreshToken() {
     return this.refresh
   }
-  async saveRefreshToken(_c: string, token: string) {
-    this.refresh = token
-  }
   async finish(
     _c: string,
     version: number,
@@ -103,7 +101,7 @@ class MemoryStore implements SyncStore {
   }
 }
 
-function setup(rows: CandidateRow[] = [row(PLAN_A)]) {
+function setup(rows: CandidateRow[] = [row(PLAN_A)], owner: Partial<ClaimedConnection> = {}) {
   const google = new FakeGoogle()
   const store = new MemoryStore(google.grant())
   store.rows = rows
@@ -113,11 +111,12 @@ function setup(rows: CandidateRow[] = [row(PLAN_A)]) {
     const connection: ClaimedConnection = {
       id: 'conn-1',
       user_id: 'user-1',
-      provider: 'google',
       calendar_id: store.calendarId,
       created_at: '2026-11-29T09:00:00+00:00',
       sync_version: version++,
       timezone: 'America/New_York',
+      locale: 'en',
+      ...owner,
     }
     return syncConnection({ connection, store, provider, appUrl: APP })
   }
@@ -149,6 +148,54 @@ test('the first sync creates a Potluck calendar and puts every plan in it', asyn
   assert.deepEqual(store.finished, [
     { version: 1, calendarId: store.calendarId, outcome: 'ok', errorCode: null },
   ])
+})
+
+test('the group line in Google is in the owner language', async () => {
+  // "Gruppe" is the German word packages/i18n uses for a group.
+  const { sync, events } = setup([row(PLAN_A)], { locale: 'de' })
+  assert.equal((await sync()).outcome, 'ok')
+  assert.equal(
+    events()[0]?.description,
+    `Gruppe: Taco club
+
+${APP}/plans/${PLAN_A}`,
+  )
+})
+
+test('a time zone Google does not know is left off, and the plan still syncs', async () => {
+  // Postgres takes "UTC+3" as a zone; Google takes IANA names only and answers 400.
+  const { google, store, sync, events } = setup([row(PLAN_A, { timezone: 'UTC+3' })], {
+    timezone: 'UTC+3',
+  })
+  assert.equal((await sync()).outcome, 'ok')
+  assert.equal(google.calendars.get(store.calendarId!)?.timeZone, undefined)
+  assert.deepEqual(events()[0]?.start, { dateTime: '2026-12-05T18:00:00.000Z' })
+  assert.deepEqual(events()[0]?.end, { dateTime: '2026-12-05T20:00:00.000Z' })
+})
+
+test('a plan Google refuses does not hold up the other changes', async () => {
+  const { google, store, sync, events } = setup([row(PLAN_A), row(PLAN_B, { title: 'Hike' })])
+  await sync()
+  const before = store.pushed.get(PLAN_A)?.content_hash
+  store.rows = [row(PLAN_A, { title: 'Big tacos' }), row(PLAN_C, { title: 'Swim' })]
+  // The calendar check goes through; the update of the first plan is refused as invalid.
+  google.failAfter(1, new Response('{}', { status: 400 }))
+
+  const result = await sync()
+  assert.deepEqual([result.outcome, result.errorCode], ['retry', 'http_400'])
+  assert.deepEqual(
+    events().map((e) => e.summary),
+    ['Tacos', 'Swim'],
+    'the new plan went in and the dropped one came out',
+  )
+  assert.deepEqual([...store.pushed.keys()].sort(), [PLAN_A, PLAN_C].sort())
+  assert.equal(store.pushed.get(PLAN_A)?.content_hash, before, 'the refused plan is not recorded')
+
+  assert.equal((await sync()).outcome, 'ok')
+  assert.deepEqual(
+    events().map((e) => e.summary),
+    ['Big tacos', 'Swim'],
+  )
 })
 
 test('a second sync with nothing changed writes no events', async () => {
@@ -314,7 +361,7 @@ test('disconnecting deletes the Potluck calendar and revokes the token', async (
   const { google, store, provider, sync } = setup()
   await sync()
   const token = store.refresh!
-  await removeRemote(provider, token, store.calendarId)
+  assert.equal(await removeRemote(provider, token, store.calendarId), true)
   assert.equal(google.calendars.size, 0)
   assert.equal(google.refreshTokens.has(token), false)
 })
@@ -323,8 +370,35 @@ test('disconnecting still revokes when the calendar is already gone', async () =
   const { google, store, provider, sync } = setup()
   await sync()
   google.userDeletesCalendar(store.calendarId!)
-  await removeRemote(provider, store.refresh, store.calendarId)
+  assert.equal(await removeRemote(provider, store.refresh, store.calendarId), true)
   assert.equal(google.refreshTokens.size, 0)
+})
+
+test('disconnecting goes ahead when Google already refuses the token', async () => {
+  const { google, store, provider, sync } = setup()
+  await sync()
+  google.userRevokesAccess()
+  assert.equal(await removeRemote(provider, store.refresh, store.calendarId), true)
+})
+
+test('disconnecting while Google cannot be reached keeps the token, so it can be tried again', async () => {
+  for (const failure of ['rateLimited429', 'outage'] as const) {
+    const { google, store, provider, sync } = setup()
+    await sync()
+    const token = store.refresh!
+    google.failAfter(
+      0,
+      failure === 'outage' ? new Response('{}', { status: 503 }) : google[failure](),
+    )
+
+    assert.equal(await removeRemote(provider, token, store.calendarId), false, failure)
+    assert.equal(google.calendars.size, 1, 'the calendar is still there')
+    assert.equal(google.refreshTokens.has(token), true, 'and so is the token that can remove it')
+
+    assert.equal(await removeRemote(provider, token, store.calendarId), true, failure)
+    assert.equal(google.calendars.size, 0)
+    assert.equal(google.refreshTokens.has(token), false)
+  }
 })
 
 test('a connect without the calendar scope is refused and revoked', async () => {

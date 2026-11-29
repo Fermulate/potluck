@@ -294,11 +294,19 @@ describe('account', () => {
     const fake = fakeSupabase()
     await deleteMyAccount(fake.client)
     expect(fake.calls).toEqual([
-      { kind: 'functions', name: 'delete-account', args: [{ method: 'POST' }] },
+      { kind: 'functions', name: 'delete-account', args: [{ method: 'POST', body: {} }] },
     ])
 
     const failing = fakeSupabase().respond('functions:delete-account', { error: boom })
     await expect(deleteMyAccount(failing.client)).rejects.toBe(boom)
+
+    const refused = fakeSupabase().respond('functions:delete-account', {
+      error: {
+        message: 'non-2xx',
+        context: { json: async () => ({ error: 'calendar_provider_error' }) },
+      },
+    })
+    await expect(deleteMyAccount(refused.client)).rejects.toThrow('calendar_provider_error')
   })
 })
 

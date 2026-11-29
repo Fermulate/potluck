@@ -10,7 +10,7 @@
 --   new cron job              -> a cron.job check
 -- Count the assertions and update plan(N); finish() fails when it is off.
 begin;
-select plan(145);
+select plan(144);
 
 select tables_are('public', array[
   'profiles', 'friendships', 'blocks', 'reports',
@@ -151,7 +151,6 @@ select has_function('public', 'delete_quick_poll', array['text', 'text'], 'delet
 select has_function('public', 'calendar_events_for', array['uuid', 'timestamp with time zone'], 'calendar_events_for(target, since)');
 select has_function('public', 'calendar_connection_save', array['uuid', 'text', 'text', 'text'], 'calendar_connection_save(target, provider, account_email, refresh_token)');
 select has_function('public', 'calendar_refresh_token', array['uuid'], 'calendar_refresh_token(connection)');
-select has_function('public', 'calendar_refresh_token_save', array['uuid', 'text'], 'calendar_refresh_token_save(connection, refresh_token)');
 select has_function('public', 'calendar_sync_claim', array['integer'], 'calendar_sync_claim(max_count)');
 select has_function('public', 'calendar_sync_finish', array['uuid', 'bigint', 'text', 'text', 'text'], 'calendar_sync_finish(connection, version, remote_calendar, outcome, error_code)');
 

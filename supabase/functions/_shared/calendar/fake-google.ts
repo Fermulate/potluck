@@ -2,7 +2,8 @@
 // Its behavior follows Google's documented contracts, not our adapter:
 //   OAuth web server and native app guides: token grants, PKCE S256, invalid_grant, revoke 200/400
 //   Calendar v3 reference: calendars insert/get/delete, events insert/update/delete, event id
-//     rules (base32hex, 5 to 1024), update replaces the whole event
+//     rules (base32hex, 5 to 1024), update replaces the whole event, every timeZone field is
+//     an IANA Time Zone Database name and optional on a calendar and on a single event
 //   Calendar error guide: 401 authError, 403 insufficientPermissions / rateLimitExceeded,
 //     404 notFound, 409 duplicate, 410 deleted, 429 rateLimitExceeded
 // A deleted event is kept as status "cancelled" (so inserting its id again is a 409 and an update
@@ -37,6 +38,14 @@ const json = (status: number, body: unknown) =>
 
 const apiError = (code: number, reason: string, domain = 'global') =>
   json(code, { error: { code, message: reason, errors: [{ domain, reason, message: reason }] } })
+
+const IANA_ZONES = new Set([...Intl.supportedValuesOf('timeZone'), 'UTC'])
+const zoneOk = (zone: unknown) =>
+  zone === undefined || (typeof zone === 'string' && IANA_ZONES.has(zone))
+const timesOk = (body: Record<string, unknown>) =>
+  [body.start, body.end].every(
+    (time) => !!time && zoneOk((time as { timeZone?: unknown }).timeZone),
+  )
 
 async function s256(verifier: string): Promise<string> {
   const digest = new Uint8Array(
@@ -211,6 +220,7 @@ export class FakeGoogle {
     if (parts[0] !== 'calendars') return apiError(404, 'notFound')
     if (parts.length === 1 && method === 'POST') {
       if (typeof body.summary !== 'string') return apiError(400, 'required')
+      if (!zoneOk(body.timeZone)) return apiError(400, 'invalid')
       const id = `c${++this.counter}@group.calendar.google.com`
       this.calendars.set(id, {
         summary: body.summary,
@@ -241,6 +251,7 @@ export class FakeGoogle {
       const id = typeof body.id === 'string' ? body.id : `gen${++this.counter}`
       if (!/^[a-v0-9]{5,1024}$/.test(id)) return apiError(400, 'invalid')
       if (!body.start || !body.end) return apiError(400, 'required')
+      if (!timesOk(body)) return apiError(400, 'invalid')
       if (calendar.events.has(id)) return apiError(409, 'duplicate')
       calendar.events.set(id, { body: { ...body, id }, status: String(body.status ?? 'confirmed') })
       return json(200, { ...body, id })
@@ -250,6 +261,7 @@ export class FakeGoogle {
     if (method === 'PUT') {
       if (!event) return apiError(404, 'notFound')
       if (!body.start || !body.end) return apiError(400, 'required')
+      if (!timesOk(body)) return apiError(400, 'invalid')
       calendar.events.set(eventId, {
         body: { ...body, id: eventId },
         status: String(body.status ?? 'confirmed'),

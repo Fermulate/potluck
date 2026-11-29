@@ -63,14 +63,14 @@ describe('calendar-connect', () => {
     const fake = fakeSupabase().respond('functions:calendar-connect', {
       data: { url: 'https://accounts.google.com/o/oauth2/v2/auth?state=s' },
     })
-    expect(await startCalendarConnect(fake.client, 'google')).toBe(
+    expect(await startCalendarConnect(fake.client)).toBe(
       'https://accounts.google.com/o/oauth2/v2/auth?state=s',
     )
     expect(fake.calls).toEqual([
       {
         kind: 'functions',
         name: 'calendar-connect',
-        args: [{ method: 'POST', body: { action: 'start', provider: 'google' } }],
+        args: [{ method: 'POST', body: { action: 'start' } }],
       },
     ])
   })
@@ -79,16 +79,14 @@ describe('calendar-connect', () => {
     const fake = fakeSupabase().respond('functions:calendar-connect', {
       data: { ok: true, email: 'maya@example.com' },
     })
-    expect(await finishCalendarConnect(fake.client, 'google', 'code1', 'state1')).toBe(
-      'maya@example.com',
-    )
+    expect(await finishCalendarConnect(fake.client, 'code1', 'state1')).toBe('maya@example.com')
     expect(fake.calls[0]).toEqual({
       kind: 'functions',
       name: 'calendar-connect',
       args: [
         {
           method: 'POST',
-          body: { action: 'finish', provider: 'google', code: 'code1', state: 'state1' },
+          body: { action: 'finish', code: 'code1', state: 'state1' },
         },
       ],
     })
@@ -96,23 +94,21 @@ describe('calendar-connect', () => {
 
   it('disconnects, and turns refusals into their codes', async () => {
     const ok = fakeSupabase().respond('functions:calendar-connect', { data: { ok: true } })
-    await disconnectCalendar(ok.client, 'google')
+    await disconnectCalendar(ok.client)
     expect(ok.calls[0]).toMatchObject({
-      args: [{ body: { action: 'disconnect', provider: 'google' } }],
+      args: [{ body: { action: 'disconnect' } }],
     })
 
     const off = fakeSupabase().respond(
       'functions:calendar-connect',
       refused('calendar_not_configured'),
     )
-    await expect(startCalendarConnect(off.client, 'google')).rejects.toThrow(
-      'calendar_not_configured',
-    )
+    await expect(startCalendarConnect(off.client)).rejects.toThrow('calendar_not_configured')
     const late = fakeSupabase().respond(
       'functions:calendar-connect',
       refused('calendar_link_expired'),
     )
-    await expect(finishCalendarConnect(late.client, 'google', 'c', 's')).rejects.toThrow(
+    await expect(finishCalendarConnect(late.client, 'c', 's')).rejects.toThrow(
       'calendar_link_expired',
     )
   })

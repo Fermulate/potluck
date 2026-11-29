@@ -9,11 +9,11 @@ import { ProviderError, type CalendarProvider, type Grant, type RemoteEvent } fr
 export interface ClaimedConnection {
   id: string
   user_id: string
-  provider: string
   calendar_id: string | null
   created_at: string
   sync_version: number
   timezone: string
+  locale: string
 }
 
 /** One row of public.calendar_sync_items: what we last pushed for a plan. */
@@ -34,7 +34,6 @@ export interface SyncStore {
   clearItems(connectionId: string): Promise<void>
   saveCalendar(connectionId: string, calendarId: string): Promise<void>
   refreshToken(connectionId: string): Promise<string | null>
-  saveRefreshToken(connectionId: string, refreshToken: string): Promise<void>
   finish(
     connectionId: string,
     version: number,
@@ -89,11 +88,7 @@ async function run(
 ) {
   const refreshToken = await store.refreshToken(connection.id)
   if (!refreshToken) throw new ProviderError('auth', 'no_refresh_token')
-  const fresh = await provider.refresh(refreshToken)
-  if (fresh.refreshToken && fresh.refreshToken !== refreshToken) {
-    await store.saveRefreshToken(connection.id, fresh.refreshToken)
-  }
-  const token = fresh.accessToken
+  const { accessToken: token } = await provider.refresh(refreshToken)
 
   let items: SyncItem[]
   if (state.calendarId) {
@@ -119,9 +114,11 @@ async function run(
   const calendarId = state.calendarId
 
   const since = new Date(new Date(connection.created_at).getTime() - LOOKBACK_MS).toISOString()
-  const entries = toEntries(await store.candidates(connection.user_id, since), appUrl).filter(
-    (entry) => entry.status !== 'cancelled',
-  )
+  const entries = toEntries(
+    await store.candidates(connection.user_id, since),
+    appUrl,
+    connection.locale,
+  ).filter((entry) => entry.status !== 'cancelled')
   const desired = await Promise.all(
     entries.map(async (entry): Promise<Desired> => {
       const event = provider.render(entry)
@@ -129,23 +126,31 @@ async function run(
     }),
   )
 
+  // A plan the provider refuses is left for the next run; the other changes still go through.
+  let refused: ProviderError | null = null
   for (const change of planChanges(desired, items)) {
-    if (change.kind === 'put') {
-      await provider.putEvent(token, calendarId, change.desired, change.known)
-      await store.saveItem(connection.id, {
-        event_id: change.desired.eventId,
-        remote_id: change.desired.remoteId,
-        content_hash: change.desired.hash,
-      })
-    } else {
-      try {
-        await provider.deleteEvent(token, calendarId, change.remoteId)
-      } catch (err) {
-        if (!(err instanceof ProviderError && err.kind === 'gone')) throw err
+    try {
+      if (change.kind === 'put') {
+        await provider.putEvent(token, calendarId, change.desired, change.known)
+        await store.saveItem(connection.id, {
+          event_id: change.desired.eventId,
+          remote_id: change.desired.remoteId,
+          content_hash: change.desired.hash,
+        })
+      } else {
+        try {
+          await provider.deleteEvent(token, calendarId, change.remoteId)
+        } catch (err) {
+          if (!(err instanceof ProviderError && err.kind === 'gone')) throw err
+        }
+        await store.deleteItem(connection.id, change.eventId)
       }
-      await store.deleteItem(connection.id, change.eventId)
+    } catch (err) {
+      if (!(err instanceof ProviderError && err.kind === 'rejected')) throw err
+      refused ??= err
     }
   }
+  if (refused) throw refused
 }
 
 /** Runs one claimed connection to the end and records the outcome. */
@@ -172,20 +177,22 @@ export async function syncConnection(deps: SyncDeps): Promise<SyncResult> {
 }
 
 /**
- * Best effort on disconnect and account closing: delete the Potluck calendar, then revoke the
- * token. Never throws; the row goes either way.
+ * On disconnect and account closing: delete the Potluck calendar, then revoke the token. False
+ * when the provider could not be reached to delete the calendar (outage, rate limit, network):
+ * nothing is revoked, and the caller keeps the token so the person can try again.
  */
 export async function removeRemote(
   provider: CalendarProvider,
   refreshToken: string | null,
   calendarId: string | null,
-): Promise<void> {
-  if (!refreshToken) return
+): Promise<boolean> {
+  if (!refreshToken) return true
   if (calendarId) {
     try {
       const { accessToken } = await provider.refresh(refreshToken)
       await provider.deleteCalendar(accessToken, calendarId)
-    } catch {
+    } catch (err) {
+      if (err instanceof ProviderError && err.kind === 'retry') return false
       // Already gone, or the token no longer works: nothing left we can remove.
     }
   }
@@ -194,6 +201,7 @@ export async function removeRemote(
   } catch {
     // Revoked already.
   }
+  return true
 }
 
 export type GrantCheck =

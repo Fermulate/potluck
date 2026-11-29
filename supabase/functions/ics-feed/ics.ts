@@ -67,7 +67,7 @@ export function renderFeed(entries: readonly CalendarEntry[], now: Date): string
       `STATUS:${e.status.toUpperCase()}`,
       `URL:${e.url}`,
     )
-    const description = [e.description, `Group: ${e.groupName}`].filter(Boolean).join('\n')
+    const description = [e.description, e.groupLine].filter(Boolean).join('\n')
     lines.push(`DESCRIPTION:${escapeText(description)}`)
     if (e.location) lines.push(`LOCATION:${escapeText(e.location)}`)
     lines.push('END:VEVENT')

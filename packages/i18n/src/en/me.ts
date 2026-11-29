@@ -236,6 +236,8 @@ export const settings = {
         'Potluck needs permission to manage its own calendar. Try again and leave that box ticked.',
       denied: 'Google Calendar was not connected.',
       failed: 'Google Calendar could not be connected. Try again in a minute.',
+      unreachable:
+        'Google could not be reached, so its Potluck calendar is still there. Try again in a minute.',
     },
   },
   privacy: {

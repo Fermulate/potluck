@@ -229,6 +229,8 @@ export const settings = {
         'Potluck braucht die Erlaubnis, seinen eigenen Kalender zu verwalten. Versuch es noch einmal und lass das Häkchen gesetzt.',
       denied: 'Google Kalender wurde nicht verbunden.',
       failed: 'Google Kalender konnte nicht verbunden werden. Versuch es gleich noch einmal.',
+      unreachable:
+        'Google ist gerade nicht erreichbar, der Potluck-Kalender ist also noch da. Versuch es gleich noch einmal.',
     },
   },
   privacy: {

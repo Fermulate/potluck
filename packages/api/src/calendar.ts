@@ -7,9 +7,6 @@ import { queryOptions } from '@tanstack/react-query'
 import { invokeWithCodes } from './account'
 import type { PotluckClient } from './index'
 
-/** Providers with push sync. Apple and Outlook use the `.ics` feed instead. */
-export type CalendarProvider = 'google'
-
 export interface CalendarConnection {
   id: string
   provider: string
@@ -46,38 +43,32 @@ export const calendarConnectionsQueryOptions = (client: PotluckClient, userId: s
     queryFn: () => fetchCalendarConnections(client, userId),
   })
 
-/** The provider's consent page to send the browser to. `state` comes back on the redirect. */
-export async function startCalendarConnect(
-  client: PotluckClient,
-  provider: CalendarProvider,
-): Promise<string> {
+/** Google's consent page to send the browser to. `state` comes back on the redirect. */
+export async function startCalendarConnect(client: PotluckClient): Promise<string> {
   const { url } = await invokeWithCodes<{ url: string }>(client, 'calendar-connect', {
     action: 'start',
-    provider,
   })
   return url
 }
 
-/** Finishes a connect with what the provider put on the redirect. Returns the linked email. */
+/** Finishes a connect with what Google put on the redirect. Returns the linked email. */
 export async function finishCalendarConnect(
   client: PotluckClient,
-  provider: CalendarProvider,
   code: string,
   state: string,
 ): Promise<string | null> {
   const { email } = await invokeWithCodes<{ email: string | null }>(client, 'calendar-connect', {
     action: 'finish',
-    provider,
     code,
     state,
   })
   return email
 }
 
-/** Removes the Potluck calendar from the account, revokes Potluck's access and forgets the link. */
-export async function disconnectCalendar(
-  client: PotluckClient,
-  provider: CalendarProvider,
-): Promise<void> {
-  await invokeWithCodes(client, 'calendar-connect', { action: 'disconnect', provider })
+/**
+ * Removes the Potluck calendar from the Google account, revokes Potluck's access and forgets the
+ * link. Throws `calendar_provider_error`, with the link kept, while Google cannot be reached.
+ */
+export async function disconnectCalendar(client: PotluckClient): Promise<void> {
+  await invokeWithCodes(client, 'calendar-connect', { action: 'disconnect' })
 }

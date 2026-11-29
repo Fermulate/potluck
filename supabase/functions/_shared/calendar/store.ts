@@ -2,7 +2,8 @@
 // writes to calendar_sync_items and calendar_connections.calendar_id.
 import type { adminClient } from '../admin.ts'
 import type { CandidateRow } from './entries.ts'
-import type { SyncItem, SyncStore } from './sync.ts'
+import type { CalendarProvider } from './provider.ts'
+import { removeRemote, type SyncItem, type SyncStore } from './sync.ts'
 
 type Db = ReturnType<typeof adminClient>
 type Result<T> = { data: T | null; error: { message: string } | null }
@@ -26,6 +27,24 @@ async function everyRow<T>(page: (from: number, to: number) => PromiseLike<Resul
 
 export async function refreshTokenOf(db: Db, connectionId: string): Promise<string | null> {
   return must(await db.rpc('calendar_refresh_token', { connection: connectionId })) as string | null
+}
+
+/**
+ * Ends a connection: the Potluck calendar and the token at the provider, then the row (its delete
+ * trigger drops the Vault secret; its sync items cascade). False, with the row kept, when the
+ * provider could not be reached. Without provider credentials only the row goes.
+ */
+export async function dropConnection(
+  db: Db,
+  provider: CalendarProvider | null,
+  connection: { id: string; calendar_id: string | null },
+): Promise<boolean> {
+  if (provider) {
+    const refreshToken = await refreshTokenOf(db, connection.id)
+    if (!(await removeRemote(provider, refreshToken, connection.calendar_id))) return false
+  }
+  must(await db.from('calendar_connections').delete().eq('id', connection.id))
+  return true
 }
 
 export function supabaseStore(db: Db): SyncStore {
@@ -71,14 +90,6 @@ export function supabaseStore(db: Db): SyncStore {
       )
     },
     refreshToken: (connectionId) => refreshTokenOf(db, connectionId),
-    async saveRefreshToken(connectionId, refreshToken) {
-      must(
-        await db.rpc('calendar_refresh_token_save', {
-          connection: connectionId,
-          refresh_token: refreshToken,
-        }),
-      )
-    },
     async finish(connectionId, version, calendarId, outcome, errorCode) {
       must(
         await db.rpc('calendar_sync_finish', {
