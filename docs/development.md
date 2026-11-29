@@ -92,6 +92,10 @@ VAPID_PUBLIC_KEY=...
 VAPID_PRIVATE_KEY=...
 VAPID_SUBJECT=mailto:you@example.com
 APP_URL=http://localhost:5173
+# Google Calendar sync (optional). A Google OAuth web client whose redirect URIs include
+# http://localhost:5173/me/calendar. Without these, calendar-connect answers calendar_not_configured.
+GOOGLE_CALENDAR_CLIENT_ID=...
+GOOGLE_CALENDAR_CLIENT_SECRET=...
 ```
 
 ```sh
@@ -101,6 +105,8 @@ curl -X POST http://127.0.0.1:54321/functions/v1/fx-sync \
 ```
 
 Generate a VAPID key pair with `npx web-push generate-vapid-keys`. `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are injected by the runtime.
+
+Google Calendar sync also needs `app_config.google_calendar_sync` set to `true` in your local database (it is `false` after a reset). The sync logic in `supabase/functions/_shared/calendar/` runs under `pnpm test:functions` against an in-memory Google (`fake-google.ts`), so most work on it needs no Google account at all.
 
 To exercise the hooks end to end, create the two Vault secrets in your local database, with `project_url` set to an address the database container can reach (for example `http://host.docker.internal:54321`), and `edge_secret` equal to `EDGE_SECRET`.
 

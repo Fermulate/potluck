@@ -12,7 +12,7 @@ What is live, what still needs a person with the right account, and how to finis
 | Database       | Supabase project `mzotlkpghnrwbezcazld`, every migration in `supabase/migrations` applied                                                                                                                                                                        |
 | Auth settings  | Site URL and redirect URLs pushed with `supabase config push` (`[remotes.production]` in `supabase/config.toml`)                                                                                                                                                 |
 | Auth email     | Resend SMTP from `no-reply@fermulate.com`, Potluck templates in `supabase/templates/`, pushed with the auth settings (`SUPABASE_AUTH_SMTP_PASSWORD` secret)                                                                                                      |
-| Edge functions | `notify`, `fx-sync`, `ics-feed`, `delete-account`, with their secrets set                                                                                                                                                                                        |
+| Edge functions | `notify`, `fx-sync`, `ics-feed`, `delete-account`, `calendar-connect`, `calendar-sync`, with their secrets set                                                                                                                                                   |
 | Vault entries  | `project_url` and `edge_secret`, so push notifications and the daily FX job fire                                                                                                                                                                                 |
 | FX rates       | Backfilled from 2026-08-01, refreshed daily by pg_cron at 16:30 UTC                                                                                                                                                                                              |
 | GitHub         | Branch protection on `main`, CODEOWNERS review, secret scanning with push protection, Dependabot security updates                                                                                                                                                |
@@ -67,9 +67,11 @@ Both buttons are hidden behind `app_config` flags (`google_auth`, `apple_auth`).
 
 Google is on (client "Potluck web (production)" in the Google Cloud project `fermulate-potluck-prod`, flag set by `20261116230000_google_sign_in_on.sql`). Apple is still off.
 
-### 5. Calendar import
+### 5. Calendar sync and import
 
-`calendar_import` is off. It needs Google and Microsoft OAuth apps with calendar read scopes and a sync function that fills `busy_blocks`. The schema and the UI legend are ready.
+Google Calendar sync (Potluck writing plans into a Potluck calendar in the user's Google account) is built and off: `google_calendar_sync` waits for the steps in [deployment](deployment.md#google-calendar-sync). Apple Calendar and Outlook use the `.ics` feed, which needs nothing.
+
+`calendar_import` (the other direction, reading busy times into `busy_blocks`) is still off. It needs OAuth apps with calendar read scopes and a sync function that fills `busy_blocks`. The schema and the availability grid legend are ready; it can reuse the `calendar_connections` row that Google sync makes.
 
 ### 6. PR preview data
 
