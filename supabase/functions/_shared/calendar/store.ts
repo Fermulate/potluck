@@ -31,8 +31,9 @@ export async function refreshTokenOf(db: Db, connectionId: string): Promise<stri
 
 /**
  * Ends a connection: the Potluck calendar and the token at the provider, then the row (its delete
- * trigger drops the Vault secret; its sync items cascade). False, with the row kept, when the
- * provider could not be reached. Without provider credentials only the row goes.
+ * trigger drops the Vault secret; its sync items cascade). False, with the row kept, when
+ * removeRemote says the calendar could not be deleted. Without provider credentials only the row
+ * goes.
  */
 export async function dropConnection(
   db: Db,
