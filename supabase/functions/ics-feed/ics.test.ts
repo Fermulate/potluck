@@ -1,7 +1,8 @@
 // Run with `pnpm test:functions` (Node's test runner; the module has no Deno imports).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { escapeText, fold, liveGroupIds } from './ics.ts'
+import type { CalendarEntry } from '../_shared/calendar/entries.ts'
+import { escapeText, fold, renderFeed } from './ics.ts'
 
 const octets = (s: string) => new TextEncoder().encode(s).length
 
@@ -41,14 +42,56 @@ test('folds multi-byte text by octets without splitting a character', () => {
   assert.equal(folded.replace(/\r\n /g, ''), text)
 })
 
-test('leaves deleted groups out of the feed', () => {
+const entry = (over: Partial<CalendarEntry> = {}): CalendarEntry => ({
+  id: 'p1',
+  title: 'Tacos',
+  description: null,
+  location: null,
+  start: '2026-12-05T18:00:00.000Z',
+  end: '2026-12-05T20:00:00.000Z',
+  timezone: 'Europe/Berlin',
+  status: 'confirmed',
+  updatedAt: '2026-11-29T10:00:00.000Z',
+  groupName: 'Taco club',
+  url: 'https://potluck.test/plans/p1',
+  ...over,
+})
+
+const feedEvents = (entries: CalendarEntry[]) =>
+  renderFeed(entries, new Date('2026-11-29T12:00:00Z'))
+    .split('BEGIN:VEVENT\r\n')
+    .slice(1)
+    .map((block) =>
+      Object.fromEntries(
+        block
+          .split('\r\n')
+          .filter((line) => line.includes(':'))
+          .map((line) => [line.slice(0, line.indexOf(':')), line.slice(line.indexOf(':') + 1)]),
+      ),
+    )
+
+test('the feed shows each entry with its status, times, link and group', () => {
+  const [confirmed, tentative, cancelled] = feedEvents([
+    entry({ id: 'a', location: 'Park' }),
+    entry({ id: 'b', status: 'tentative' }),
+    entry({ id: 'c', status: 'cancelled', description: 'Rain' }),
+  ])
   assert.deepEqual(
-    liveGroupIds([
-      { group_id: 'live', groups: { deleted_at: null } },
-      { group_id: 'deleted', groups: { deleted_at: '2026-11-13T10:00:00Z' } },
-      { group_id: 'listed', groups: [{ deleted_at: null }] },
-      { group_id: 'unreadable', groups: null },
-    ]),
-    ['live', 'listed'],
+    [confirmed?.STATUS, tentative?.STATUS, cancelled?.STATUS],
+    ['CONFIRMED', 'TENTATIVE', 'CANCELLED'],
   )
+  assert.equal(confirmed?.UID, 'a@potluck')
+  assert.equal(confirmed?.DTSTART, '20261205T180000Z')
+  assert.equal(confirmed?.DTEND, '20261205T200000Z')
+  assert.equal(confirmed?.LOCATION, 'Park')
+  assert.equal(confirmed?.URL, 'https://potluck.test/plans/p1')
+  assert.equal(confirmed?.DESCRIPTION, 'Group: Taco club')
+  assert.equal(cancelled?.DESCRIPTION, 'Rain\\nGroup: Taco club')
+})
+
+test('the feed is a calendar even with no plans', () => {
+  const text = renderFeed([], new Date('2026-11-29T12:00:00Z'))
+  assert.ok(text.startsWith('BEGIN:VCALENDAR\r\n'))
+  assert.ok(text.endsWith('END:VCALENDAR\r\n'))
+  assert.ok(!text.includes('BEGIN:VEVENT'))
 })
