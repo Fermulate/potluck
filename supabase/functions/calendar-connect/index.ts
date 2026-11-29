@@ -142,6 +142,11 @@ Deno.serve(async (req) => {
   const { data: userData, error: userError } = await asUser.auth.getUser()
   if (userError || !userData.user) return json({ error: 'not_authenticated' }, 401)
   const uid = userData.user.id
+  // Everything below runs with the service role, which skips private.check_request(). One read
+  // as the caller applies it: a half signed in session (mfa_required) or one signed out elsewhere
+  // (session_ended) must not link a calendar account that would then receive this user's plans.
+  const { error: sessionError } = await asUser.from('calendar_connections').select('id').limit(1)
+  if (sessionError) return json({ error: sessionError.message }, 403)
 
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null
   if (!body || typeof body.provider !== 'string') return json({ error: 'invalid_request' }, 400)
