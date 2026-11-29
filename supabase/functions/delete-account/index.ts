@@ -1,9 +1,12 @@
 // Closes the caller's account: tombstones their data with delete_my_account()
 // (as the caller, so the RPC's own checks apply), then soft deletes the auth
 // user so profile foreign keys and shared ledgers stay intact. Avatar files
-// are removed too.
+// are removed too, and so are the Potluck calendars in linked calendar accounts.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { adminClient } from '../_shared/admin.ts'
+import { providerFromEnv } from '../_shared/calendar/providers.ts'
+import { refreshTokenOf } from '../_shared/calendar/store.ts'
+import { removeRemote } from '../_shared/calendar/sync.ts'
 import { corsHeaders, json } from '../_shared/http.ts'
 
 Deno.serve(async (req) => {
@@ -20,11 +23,29 @@ Deno.serve(async (req) => {
   const { data: userData, error: userError } = await asUser.auth.getUser()
   if (userError || !userData.user) return json({ error: 'not_authenticated' }, 401)
 
+  const admin = adminClient()
+  const uid = userData.user.id
+  // delete_my_account drops the calendar connections and their tokens: read them first.
+  const { data: links } = await admin
+    .from('calendar_connections')
+    .select('id, provider, calendar_id')
+    .eq('user_id', uid)
+  const calendars = await Promise.all(
+    (links ?? []).map(async (link) => ({
+      ...link,
+      refreshToken: await refreshTokenOf(admin, link.id).catch(() => null),
+    })),
+  )
+
   const { error: rpcError } = await asUser.rpc('delete_my_account')
   if (rpcError) return json({ error: rpcError.message }, 400)
 
-  const admin = adminClient()
-  const uid = userData.user.id
+  const env = Deno.env.toObject()
+  for (const calendar of calendars) {
+    const provider = providerFromEnv(calendar.provider, env)
+    if (provider) await removeRemote(provider, calendar.refreshToken, calendar.calendar_id)
+  }
+
   // Avatar files live under `<uid>/` in the public avatars bucket.
   const { data: files } = await admin.storage.from('avatars').list(uid, { limit: 1000 })
   if (files?.length) {

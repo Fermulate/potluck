@@ -472,7 +472,13 @@ verify_jwt = false
 [functions.ics-feed]
 verify_jwt = false
 
+[functions.calendar-sync]
+verify_jwt = false
+
 [functions.delete-account]
+verify_jwt = true
+
+[functions.calendar-connect]
 verify_jwt = true
 
 # Mail clients POST here with only the signed token in the query string (RFC 8058).

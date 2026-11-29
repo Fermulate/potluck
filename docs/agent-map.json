@@ -4980,6 +4980,8 @@
     { "name": "unsubscribe", "file": "packages/i18n/src/en/me.ts" }
   ],
   "edgeFunctions": [
+    { "name": "calendar-connect", "dir": "supabase/functions/calendar-connect", "verifyJwt": true },
+    { "name": "calendar-sync", "dir": "supabase/functions/calendar-sync", "verifyJwt": false },
     {
       "name": "cancel-email-change",
       "dir": "supabase/functions/cancel-email-change",
