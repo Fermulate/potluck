@@ -183,16 +183,37 @@ export const settings = {
   calendar: {
     title: 'Agenda',
     feed: 'Feed da agenda',
-    feedHint: 'Assine seus planos do Potluck em qualquer app de agenda.',
+    feedHint:
+      'Assine pelo Calendário da Apple, Outlook ou qualquer outro app de agenda. As mudanças aparecem na próxima vez que o app consultar o feed.',
     copyFeed: 'Copiar link do feed',
     subscribe: 'Assinar',
     resetFeed: 'Redefinir link',
     resetFeedHint: 'O link antigo para de funcionar.',
-    connect: 'Conectar uma agenda',
-    connectHint: 'Só vemos quando você está ocupado, nunca o que você está fazendo.',
+    google: 'Google Agenda',
+    googleHint:
+      'O Potluck cria uma agenda Potluck na sua conta Google e mantém seus planos atualizados nela. Ele não vê suas outras agendas.',
+    connectGoogle: 'Conectar Google Agenda',
     connected: 'Conectada',
+    connectedAs: 'Conectada como {email}',
+    updatedAt: 'Atualizada {time}',
+    firstSync: 'Adicionando seus planos agora.',
+    reconnectHint:
+      'O Google parou de deixar o Potluck entrar, então seus planos não estão sendo atualizados. Conecte de novo para resolver.',
+    reconnect: 'Reconectar',
     disconnect: 'Desconectar',
-    comingSoon: 'Em breve',
+    disconnectTitle: 'Desconectar o Google Agenda?',
+    disconnectHint: 'O Potluck apaga a agenda Potluck da sua conta Google e para de atualizá-la.',
+    disconnected: 'Google Agenda desconectada.',
+    connectedToast: 'Google Agenda conectada. Seus planos aparecem em alguns minutos.',
+    connecting: 'Conectando o Google Agenda',
+    errors: {
+      notConfigured: 'O Google Agenda não está disponível agora.',
+      expired: 'Demorou demais. Tente conectar de novo.',
+      scopeMissing:
+        'O Potluck precisa de permissão para gerenciar a própria agenda. Tente de novo e deixe essa caixa marcada.',
+      denied: 'O Google Agenda não foi conectado.',
+      failed: 'Não foi possível conectar o Google Agenda. Tente de novo em um minuto.',
+    },
   },
   privacy: {
     title: 'Privacidade',

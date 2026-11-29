@@ -118,6 +118,12 @@
       "signedIn": true
     },
     {
+      "id": "/_app/me/calendar",
+      "path": "/me/calendar",
+      "file": "apps/web/src/routes/_app/me/calendar.tsx",
+      "signedIn": true
+    },
+    {
       "id": "/_app/new/expense",
       "path": "/new/expense",
       "file": "apps/web/src/routes/_app/new/expense.tsx",

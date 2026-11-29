@@ -38,6 +38,7 @@ export const HELP_TOPICS = {
   bestTimes: '/plans/best-time/#the-rules',
   lockIn: '/plans/lock-in/#lock-it-in',
   calendarFeed: '/account/#calendar-feed',
+  googleCalendar: '/account/#google-calendar',
   push: '/notifications/#turn-on-push-notifications',
   deleteAccount: '/account/#what-happens-to-shared-tabs',
   twoFactor: '/account/#two-step-sign-in',

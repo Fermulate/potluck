@@ -198,16 +198,38 @@ export const settings = {
   calendar: {
     title: 'Kalender',
     feed: 'Kalender-Feed',
-    feedHint: 'Abonniere deine Potluck-Pläne in jeder Kalender-App.',
+    feedHint:
+      'Abonniere ihn in Apple Kalender, Outlook oder jeder anderen Kalender-App. Änderungen erscheinen, sobald deine App den Feed das nächste Mal abruft.',
     copyFeed: 'Feed-Link kopieren',
     subscribe: 'Abonnieren',
     resetFeed: 'Link zurücksetzen',
     resetFeedHint: 'Der alte Link funktioniert dann nicht mehr.',
-    connect: 'Kalender verbinden',
-    connectHint: 'Wir lesen nur, wann du belegt bist, nie, was du machst.',
+    google: 'Google Kalender',
+    googleHint:
+      'Potluck legt in deinem Google-Konto einen Potluck-Kalender an und hält deine Pläne darin aktuell. Deine anderen Kalender sieht es nicht.',
+    connectGoogle: 'Google Kalender verbinden',
     connected: 'Verbunden',
+    connectedAs: 'Verbunden als {email}',
+    updatedAt: 'Aktualisiert {time}',
+    firstSync: 'Deine Pläne werden gerade eingetragen.',
+    reconnectHint:
+      'Google lässt Potluck nicht mehr hinein, deshalb werden deine Pläne nicht aktualisiert. Verbinde erneut, um das zu beheben.',
+    reconnect: 'Erneut verbinden',
     disconnect: 'Trennen',
-    comingSoon: 'Kommt bald',
+    disconnectTitle: 'Google Kalender trennen?',
+    disconnectHint:
+      'Potluck löscht seinen Potluck-Kalender aus deinem Google-Konto und aktualisiert ihn nicht mehr.',
+    disconnected: 'Google Kalender getrennt.',
+    connectedToast: 'Google Kalender verbunden. Deine Pläne erscheinen in wenigen Minuten.',
+    connecting: 'Google Kalender wird verbunden',
+    errors: {
+      notConfigured: 'Google Kalender ist gerade nicht verfügbar.',
+      expired: 'Das hat zu lange gedauert. Versuch es noch einmal.',
+      scopeMissing:
+        'Potluck braucht die Erlaubnis, seinen eigenen Kalender zu verwalten. Versuch es noch einmal und lass das Häkchen gesetzt.',
+      denied: 'Google Kalender wurde nicht verbunden.',
+      failed: 'Google Kalender konnte nicht verbunden werden. Versuch es gleich noch einmal.',
+    },
   },
   privacy: {
     title: 'Privatsphäre',

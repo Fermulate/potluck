@@ -195,16 +195,38 @@ export const settings = {
   calendar: {
     title: 'Calendrier',
     feed: 'Flux de calendrier',
-    feedHint: "Abonne-toi à tes sorties Potluck depuis n'importe quelle appli de calendrier.",
+    feedHint:
+      "Abonne-toi depuis Calendrier d'Apple, Outlook ou n'importe quelle autre appli de calendrier. Les changements apparaissent la prochaine fois que ton appli consulte le flux.",
     copyFeed: 'Copier le lien du flux',
     subscribe: "S'abonner",
     resetFeed: 'Réinitialiser le lien',
     resetFeedHint: "L'ancien lien ne marchera plus.",
-    connect: 'Connecter un calendrier',
-    connectHint: 'On regarde seulement quand tu es occupé, jamais ce que tu fais.',
+    google: 'Google Agenda',
+    googleHint:
+      'Potluck ajoute un agenda Potluck à ton compte Google et y tient tes sorties à jour. Il ne voit pas tes autres agendas.',
+    connectGoogle: 'Connecter Google Agenda',
     connected: 'Connecté',
+    connectedAs: 'Connecté en tant que {email}',
+    updatedAt: 'Mis à jour {time}',
+    firstSync: 'Ajout de tes sorties en cours.',
+    reconnectHint:
+      'Google ne laisse plus entrer Potluck, donc tes sorties ne se mettent plus à jour. Reconnecte-toi pour régler ça.',
+    reconnect: 'Reconnecter',
     disconnect: 'Déconnecter',
-    comingSoon: 'Bientôt',
+    disconnectTitle: 'Déconnecter Google Agenda ?',
+    disconnectHint:
+      'Potluck supprime son agenda Potluck de ton compte Google et arrête de le mettre à jour.',
+    disconnected: 'Google Agenda déconnecté.',
+    connectedToast: 'Google Agenda connecté. Tes sorties apparaissent dans quelques minutes.',
+    connecting: 'Connexion à Google Agenda',
+    errors: {
+      notConfigured: "Google Agenda n'est pas disponible pour le moment.",
+      expired: 'Ça a pris trop de temps. Réessaie de te connecter.',
+      scopeMissing:
+        "Potluck a besoin de l'autorisation de gérer son propre agenda. Réessaie et laisse cette case cochée.",
+      denied: "Google Agenda n'a pas été connecté.",
+      failed: 'Impossible de connecter Google Agenda. Réessaie dans une minute.',
+    },
   },
   privacy: {
     title: 'Confidentialité',

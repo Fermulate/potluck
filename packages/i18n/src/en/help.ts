@@ -40,6 +40,7 @@ export const help = {
     bestTimes: 'How best times are picked',
     lockIn: 'What locking in does',
     calendarFeed: 'How the calendar feed works',
+    googleCalendar: 'How Google Calendar sync works',
     push: 'Setting up push',
     deleteAccount: 'What happens to your groups',
     twoFactor: 'How two-step sign in works',
