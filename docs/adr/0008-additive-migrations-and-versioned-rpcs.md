@@ -13,7 +13,8 @@ The web app updates within minutes of a deploy, but a service worker can keep an
 - Allowed in place, because no client can tell the difference:
   - widening a column without losing values (`20261106010000_integrity_fixes.sql` took `fx_rate` from `numeric(18,8)` to `numeric(24,12)`);
   - dropping and recreating a view in the same migration with the same columns (the same file does this to `group_balances`, which depends on `fx_rate`);
-  - `create or replace` of a function body that keeps its arguments, return shape and error codes. Copy the newest body (see `supabase/schema/current.sql`), not the first migration that defined it.
+  - `create or replace` of a function body that keeps its arguments, return shape and error codes. Copy the newest body (see `supabase/schema/current.sql`), not the first migration that defined it;
+  - taking away a grant and its policy that no shipped client could have used (`20261129052217_calendar_sync.sql` revokes the client `delete` on `calendar_connections` and drops its "delete own" policy: clients never had an insert grant and nothing made a row before that migration, so no client ever had a row to delete. See [ADR 23](0023-calendar-sync-to-google-and-feeds.md)).
 - When an RPC needs a breaking change, add a new function with a `_v2` suffix and keep the old one working. Remove the old one only after `app_config.min_client_version` has moved every platform past the last client that calls it.
 - Nobody edits a migration that has reached `main`. Fixes go in a new migration.
 - Never change the database through the dashboard. `supabase db push` from CI is the only writer of schema in production.
