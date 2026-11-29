@@ -246,32 +246,56 @@ export type Database = {
         Row: {
           access_token_secret_id: string | null
           account_email: string | null
+          calendar_id: string | null
           created_at: string
+          failures: number
           id: string
+          last_error: string | null
           last_synced_at: string | null
+          lease_until: string | null
           provider: string
           refresh_token_secret_id: string | null
+          retry_at: string | null
+          status: string
+          sync_version: number
+          synced_version: number
           user_id: string
         }
         ComputedFields: never
         Insert: {
           access_token_secret_id?: string | null
           account_email?: string | null
+          calendar_id?: string | null
           created_at?: string
+          failures?: number
           id?: string
+          last_error?: string | null
           last_synced_at?: string | null
+          lease_until?: string | null
           provider: string
           refresh_token_secret_id?: string | null
+          retry_at?: string | null
+          status?: string
+          sync_version?: number
+          synced_version?: number
           user_id: string
         }
         Update: {
           access_token_secret_id?: string | null
           account_email?: string | null
+          calendar_id?: string | null
           created_at?: string
+          failures?: number
           id?: string
+          last_error?: string | null
           last_synced_at?: string | null
+          lease_until?: string | null
           provider?: string
           refresh_token_secret_id?: string | null
+          retry_at?: string | null
+          status?: string
+          sync_version?: number
+          synced_version?: number
           user_id?: string
         }
         Relationships: [
@@ -307,6 +331,72 @@ export type Database = {
             columns: ['user_id']
             isOneToOne: true
             referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      calendar_oauth_states: {
+        Row: {
+          code_verifier: string
+          created_at: string
+          provider: string
+          state_hash: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code_verifier: string
+          created_at?: string
+          provider: string
+          state_hash: string
+          user_id: string
+        }
+        Update: {
+          code_verifier?: string
+          created_at?: string
+          provider?: string
+          state_hash?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'calendar_oauth_states_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      calendar_sync_items: {
+        Row: {
+          connection_id: string
+          content_hash: string
+          event_id: string
+          remote_id: string
+          synced_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          connection_id: string
+          content_hash: string
+          event_id: string
+          remote_id: string
+          synced_at?: string
+        }
+        Update: {
+          connection_id?: string
+          content_hash?: string
+          event_id?: string
+          remote_id?: string
+          synced_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'calendar_sync_items_connection_id_fkey'
+            columns: ['connection_id']
+            isOneToOne: false
+            referencedRelation: 'calendar_connections'
             referencedColumns: ['id']
           },
         ]
@@ -1985,7 +2075,55 @@ export type Database = {
         }[]
       }
       block_user: { Args: { user_id: string }; Returns: undefined }
+      calendar_connection_save: {
+        Args: { account_email: string; provider: string; refresh_token: string; target: string }
+        Returns: string
+      }
+      calendar_events_for: {
+        Args: { since: string; target: string }
+        Returns: {
+          description: string
+          duration_minutes: number
+          ends_at: string
+          group_name: string
+          id: string
+          location: string
+          rsvp: Database['public']['Enums']['rsvp_status']
+          starts_at: string
+          status: Database['public']['Enums']['event_status']
+          timezone: string
+          title: string
+          updated_at: string
+        }[]
+      }
       calendar_feed_token: { Args: { rotate?: boolean }; Returns: string }
+      calendar_refresh_token: { Args: { connection: string }; Returns: string }
+      calendar_refresh_token_save: {
+        Args: { connection: string; refresh_token: string }
+        Returns: undefined
+      }
+      calendar_sync_claim: {
+        Args: { max_count?: number }
+        Returns: {
+          calendar_id: string
+          created_at: string
+          id: string
+          provider: string
+          sync_version: number
+          timezone: string
+          user_id: string
+        }[]
+      }
+      calendar_sync_finish: {
+        Args: {
+          connection: string
+          error_code?: string
+          outcome: string
+          remote_calendar: string
+          version: number
+        }
+        Returns: undefined
+      }
       can_split_with: { Args: { person: string }; Returns: boolean }
       cancel_event: {
         Args: { event_id: string }

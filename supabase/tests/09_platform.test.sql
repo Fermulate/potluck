@@ -211,8 +211,7 @@ select throws_ok($$ insert into public.calendar_connections (user_id, provider) 
 select tests.login('m2');
 select is((select count(*)::int from public.calendar_connections), 0, 'others'' links are invisible');
 select tests.login('m1');
-delete from public.calendar_connections;
-select is((select count(*)::int from public.calendar_connections), 0, 'users can disconnect');
+select throws_ok($$ delete from public.calendar_connections $$, '42501', null, 'disconnecting goes through calendar-connect, not a direct delete');
 
 select lives_ok(
   $$ insert into public.busy_blocks (starts_at, ends_at, source) values (now(), now() + interval '1 hour', 'manual') $$,

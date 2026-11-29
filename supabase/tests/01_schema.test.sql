@@ -10,7 +10,7 @@
 --   new cron job              -> a cron.job check
 -- Count the assertions and update plan(N); finish() fails when it is off.
 begin;
-select plan(138);
+select plan(145);
 
 select tables_are('public', array[
   'profiles', 'friendships', 'blocks', 'reports',
@@ -18,7 +18,7 @@ select tables_are('public', array[
   'expenses', 'expense_splits', 'expense_payers', 'expense_items', 'expense_attachments', 'recurring_expenses', 'settlements', 'fx_rates',
   'payment_methods', 'debt_reminders',
   'events', 'availability', 'availability_requests', 'event_rsvps', 'busy_blocks',
-  'calendar_connections',
+  'calendar_connections', 'calendar_sync_items', 'calendar_oauth_states',
   'activity', 'comments', 'notifications', 'push_tokens', 'app_config',
   'calendar_feed_tokens', 'notification_prefs',
   'event_guest_links', 'event_guests', 'event_guest_availability',
@@ -148,6 +148,12 @@ select has_function('public', 'quick_poll_preview', array['text', 'text'], 'quic
 select has_function('public', 'set_quick_poll_availability', array['text', 'text', 'text', 'jsonb'], 'set_quick_poll_availability(code, name, token, slots)');
 select has_function('public', 'close_quick_poll', array['text', 'text'], 'close_quick_poll(code, token)');
 select has_function('public', 'delete_quick_poll', array['text', 'text'], 'delete_quick_poll(code, token)');
+select has_function('public', 'calendar_events_for', array['uuid', 'timestamp with time zone'], 'calendar_events_for(target, since)');
+select has_function('public', 'calendar_connection_save', array['uuid', 'text', 'text', 'text'], 'calendar_connection_save(target, provider, account_email, refresh_token)');
+select has_function('public', 'calendar_refresh_token', array['uuid'], 'calendar_refresh_token(connection)');
+select has_function('public', 'calendar_refresh_token_save', array['uuid', 'text'], 'calendar_refresh_token_save(connection, refresh_token)');
+select has_function('public', 'calendar_sync_claim', array['integer'], 'calendar_sync_claim(max_count)');
+select has_function('public', 'calendar_sync_finish', array['uuid', 'bigint', 'text', 'text', 'text'], 'calendar_sync_finish(connection, version, remote_calendar, outcome, error_code)');
 
 select is(
   (select count(*)::int from pg_proc p
@@ -221,6 +227,7 @@ select results_eq(
     ('calendar_import', 'false'::jsonb),
     ('email_notifications', 'false'::jsonb),
     ('google_auth', 'false'::jsonb),
+    ('google_calendar_sync', 'false'::jsonb),
     ('min_client_version', '{"web": "0.0.0", "ios": "0.0.0", "android": "0.0.0"}'::jsonb),
     ('multi_currency', 'true'::jsonb),
     ('recurring', 'true'::jsonb),
@@ -286,6 +293,10 @@ select ok(
 select ok(
   exists (select 1 from cron.job where jobname = 'purge-quick-polls' and schedule = '25 * * * *'),
   'expired quick polls are purged hourly'
+);
+select ok(
+  exists (select 1 from cron.job where jobname = 'calendar-sync' and schedule = '* * * * *'),
+  'calendar sync is checked every minute'
 );
 
 -- Grants: clients never write money tables directly.
