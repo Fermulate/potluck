@@ -100,13 +100,15 @@ async function run(
     }
   }
   if (!state.calendarId) {
-    // Recorded at once: a run that dies after this must not make a second calendar.
+    // Forget the old calendar's items first: a run that dies after making the new calendar must
+    // not leave its id next to items that were never pushed there. The id is then recorded at
+    // once, so a run that dies after this does not make a second calendar.
+    await store.clearItems(connection.id)
     state.calendarId = await provider.createCalendar(token, {
       name: CALENDAR_NAME,
       timeZone: connection.timezone,
     })
     await store.saveCalendar(connection.id, state.calendarId)
-    await store.clearItems(connection.id)
     items = []
   } else {
     items = await store.items(connection.id)
@@ -192,8 +194,11 @@ export async function removeRemote(
       const { accessToken } = await provider.refresh(refreshToken)
       await provider.deleteCalendar(accessToken, calendarId)
     } catch (err) {
-      if (err instanceof ProviderError && err.kind === 'retry') return false
-      // Already gone, or the token no longer works: nothing left we can remove.
+      // Only a refused token (auth) or a calendar already gone means nothing is left to remove.
+      // Anything else (an outage, a misconfigured client secret) keeps the token for another try.
+      if (!(err instanceof ProviderError && (err.kind === 'auth' || err.kind === 'gone'))) {
+        return false
+      }
     }
   }
   try {

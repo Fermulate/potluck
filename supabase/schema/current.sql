@@ -5686,7 +5686,11 @@ CREATE OR REPLACE FUNCTION "private"."user_calendar_mark"() RETURNS "trigger"
     SET "search_path" TO ''
     AS $$
 begin
-  perform private.calendar_mark(array[case when tg_op = 'DELETE' then old.user_id else new.user_id end]);
+  perform private.calendar_mark(case tg_op
+    when 'INSERT' then array[new.user_id]
+    when 'DELETE' then array[old.user_id]
+    else array[old.user_id, new.user_id]
+  end);
   return null;
 end;
 $$;
@@ -13137,6 +13141,10 @@ CREATE OR REPLACE TRIGGER "group_members_befriend" AFTER INSERT ON "public"."gro
 
 
 CREATE OR REPLACE TRIGGER "group_members_calendar_mark" AFTER INSERT OR DELETE ON "public"."group_members" FOR EACH ROW EXECUTE FUNCTION "private"."user_calendar_mark"();
+
+
+
+CREATE OR REPLACE TRIGGER "group_members_calendar_mark_update" AFTER UPDATE OF "user_id" ON "public"."group_members" FOR EACH ROW WHEN (("old"."user_id" IS DISTINCT FROM "new"."user_id")) EXECUTE FUNCTION "private"."user_calendar_mark"();
 
 
 

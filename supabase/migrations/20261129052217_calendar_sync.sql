@@ -380,7 +380,11 @@ security definer
 set search_path = ''
 as $$
 begin
-  perform private.calendar_mark(array[case when tg_op = 'DELETE' then old.user_id else new.user_id end]);
+  perform private.calendar_mark(case tg_op
+    when 'INSERT' then array[new.user_id]
+    when 'DELETE' then array[old.user_id]
+    else array[old.user_id, new.user_id]
+  end);
   return null;
 end;
 $$;
@@ -400,6 +404,14 @@ execute function private.user_calendar_mark();
 create trigger group_members_calendar_mark
 after insert or delete on public.group_members
 for each row execute function private.user_calendar_mark();
+
+-- Claiming a saved seat moves the membership to the claimer by rewriting user_id
+-- (private.claim_placeholder), with no insert.
+create trigger group_members_calendar_mark_update
+after update of user_id on public.group_members
+for each row
+when (old.user_id is distinct from new.user_id)
+execute function private.user_calendar_mark();
 
 create or replace function private.groups_calendar_mark()
 returns trigger

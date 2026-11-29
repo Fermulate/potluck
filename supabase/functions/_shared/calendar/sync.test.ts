@@ -55,6 +55,8 @@ class MemoryStore implements SyncStore {
   crashOnSave = false
   /** Drops the next finish, as if the function instance died before reporting. */
   loseFinish = false
+  /** Makes the next saveCalendar throw, as a database error right after the calendar was made. */
+  failSaveCalendar = false
 
   constructor(refresh: string | null) {
     this.refresh = refresh
@@ -80,6 +82,10 @@ class MemoryStore implements SyncStore {
     this.pushed.clear()
   }
   async saveCalendar(_c: string, calendarId: string) {
+    if (this.failSaveCalendar) {
+      this.failSaveCalendar = false
+      throw new Error('connection lost')
+    }
     this.calendarId = calendarId
   }
   async refreshToken() {
@@ -293,6 +299,17 @@ test('a calendar the user deleted in Google is made again and refilled', async (
   assert.equal(events().length, 2)
 })
 
+test('a remade calendar is refilled even when recording it failed the first time', async () => {
+  const { google, store, sync, events } = setup([row(PLAN_A), row(PLAN_B)])
+  await sync()
+  google.userDeletesCalendar(store.calendarId!)
+  store.failSaveCalendar = true
+
+  assert.equal((await sync()).outcome, 'retry')
+  assert.equal((await sync()).outcome, 'ok')
+  assert.equal(events().length, 2, 'every plan is in the calendar the connection points at')
+})
+
 test('an event the user deleted in Google comes back when the plan changes', async () => {
   const { google, store, sync, events } = setup()
   await sync()
@@ -399,6 +416,21 @@ test('disconnecting while Google cannot be reached keeps the token, so it can be
     assert.equal(google.calendars.size, 0)
     assert.equal(google.refreshTokens.has(token), false)
   }
+})
+
+test('disconnecting with a client secret Google refuses keeps the token, so it can be tried again', async () => {
+  const { google, store, sync } = setup()
+  await sync()
+  const token = store.refresh!
+  const misconfigured = googleProvider({
+    ...FAKE_CLIENT,
+    clientSecret: 'wrong',
+    fetch: google.fetch,
+  })
+
+  assert.equal(await removeRemote(misconfigured, token, store.calendarId), false)
+  assert.equal(google.calendars.size, 1, 'the calendar is still there')
+  assert.equal(google.refreshTokens.has(token), true, 'and so is the token that can remove it')
 })
 
 test('a connect without the calendar scope is refused and revoked', async () => {

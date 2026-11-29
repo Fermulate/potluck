@@ -1,7 +1,7 @@
 -- Calendar sync: who can touch the new tables and RPCs, the dirty counter and its triggers, the
 -- claim and finish of a run, tokens in Vault, the candidate query and the cron wake-up.
 begin;
-select plan(78);
+select plan(79);
 
 select tests.create_user('ann');
 select tests.create_user('bob');
@@ -189,6 +189,11 @@ select is(pg_temp.marked(), array['cat'], 'joining marks the new member');
 select pg_temp.snap();
 delete from public.group_members where group_id = tests.id('g') and user_id = tests.uid('cat');
 select is(pg_temp.marked(), array['cat'], 'leaving marks the one who left');
+
+select pg_temp.snap();
+update public.group_members set user_id = tests.uid('cat') where group_id = tests.id('g') and user_id = tests.uid('dan');
+select is(pg_temp.marked(), array['cat'], 'a membership moved to someone else (a seat claim) marks the new member');
+update public.group_members set user_id = tests.uid('dan') where group_id = tests.id('g') and user_id = tests.uid('cat');
 
 select pg_temp.snap();
 update public.events set group_id = tests.id('g2') where id = tests.id('e');
