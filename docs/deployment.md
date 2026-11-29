@@ -111,7 +111,8 @@ Off until a person does all of this ([ADR 23](adr/0023-calendar-sync-to-google-a
 3. Under Clients, create an OAuth client of type **Web application** (or add to the existing web client) with the authorized redirect URI `https://potluck.fermulate.com/me/calendar` (`APP_URL` plus `/me/calendar`; add `http://localhost:5173/me/calendar` on a separate test client for local work). PR previews cannot connect: their origins are not registered.
 4. Set the edge function secrets: `npx supabase secrets set --project-ref <ref> GOOGLE_CALENDAR_CLIENT_ID=... GOOGLE_CALENDAR_CLIENT_SECRET=...`. They never go in the repository or in GitHub.
 5. Check that the Vault entries `project_url` and `edge_secret` exist ([below](#vault-entries)): the `calendar-sync` cron reaches the function through them.
-6. Turn it on in a migration: `update public.app_config set value = 'true' where key = 'google_calendar_sync';`, and keep it `false` in `supabase/seed.sql` so local stacks without a client keep the button hidden. Setting it back to `false` hides Connect and stops the cron; existing connections wait.
+6. Check that the user guide ([Fermulate/potluck-docs](https://github.com/Fermulate/potluck-docs)) has published the `## Google Calendar` section of its account page. The Help link on the Google Calendar row opens `/account/#google-calendar` (`apps/web/src/features/help/topics.ts`), and that row only shows once the flag is on.
+7. Turn it on in a migration: `update public.app_config set value = 'true' where key = 'google_calendar_sync';`, and keep it `false` in `supabase/seed.sql` so local stacks without a client keep the button hidden. Setting it back to `false` hides Connect and stops the cron; existing connections wait.
 
 Quotas: each sync run costs one token refresh, one calendar read and one call per changed plan. That stays inside the Calendar API's free quota and Supabase's free function invocations.
 
