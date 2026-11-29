@@ -180,8 +180,9 @@ export async function syncConnection(deps: SyncDeps): Promise<SyncResult> {
 
 /**
  * On disconnect and account closing: delete the Potluck calendar, then revoke the token. False
- * when the provider could not be reached to delete the calendar (outage, rate limit, network):
- * nothing is revoked, and the caller keeps the token so the person can try again.
+ * when the calendar could not be deleted for any reason but a refused token or a calendar already
+ * gone (an outage, a rate limit, the network, a client secret Google refuses): nothing is revoked,
+ * and the caller can keep the token so the person can try again.
  */
 export async function removeRemote(
   provider: CalendarProvider,
