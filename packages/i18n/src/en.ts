@@ -9,6 +9,7 @@ import { search, filters, insights, deletedItems, activityFilter } from './en/in
 import { people } from './en/people'
 import { transfer } from './en/transfer'
 import { quickPolls } from './en/quick-polls'
+import { savings } from './en/savings'
 
 /**
  * English strings. Nested by screen or domain; look them up with dotted keys via `t()`.
@@ -60,6 +61,7 @@ export const en = {
   people,
   transfer,
   quickPolls,
+  savings,
   empty,
   errors,
 } as const

@@ -104,6 +104,13 @@ export const notifications = {
         body: '{actor} necesita tu disponibilidad para {event}',
       },
     },
+    savings: {
+      created: {
+        title: 'A ahorrar',
+        body: '{actor} puso una meta para {goal}, y tienes una parte',
+      },
+      visibility_changed: { title: 'Más gente puede ver el progreso de {goal}' },
+    },
     rsvp: {
       reminder: { title: '¿Te apuntas?', body: 'Dile a {group} si vas a ir a {event}' },
     },

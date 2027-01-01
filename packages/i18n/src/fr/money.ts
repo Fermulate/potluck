@@ -783,6 +783,11 @@ export const activity = {
       scheduled: '{event} aura lieu le {date}',
       cancelled: 'Tu as annulé {event}',
     },
+    savings: {
+      created: "Tu as lancé un objectif d'épargne : {goal}",
+      visibility_changed: 'Tu as changé qui voit la progression de {goal}',
+      deleted: "Tu as supprimé l'objectif d'épargne {goal}",
+    },
     availability: {
       requested: 'Tu as demandé quand tout le monde est libre pour {event}',
     },
@@ -849,6 +854,11 @@ export const activity = {
     created: '{actor} organise {event}',
     scheduled: '{event} aura lieu le {date}',
     cancelled: '{actor} a annulé {event}',
+  },
+  savings: {
+    created: "{actor} a lancé un objectif d'épargne : {goal}",
+    visibility_changed: '{actor} a changé qui voit la progression de {goal}',
+    deleted: "{actor} a supprimé l'objectif d'épargne {goal}",
   },
   availability: {
     requested: '{actor} veut savoir quand tu es libre pour {event}',

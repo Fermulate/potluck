@@ -122,6 +122,13 @@ export const notifications = {
         body: '{actor} braucht deine Zeiten für {event}',
       },
     },
+    savings: {
+      created: {
+        title: 'Zeit zum Sparen',
+        body: '{actor} hat ein Ziel für {goal} gesetzt, und du hast einen Anteil',
+      },
+      visibility_changed: { title: 'Mehr Leute sehen den Fortschritt bei {goal}' },
+    },
     rsvp: {
       reminder: { title: 'Bist du dabei?', body: 'Sag {group}, ob du zu {event} kommst' },
     },

@@ -11,6 +11,7 @@ import { search, filters, insights, deletedItems, activityFilter } from './pt/in
 import { people } from './pt/people'
 import { transfer } from './pt/transfer'
 import { quickPolls } from './pt/quick-polls'
+import { savings } from './pt/savings'
 
 /**
  * Portuguese (você, written to read naturally in Brazil and Portugal). Same files and keys as `./en`; a key missing here shows in English. Loaded on demand
@@ -55,6 +56,7 @@ export const pt = {
   people,
   transfer,
   quickPolls,
+  savings,
   empty,
   errors,
 } satisfies Translation<Dictionary>

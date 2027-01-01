@@ -61,8 +61,14 @@ export const help = {
     friends: 'Como funcionam os amigos',
     yourData: 'O que a exportação e a cópia guardam',
     importExpenses: 'Como funciona a importação',
+    savingsGoals: 'Como funcionam as metas de economia',
+    savingsVisibility: 'Quem vê o quê em uma meta',
   },
   tips: {
+    savingsGoals:
+      'Cada pessoa junta do seu jeito e diz até onde chegou. Nada aqui muda os saldos ou quem deve a quem.',
+    savingsVisibility:
+      'Você sempre vê seu próprio progresso. Quem organiza vê tudo: quem é dono do grupo, os admins e quem criou a meta.',
     balancesAcross:
       'Cada grupo e cada conta com um amigo tem seu próprio saldo. Este cartão soma tudo em uma moeda. As outras moedas aparecem à parte e nunca são convertidas.',
     expenseList:

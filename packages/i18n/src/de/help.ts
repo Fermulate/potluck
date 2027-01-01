@@ -61,8 +61,14 @@ export const help = {
     friends: 'So funktionieren Freunde',
     yourData: 'Was Export und Sicherung enthalten',
     importExpenses: 'So funktioniert der Import',
+    savingsGoals: 'So funktionieren Sparziele',
+    savingsVisibility: 'Wer bei einem Ziel was sieht',
   },
   tips: {
+    savingsGoals:
+      'Alle sparen auf ihre Art und sagen, wie weit sie sind. Salden und Schulden ändern sich dadurch nicht.',
+    savingsVisibility:
+      'Deinen eigenen Fortschritt siehst du immer. Wer organisiert, sieht alles: Besitzer und Admins der Gruppe und wer das Ziel angelegt hat.',
     balancesAcross:
       'Jede Gruppe und jeder Zweier-Tab hat einen eigenen Saldo. Diese Karte zählt sie in einer Währung zusammen. Andere Währungen stehen getrennt daneben und werden nie umgerechnet.',
     expenseList:

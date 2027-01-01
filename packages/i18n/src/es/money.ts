@@ -770,6 +770,11 @@ export const activity = {
       scheduled: '{event} queda para {date}',
       cancelled: 'Cancelaste {event}',
     },
+    savings: {
+      created: 'Empezaste una meta de ahorro: {goal}',
+      visibility_changed: 'Cambiaste quién ve el progreso de {goal}',
+      deleted: 'Eliminaste la meta de ahorro {goal}',
+    },
     availability: {
       requested: 'Preguntaste cuándo pueden todos para {event}',
     },
@@ -836,6 +841,11 @@ export const activity = {
     created: '{actor} está planeando {event}',
     scheduled: '{event} queda para {date}',
     cancelled: '{actor} canceló {event}',
+  },
+  savings: {
+    created: '{actor} empezó una meta de ahorro: {goal}',
+    visibility_changed: '{actor} cambió quién ve el progreso de {goal}',
+    deleted: '{actor} eliminó la meta de ahorro {goal}',
   },
   availability: {
     requested: '{actor} quiere saber cuándo puedes para {event}',

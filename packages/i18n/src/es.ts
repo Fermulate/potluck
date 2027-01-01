@@ -11,6 +11,7 @@ import { search, filters, insights, deletedItems, activityFilter } from './es/in
 import { people } from './es/people'
 import { transfer } from './es/transfer'
 import { quickPolls } from './es/quick-polls'
+import { savings } from './es/savings'
 
 /**
  * Spanish (tú, neutral Latin American and Spain friendly). Same files and keys as `./en`; a key
@@ -55,6 +56,7 @@ export const es = {
   people,
   transfer,
   quickPolls,
+  savings,
   empty,
   errors,
 } satisfies Translation<Dictionary>

@@ -100,6 +100,14 @@ export const notifications = {
         body: '{actor} needs your availability for {event}',
       },
     },
+    savings: {
+      created: {
+        title: 'Time to save up',
+        body: '{actor} set a goal for {goal}, and you have a share',
+      },
+      /** The body is the line that says who sees what (`savings.visibility`). */
+      visibility_changed: { title: 'More people can see progress on {goal}' },
+    },
     rsvp: {
       reminder: { title: 'Are you in?', body: 'Let {group} know if you are coming to {event}' },
     },
