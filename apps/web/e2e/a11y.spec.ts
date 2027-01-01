@@ -9,6 +9,7 @@ import {
   guestLinkFor,
   pollIn,
   quickPoll,
+  savingsGoalFor,
 } from './support/api'
 import { expect, test, unique, type TestUser } from './support/fixtures'
 
@@ -319,4 +320,35 @@ test.describe('accessibility', () => {
     await expect(page.getByRole('heading', { name: t('unsubscribe.invalidTitle') })).toBeVisible()
     await audit(page, testInfo)
   })
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`savings goal, its sheets and the group list, ${colorScheme}`, async ({
+      newUser,
+      openAs,
+    }, testInfo) => {
+      const { me, ben, group } = await setup(newUser)
+      const plan = await pollIn(me, group)
+      await savingsGoalFor(me, group, [me, ben], { eventId: plan.id, name: null })
+      await savingsGoalFor(me, group, [me, ben], { peopleOpen: false })
+      const page = await openAs(me)
+      await page.emulateMedia({ colorScheme })
+      await page.goto(`/plans/${plan.id}`)
+      const card = page.getByRole('region', { name: t('savings.title') })
+      await expect(card).toBeVisible()
+      await audit(page, testInfo)
+      await card.getByRole('button', { name: t('savings.update.action') }).click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await audit(page, testInfo)
+      await page.keyboard.press('Escape')
+      await card.getByRole('button', { name: t('savings.edit') }).click()
+      const sheet = page.getByRole('dialog', { name: t('savings.form.editTitle') })
+      for (const part of [t('savings.form.who'), t('savings.form.visibility')]) {
+        await sheet.getByRole('button', { name: `${t('savings.form.change')}: ${part}` }).click()
+      }
+      await audit(page, testInfo)
+      await page.goto(`/groups/${group.id}/plans`)
+      await expect(page.getByRole('heading', { name: t('savings.listTitle') })).toBeVisible()
+      await audit(page, testInfo)
+    })
+  }
 })

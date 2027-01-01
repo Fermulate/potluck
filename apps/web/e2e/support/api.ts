@@ -6,8 +6,10 @@ import {
   createInvite,
   createPlanEvent,
   createQuickPoll,
+  createSavingsGoal,
   setQuickPollAvailability,
   type CreateQuickPollInput,
+  type CreateSavingsGoalInput,
   type ExpensePayload,
 } from '@potluck/api'
 import { createClient } from '@supabase/supabase-js'
@@ -39,6 +41,30 @@ export async function pollIn(owner: TestUser, group: TestGroup, title = unique('
     min_attendees: 1,
     rsvp_deadline: null,
     timezone: 'UTC',
+  })
+}
+
+/** A $300 goal shared equally by `people`, open to everyone unless `extra` says otherwise. */
+export async function savingsGoalFor(
+  owner: TestUser,
+  group: TestGroup,
+  people: TestUser[],
+  extra: Partial<CreateSavingsGoalInput> = {},
+) {
+  return createSavingsGoal(owner.client, {
+    groupId: group.id,
+    eventId: null,
+    name: unique('Goal'),
+    tracks: 'amount',
+    currency: 'USD',
+    targetCents: 30000,
+    split: 'equal',
+    people: people.map((p) => ({ userId: p.id })),
+    dueOn: null,
+    peopleOpen: true,
+    totalOpen: true,
+    requestId: randomUUID(),
+    ...extra,
   })
 }
 
