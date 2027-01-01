@@ -25,6 +25,7 @@ const SCOPES: (ErrorScope | undefined)[] = [
   'expenses.errors',
   'events.errors',
   'quickPolls.errors',
+  'savings.errors',
 ]
 
 describe('error codes the database raises', () => {

@@ -258,4 +258,19 @@ describe('repeating expenses in the feed', () => {
     expect(view.text).toBe('"Internet" is paused: Cleo left the group')
     expect(view.emoji).toBe('⏸️')
   })
+
+  it('links a savings goal to its plan, or to the group when it has none', () => {
+    const made = describeActivity(
+      item({ verb: 'savings.created', data: { name: 'Lake weekend', event_id: 'ev-1' } }),
+      ctx,
+    )
+    expect(made.text).toBe('Ben started a savings goal: Lake weekend')
+    expect(made.link).toEqual({ to: '/plans/$eventId', params: { eventId: 'ev-1' } })
+    const gone = describeActivity(
+      item({ actor_id: ME, verb: 'savings.deleted', data: { name: 'New sofa', event_id: null } }),
+      ctx,
+    )
+    expect(gone.text).toBe('You deleted the savings goal New sofa')
+    expect(gone.link).toEqual({ to: '/groups/$groupId/plans', params: { groupId: 'g1' } })
+  })
 })

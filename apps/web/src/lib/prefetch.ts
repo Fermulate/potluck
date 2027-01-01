@@ -7,6 +7,7 @@ import {
   myProfileQueryOptions,
   notificationsQueryOptions,
   planQueries,
+  savingsQueries,
   unreadCountQueryOptions,
   type PotluckClient,
 } from '@potluck/api'
@@ -99,6 +100,7 @@ export const prefetch = {
         .ensureQueryData(planQueries.event(client, eventId))
         .then((event) => {
           void queryClient.prefetchQuery(planQueries.members(client, event.group_id))
+          void queryClient.prefetchQuery(savingsQueries.group(client, event.group_id))
           if (event.status === 'polling') {
             void queryClient.prefetchQuery(planQueries.availability(client, eventId))
             void queryClient.prefetchQuery(planQueries.bestSlots(client, eventId))

@@ -1,5 +1,6 @@
 import { directFriendId, firstName } from '@potluck/core'
 import type { NotificationRow } from '@potluck/api'
+import { visibilityLine } from '@/features/savings/format'
 import { formatDate, formatMoney, formatRelative, formatTime, t } from '@potluck/i18n'
 
 export type NotificationKind =
@@ -13,6 +14,7 @@ export type NotificationTarget =
   | { to: '/groups/$groupId'; params: { groupId: string } }
   | { to: '/groups/$groupId/balances'; params: { groupId: string } }
   | { to: '/groups/$groupId/members'; params: { groupId: string } }
+  | { to: '/groups/$groupId/plans'; params: { groupId: string } }
   | { to: '/new/settle'; search: { groupId: string; to?: string }; params?: undefined }
   | { to: '/recurring/$recurringId'; params: { recurringId: string } }
   | { to: '/friends/$friendId'; params: { friendId: string } }
@@ -131,6 +133,9 @@ export function describeNotification(n: NotificationRow, ctx: DescribeContext): 
     expenseId ? { to: '/expenses/$expenseId', params: { expenseId } } : toGroup()
   const toEvent = (): NotificationTarget =>
     eventId ? { to: '/plans/$eventId', params: { eventId } } : toGroup()
+  // A goal lives on its plan, or on the group's Plans tab.
+  const toSavings = (): NotificationTarget =>
+    eventId || !groupId ? toEvent() : { to: '/groups/$groupId/plans', params: { groupId } }
   const paymentId = str(d.settlement_id)
   const toPayment = (): NotificationTarget =>
     paymentId ? { to: '/payments/$paymentId', params: { paymentId } } : toGroup('balances')
@@ -275,6 +280,26 @@ export function describeNotification(n: NotificationRow, ctx: DescribeContext): 
         body: t('notifications.types.availability.requested.body', { actor, event }),
         kind: 'plan',
         target: toEvent(),
+      }
+    case 'savings.created':
+      return {
+        title: t('notifications.types.savings.created.title'),
+        body: t('notifications.types.savings.created.body', { actor, goal: str(d.name) ?? '' }),
+        kind: 'plan',
+        target: toSavings(),
+      }
+    case 'savings.visibility_changed':
+      return {
+        title: t('notifications.types.savings.visibility_changed.title', {
+          goal: str(d.name) ?? '',
+        }),
+        // The setting as it is now, so nobody has to open the goal to know who sees them.
+        body: visibilityLine({
+          peopleOpen: d.people_open === true,
+          totalOpen: d.total_open === true,
+        }),
+        kind: 'plan',
+        target: toSavings(),
       }
     case 'rsvp.reminder':
       return {

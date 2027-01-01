@@ -15,6 +15,9 @@ import { groupByDay } from '@/features/timeline/days'
 import { PlanRow } from '@/features/timeline/plan-row'
 import { fromEvent, fromTimeline, type PlanRowData } from '@/features/timeline/plan-row-data'
 import { PollCards } from './poll-cards'
+import { GroupSavings, StartGroupSavings } from '@/features/savings/group-savings'
+import { SavingsLoadFailed } from '@/features/savings/plan-savings'
+import { useGroupSavings } from '@/features/savings/use-savings'
 import { useNow } from './use-now'
 import { useTimelineRange } from './use-range'
 import { useViewer } from './viewer'
@@ -36,6 +39,7 @@ export function GroupPlansPage({ groupId }: { groupId: string }) {
   const range = useTimelineRange()
   const events = useQuery(planQueries.groupEvents(supabase, groupId))
   const timeline = useQuery(planQueries.timeline(supabase, range))
+  const goals = useGroupSavings(groupId)
   useGroupEventsRealtime(groupId)
   // An archived group is read only: no new plans, and its note says why.
   const archived = !!useMoneyGroup(groupId).data?.archived_at
@@ -87,15 +91,27 @@ export function GroupPlansPage({ groupId }: { groupId: string }) {
     )
   }
 
+  // Savings goals, or one quiet way to start the first.
+  const savings = goals.data ? (
+    <GroupSavings groupId={groupId} goals={goals.data} readOnly={archived} />
+  ) : goals.isError ? (
+    <SavingsLoadFailed onRetry={() => void goals.refetch()} />
+  ) : null
+  const startSavings = archived ? null : <StartGroupSavings groupId={groupId} goals={goals.data} />
+
   if (rows.length === 0) {
     return (
-      <EmptyState
-        className="py-12"
-        title={t('events.emptyGroup.title')}
-        description={archived ? t('events.errors.group_archived') : t('events.emptyGroup.body')}
-        illustration={<span className="text-6xl">🗓️</span>}
-        action={planButton}
-      />
+      <div className="flex flex-col py-6">
+        {savings}
+        <EmptyState
+          className="py-6"
+          title={t('events.emptyGroup.title')}
+          description={archived ? t('events.errors.group_archived') : t('events.emptyGroup.body')}
+          illustration={<span className="text-6xl">🗓️</span>}
+          action={planButton}
+        />
+        {startSavings}
+      </div>
     )
   }
 
@@ -125,6 +141,8 @@ export function GroupPlansPage({ groupId }: { groupId: string }) {
         </Appear>
       )}
 
+      {savings}
+
       <section className="flex flex-col gap-3">
         <h3 className="px-1 text-lg font-bold">{t('events.sections.groupTimeline')}</h3>
         {days.length > 0 ? (
@@ -150,6 +168,8 @@ export function GroupPlansPage({ groupId }: { groupId: string }) {
           </Card>
         </section>
       )}
+
+      {startSavings}
     </div>
   )
 }

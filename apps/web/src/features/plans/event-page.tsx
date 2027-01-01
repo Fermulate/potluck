@@ -35,6 +35,7 @@ import { useMoneyGroup } from '@/features/expenses/money-data'
 import { GuestLinksPanel } from '@/features/guests/guest-links-panel'
 import { GuestAnswers } from '@/features/guests/guest-list'
 import { buildGridModel, busySlots, slotKey, type GridModel } from '@/features/availability/grid'
+import { PlanSavings } from '@/features/savings/plan-savings'
 import { BackToPlans } from './back-link'
 import { BestTimes } from './best-times'
 import { CommentsThread } from './comments-thread'
@@ -184,6 +185,14 @@ function EventBody({ event, members, viewerId, timeZone }: BodyProps) {
       avatarUrl={avatarSrc}
     />
   )
+  const savings = (
+    <PlanSavings
+      groupId={event.group_id}
+      event={event}
+      readOnly={archived}
+      open={event.status === 'polling' || event.status === 'scheduled'}
+    />
+  )
   const cancelButton =
     canCancel && (event.status === 'polling' || event.status === 'scheduled') ? (
       <Button
@@ -222,6 +231,7 @@ function EventBody({ event, members, viewerId, timeZone }: BodyProps) {
               {cancelButton}
             </>
           }
+          savings={savings}
           comments={comments}
         />
       ) : (
@@ -262,6 +272,7 @@ function EventBody({ event, members, viewerId, timeZone }: BodyProps) {
                 timeZone={timeZone}
               />
             )}
+            {savings}
             <GuestAnswers eventId={event.id} />
             <PlanExpenses groupId={event.group_id} eventId={event.id} />
             {event.status !== 'cancelled' && !archived && (
@@ -435,6 +446,7 @@ interface PollingProps {
   canLock: boolean
   onLock: (startsAt: string) => Promise<unknown>
   aside: ReactNode
+  savings: ReactNode
   comments: ReactNode
 }
 
@@ -446,6 +458,7 @@ function PollingBody({
   canLock,
   onLock,
   aside,
+  savings,
   comments,
 }: PollingProps) {
   const desktop = useIsDesktop()
@@ -595,6 +608,7 @@ function PollingBody({
           )}
         </Card>
         {!desktop && answered === false && best}
+        {savings}
         <div className="lg:hidden">
           <NudgeBlock
             event={event}
