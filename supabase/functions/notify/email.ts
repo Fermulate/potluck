@@ -315,6 +315,27 @@ function copyFor(job: EmailJob): Copy {
         lines: [startsAt ? `${formatWhen(startsAt, zone)}.` : 'It starts soon.'],
         cta: 'Open the plan',
       }
+    case 'savings.created':
+      return {
+        subject: `${actor} set a savings goal: ${str(d.name) ?? 'something nice'}`,
+        heading: `${actor} set a savings goal${inGroup}, and you have a share.`,
+        lines: [
+          'Save up in your own way, then say how far along you are. Potluck only keeps track, it never holds money.',
+        ],
+        cta: 'See the goal',
+      }
+    case 'savings.visibility_changed':
+      return {
+        subject: `Who sees progress on ${str(d.name) ?? 'a savings goal'} changed`,
+        heading: `${actor} changed who sees progress on ${str(d.name) ?? 'a savings goal'}${inGroup}.`,
+        lines: [
+          d.people_open === true
+            ? "Everyone in the group can see each person's progress now, including yours."
+            : 'Everyone in the group can see the overall progress now.',
+          'You can change your number at any time.',
+        ],
+        cta: 'See the goal',
+      }
     case 'rsvp.reminder':
       return {
         subject: `Are you in for ${event}?`,

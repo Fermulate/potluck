@@ -201,6 +201,16 @@ export function message(
       return { title: c.planCancelled, body: title(c.planCancelledBody), url: event }
     case 'event.reminder':
       return { title: c.reminder, body: title(c.reminderBody), url: event }
+    case 'savings.created':
+    case 'savings.visibility_changed': {
+      const made = n.type === 'savings.created'
+      return {
+        title: made ? c.savingsNew : c.savingsSeen,
+        body: fill(made ? c.savingsNewBody : c.savingsSeenBody, { goal: String(d.name ?? '') }),
+        // A goal lives on its plan, or on the group's Plans tab.
+        url: d.event_id ? event : d.group_id ? `${group}/plans` : '/plans',
+      }
+    }
     case 'rsvp.reminder':
       return { title: c.rsvp, body: title(c.rsvpBody), url: event }
     case 'account.mfa_removed':
