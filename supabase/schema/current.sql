@@ -781,7 +781,7 @@ begin
   if found then
     return null;
   end if;
-  select coalesce(r.expense_id, r.settlement_id) into saved
+  select coalesce(r.expense_id, r.settlement_id, r.savings_goal_id) into saved
   from private.request_keys r
   where r.user_id = uid and r.kind = claim_request.kind and r.request_id = rid;
   return saved;
@@ -1820,7 +1820,10 @@ CREATE OR REPLACE FUNCTION "private"."export_group"("gid" "uuid") RETURNS "jsonb
                            order by c.created_at, c.id)
           from public.comments c where c.event_id = ev.id and c.deleted_at is null), '[]'::jsonb)
       ) order by ev.created_at, ev.id)
-      from public.events ev where ev.group_id = g.id), '[]'::jsonb)
+      from public.events ev where ev.group_id = g.id), '[]'::jsonb),
+    'savings_goals', coalesce((
+      select jsonb_agg(to_jsonb(s) - 'is_organizer' - 'organizers' order by s.created_at, s.id)
+      from private.savings_goal_rows(g.id, (select auth.uid())) s), '[]'::jsonb)
   )
   from public.groups g
   where g.id = gid;
@@ -1859,7 +1862,8 @@ begin
   end if;
   update private.request_keys r
   set expense_id = case when finish_request.kind = 'expense' then row_id end,
-      settlement_id = case when finish_request.kind = 'payment' then row_id end
+      settlement_id = case when finish_request.kind = 'payment' then row_id end,
+      savings_goal_id = case when finish_request.kind = 'savings_goal' then row_id end
   where r.user_id = (select auth.uid()) and r.kind = finish_request.kind and r.request_id = rid;
 end;
 $$;
@@ -1953,6 +1957,26 @@ $$;
 
 
 ALTER FUNCTION "private"."forget_removed_placeholder"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "private"."forget_savings_progress"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  if tg_table_name = 'profiles' then
+    delete from public.savings_goal_people p where p.user_id = new.id;
+  else
+    delete from public.savings_goal_people p
+    using public.savings_goals g
+    where g.id = p.goal_id and g.group_id = old.group_id and p.user_id = old.user_id;
+  end if;
+  return null;
+end;
+$$;
+
+
+ALTER FUNCTION "private"."forget_savings_progress"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "private"."freeze_blocked_direct_money"() RETURNS "trigger"
@@ -2786,6 +2810,95 @@ $$;
 
 
 ALTER FUNCTION "private"."local_today"("uid" "uuid") OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."savings_goals" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "group_id" "uuid" NOT NULL,
+    "event_id" "uuid",
+    "name" "text" NOT NULL,
+    "tracks" "text" NOT NULL,
+    "currency" character(3),
+    "target_cents" bigint,
+    "split" "text" DEFAULT 'equal'::"text" NOT NULL,
+    "due_on" "date",
+    "people_open" boolean DEFAULT true NOT NULL,
+    "total_open" boolean DEFAULT true NOT NULL,
+    "created_by" "uuid",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "savings_goals_check" CHECK ((("tracks" = 'amount'::"text") = ("target_cents" IS NOT NULL))),
+    CONSTRAINT "savings_goals_check1" CHECK ((("tracks" = 'amount'::"text") = ("currency" IS NOT NULL))),
+    CONSTRAINT "savings_goals_currency_check" CHECK (("currency" ~ '^[A-Z]{3}$'::"text")),
+    CONSTRAINT "savings_goals_name_check" CHECK ((("char_length"("btrim"("name")) >= 1) AND ("char_length"("btrim"("name")) <= 120))),
+    CONSTRAINT "savings_goals_split_check" CHECK (("split" = ANY (ARRAY['equal'::"text", 'exact'::"text"]))),
+    CONSTRAINT "savings_goals_target_cents_check" CHECK ((("target_cents" > 0) AND ("target_cents" <= '100000000000'::bigint))),
+    CONSTRAINT "savings_goals_tracks_check" CHECK (("tracks" = ANY (ARRAY['amount'::"text", 'percent'::"text"])))
+);
+
+
+ALTER TABLE "public"."savings_goals" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."savings_goals" IS 'Savings goals of a group, at most one per plan (ADR 24). Written only by the savings RPCs; read through group_savings_goals.';
+
+
+
+COMMENT ON COLUMN "public"."savings_goals"."people_open" IS 'Everyone in the group sees each person''s progress; otherwise only organizers do.';
+
+
+
+COMMENT ON COLUMN "public"."savings_goals"."total_open" IS 'Everyone in the group sees the overall progress; otherwise only organizers do.';
+
+
+
+COMMENT ON COLUMN "public"."savings_goals"."updated_at" IS 'Moves on a settings change, and on new progress only while the group may see some of it, so Realtime never hints at numbers that are hidden.';
+
+
+
+CREATE OR REPLACE FUNCTION "private"."lock_managed_savings_goal"("goal_id" "uuid") RETURNS "public"."savings_goals"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  goal public.savings_goals := private.lock_savings_goal(goal_id);
+begin
+  if not auth.uid() = any (private.savings_organizers(goal)) then
+    raise exception using message = 'not_allowed', detail = 'Only organizers can change this goal', errcode = '42501';
+  end if;
+  return goal;
+end;
+$$;
+
+
+ALTER FUNCTION "private"."lock_managed_savings_goal"("goal_id" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "private"."lock_savings_goal"("goal_id" "uuid") RETURNS "public"."savings_goals"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  goal public.savings_goals;
+begin
+  perform 1 from public.groups g
+  where g.id = (select s.group_id from public.savings_goals s where s.id = lock_savings_goal.goal_id)
+  for share;
+  select * into goal from public.savings_goals s
+  where s.id = lock_savings_goal.goal_id
+  for no key update;
+  if goal.id is null then
+    perform private.require_user();
+    raise exception using message = 'savings_goal_not_found', detail = 'That goal is gone', errcode = 'PT404';
+  end if;
+  perform private.require_member(goal.group_id);
+  perform private.require_group_open(goal.group_id);
+  return goal;
+end;
+$$;
+
+
+ALTER FUNCTION "private"."lock_savings_goal"("goal_id" "uuid") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "private"."log_activity"("gid" "uuid", "actor" "uuid", "verb" "text", "subject" "uuid", "data" "jsonb" DEFAULT '{}'::"jsonb") RETURNS "void"
@@ -4837,6 +4950,166 @@ $_$;
 ALTER FUNCTION "private"."save_expense"("eid" "uuid", "payload" "jsonb") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "private"."save_savings_people"("goal" "public"."savings_goals", "people" "jsonb") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+#variable_conflict use_column
+declare
+  uids uuid[];
+  shares bigint[];
+begin
+  -- Percent goals have no shares, so an even split of nothing checks the list the same way.
+  select array_agg(s.user_id), array_agg(case when goal.tracks = 'amount' then s.share_cents end)
+    into uids, shares
+  from private.compute_splits(
+    coalesce(goal.target_cents, 0),
+    (case when goal.tracks = 'amount' then goal.split else 'equal' end)::public.split_type,
+    people
+  ) s;
+
+  if exists (
+    select 1 from unnest(uids) as u (id)
+    where not exists (
+      select 1 from public.group_members m
+      join public.profiles p on p.id = m.user_id and p.deleted_at is null
+      where m.group_id = goal.group_id and m.user_id = u.id
+    )
+  ) then
+    raise exception using
+      message = 'savings_person_not_in_group',
+      detail = 'Someone in this goal is not in the group',
+      errcode = '23514';
+  end if;
+
+  delete from public.savings_goal_people p
+  where p.goal_id = goal.id and p.user_id <> all (uids);
+  insert into public.savings_goal_people (goal_id, user_id, share_cents)
+  select goal.id, x.u, x.s from unnest(uids, shares) as x (u, s)
+  on conflict (goal_id, user_id) do update set share_cents = excluded.share_cents;
+end;
+$$;
+
+
+ALTER FUNCTION "private"."save_savings_people"("goal" "public"."savings_goals", "people" "jsonb") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "private"."savings_goal_rows"("gid" "uuid", "viewer" "uuid") RETURNS TABLE("id" "uuid", "event_id" "uuid", "name" "text", "tracks" "text", "currency" "text", "target_cents" bigint, "split" "text", "due_on" "date", "people_open" boolean, "total_open" boolean, "created_at" timestamp with time zone, "is_organizer" boolean, "organizers" "uuid"[], "saved" bigint, "uncovered_cents" bigint, "people" "jsonb")
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select
+    g.id,
+    g.event_id,
+    coalesce(ev.title, g.name),
+    g.tracks,
+    g.currency::text,
+    g.target_cents,
+    g.split,
+    case
+      when ev.id is null then g.due_on
+      when ev.status <> 'cancelled' then
+        coalesce((ev.starts_at at time zone ev.timezone)::date, ev.window_start)
+    end,
+    g.people_open,
+    g.total_open,
+    g.created_at,
+    me.organizer,
+    o.ids,
+    case when me.organizer or g.total_open then t.saved end,
+    case when me.organizer and g.tracks = 'amount' then greatest(g.target_cents - t.shares, 0) end,
+    t.people
+  from public.savings_goals g
+  left join public.events ev on ev.id = g.event_id
+  cross join lateral (select private.savings_organizers(g) as ids) o
+  cross join lateral (select viewer = any (o.ids) as organizer) me
+  cross join lateral (
+    select
+      case g.tracks
+        when 'amount' then coalesce(sum(p.saved), 0)
+        else coalesce(div(sum(p.saved), count(*)), 0)
+      end::bigint as saved,
+      coalesce(sum(p.share_cents), 0)::bigint as shares,
+      coalesce(jsonb_agg(
+        jsonb_build_object(
+          'user_id', p.user_id,
+          'share_cents', case when v.visible then p.share_cents end,
+          'saved', case when v.visible then p.saved end
+        ) order by p.user_id
+      ), '[]'::jsonb) as people
+    from public.savings_goal_people p
+    cross join lateral (select me.organizer or g.people_open or p.user_id = viewer as visible) v
+    where p.goal_id = g.id
+  ) t
+  where g.group_id = gid;
+$$;
+
+
+ALTER FUNCTION "private"."savings_goal_rows"("gid" "uuid", "viewer" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "private"."savings_organizers"("goal" "public"."savings_goals") RETURNS "uuid"[]
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select coalesce(array_agg(m.user_id order by m.joined_at, m.user_id), '{}')
+  from public.group_members m
+  join public.profiles p on p.id = m.user_id and p.deleted_at is null
+  where m.group_id = goal.group_id
+    and (m.role in ('owner', 'admin') or m.user_id = goal.created_by);
+$$;
+
+
+ALTER FUNCTION "private"."savings_organizers"("goal" "public"."savings_goals") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "private"."savings_settings"("payload" "jsonb") RETURNS TABLE("name" "text", "target_cents" bigint, "split" "text", "due_on" "date", "people_open" boolean, "total_open" boolean)
+    LANGUAGE "plpgsql" STABLE
+    SET "search_path" TO ''
+    AS $$
+#variable_conflict use_column
+begin
+  if payload is null or jsonb_typeof(payload) <> 'object' then
+    raise exception using message = 'invalid_savings_goal', detail = 'The goal is not valid', errcode = '22023';
+  end if;
+  begin
+    name := nullif(btrim(payload ->> 'name'), '');
+    target_cents := (payload ->> 'target_cents')::bigint;
+    split := coalesce(payload ->> 'split', 'equal');
+    due_on := (payload ->> 'due_on')::date;
+    people_open := coalesce((payload ->> 'people_open')::boolean, true);
+    total_open := coalesce((payload ->> 'total_open')::boolean, true);
+  exception
+    when data_exception then
+      raise exception using message = 'invalid_savings_goal', detail = 'The goal is not valid', errcode = '22023';
+  end;
+  if split not in ('equal', 'exact') or char_length(name) > 120 then
+    raise exception using message = 'invalid_savings_goal', detail = 'The goal is not valid', errcode = '22023';
+  end if;
+  return next;
+end;
+$$;
+
+
+ALTER FUNCTION "private"."savings_settings"("payload" "jsonb") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "private"."savings_target"("cents" bigint) RETURNS bigint
+    LANGUAGE "plpgsql" IMMUTABLE
+    SET "search_path" TO ''
+    AS $$
+begin
+  if cents is null or cents <= 0 or cents > 100000000000 then
+    raise exception using message = 'savings_target_required', detail = 'Enter how much you are saving up', errcode = '22023';
+  end if;
+  return cents;
+end;
+$$;
+
+
+ALTER FUNCTION "private"."savings_target"("cents" bigint) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "private"."seat_email_blocked"("seat" "uuid", "person" "uuid") RETURNS boolean
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO ''
@@ -6672,6 +6945,90 @@ $$;
 ALTER FUNCTION "public"."create_quick_poll"("payload" "jsonb") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."create_savings_goal"("payload" "jsonb") RETURNS "uuid"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $_$
+#variable_conflict use_column
+declare
+  uid uuid := private.require_user();
+  gid uuid := private.try_uuid(payload ->> 'group_id');
+  eid uuid := private.try_uuid(payload ->> 'event_id');
+  rid uuid := private.try_uuid(payload ->> 'request_id');
+  settings record;
+  plan public.events;
+  goal public.savings_goals;
+begin
+  perform 1 from public.groups g where g.id = gid for share;
+  perform private.require_member(gid);
+  perform private.require_group_open(gid);
+
+  goal.id := private.claim_request('savings_goal', rid);
+  if goal.id is not null then
+    return goal.id;
+  end if;
+
+  if exists (select 1 from public.groups g where g.id = gid and g.is_direct) then
+    raise exception using message = 'savings_needs_group', detail = 'One-on-one tabs have no savings goals', errcode = '23514';
+  end if;
+
+  select * into settings from private.savings_settings(payload);
+  if payload ->> 'event_id' is not null then
+    select * into plan from public.events e where e.id = eid and e.group_id = gid;
+    if plan.id is null then
+      raise exception using message = 'event_not_in_group', detail = 'That plan is not in this group', errcode = '23514';
+    end if;
+  end if;
+
+  goal.tracks := payload ->> 'tracks';
+  if goal.tracks is null or goal.tracks not in ('amount', 'percent') then
+    raise exception using message = 'invalid_savings_goal', detail = 'Pick how the goal is tracked', errcode = '22023';
+  end if;
+  goal.name := coalesce(settings.name, btrim(plan.title));
+  if goal.name is null then
+    raise exception using message = 'savings_name_required', detail = 'Give the goal a name', errcode = '22023';
+  end if;
+  if goal.tracks = 'amount' then
+    if coalesce(payload ->> 'currency', '') !~ '^[A-Z]{3}$' then
+      raise exception using message = 'invalid_currency', detail = 'Pick a currency', errcode = '22023';
+    end if;
+    goal.currency := payload ->> 'currency';
+    goal.target_cents := private.savings_target(settings.target_cents);
+  end if;
+
+  begin
+    insert into public.savings_goals (
+      group_id, event_id, name, tracks, currency, target_cents, split, due_on,
+      people_open, total_open, created_by
+    ) values (
+      gid, plan.id, goal.name, goal.tracks, goal.currency, goal.target_cents, settings.split,
+      case when plan.id is null then settings.due_on end,
+      settings.people_open, settings.total_open, uid
+    )
+    returning * into goal;
+  exception
+    when unique_violation then
+      raise exception using message = 'savings_goal_exists', detail = 'This plan already has a goal', errcode = '23514';
+  end;
+  perform private.save_savings_people(goal, payload -> 'people');
+  perform private.finish_request('savings_goal', rid, goal.id);
+
+  perform private.log_activity(gid, uid, 'savings.created', goal.id,
+    jsonb_build_object('name', goal.name, 'event_id', goal.event_id));
+  perform private.notify(
+    array(select p.user_id from public.savings_goal_people p where p.goal_id = goal.id),
+    'savings.created',
+    jsonb_build_object('goal_id', goal.id, 'group_id', gid, 'event_id', goal.event_id, 'name', goal.name),
+    uid
+  );
+  return goal.id;
+end;
+$_$;
+
+
+ALTER FUNCTION "public"."create_savings_goal"("payload" "jsonb") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."delete_expense"("id" "uuid") RETURNS "public"."expenses"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -6862,6 +7219,23 @@ $$;
 
 
 ALTER FUNCTION "public"."delete_quick_poll"("code" "text", "token" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."delete_savings_goal"("goal_id" "uuid") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  goal public.savings_goals := private.lock_managed_savings_goal(goal_id);
+begin
+  delete from public.savings_goals g where g.id = goal.id;
+  perform private.log_activity(goal.group_id, auth.uid(), 'savings.deleted', goal.id,
+    jsonb_build_object('name', goal.name, 'event_id', goal.event_id));
+end;
+$$;
+
+
+ALTER FUNCTION "public"."delete_savings_goal"("goal_id" "uuid") OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."settlements" (
@@ -7489,6 +7863,28 @@ $$;
 
 
 ALTER FUNCTION "public"."get_or_create_direct_group"("friend_id" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."group_savings_goals"("group_id" "uuid") RETURNS TABLE("id" "uuid", "event_id" "uuid", "name" "text", "tracks" "text", "currency" "text", "target_cents" bigint, "split" "text", "due_on" "date", "people_open" boolean, "total_open" boolean, "created_at" timestamp with time zone, "is_organizer" boolean, "organizers" "uuid"[], "saved" bigint, "uncovered_cents" bigint, "people" "jsonb")
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+#variable_conflict use_column
+begin
+  perform private.require_member(group_savings_goals.group_id);
+  return query
+    select r.*
+    from private.savings_goal_rows(group_savings_goals.group_id, auth.uid()) r
+    order by r.created_at desc, r.id;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."group_savings_goals"("group_id" "uuid") OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "public"."group_savings_goals"("group_id" "uuid") IS 'The savings goals of a group, with every number the caller may not see left out (null).';
+
 
 
 CREATE OR REPLACE FUNCTION "public"."guest_link_preview"("code" "text", "token" "text" DEFAULT NULL::"text") RETURNS TABLE("status" "text", "title" "text", "emoji" "text", "group_emoji" "text", "host_name" "text", "timezone" "text", "window_start" "date", "window_end" "date", "day_start_minute" integer, "day_end_minute" integer, "slot_minutes" integer, "duration_minutes" integer, "expires_at" timestamp with time zone, "max_guests" integer, "guest_count" integer, "respondents" integer, "my_name" "text", "my_slots" "jsonb", "heat" "jsonb", "starts_at" timestamp with time zone, "ends_at" timestamp with time zone)
@@ -9962,6 +10358,50 @@ $$;
 ALTER FUNCTION "public"."set_quick_poll_availability"("code" "text", "name" "text", "token" "text", "slots" "jsonb") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."set_savings_progress"("goal_id" "uuid", "saved" bigint, "people_open" boolean, "total_open" boolean, "user_id" "uuid" DEFAULT NULL::"uuid") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+#variable_conflict use_column
+declare
+  goal public.savings_goals := private.lock_savings_goal(goal_id);
+  who uuid := coalesce(set_savings_progress.user_id, auth.uid());
+begin
+  if who <> auth.uid() and not (
+    auth.uid() = any (private.savings_organizers(goal))
+    and exists (select 1 from public.profiles p where p.id = who and p.is_placeholder)
+  ) then
+    raise exception using message = 'not_allowed', detail = 'Everyone updates their own progress', errcode = '42501';
+  end if;
+  if set_savings_progress.saved is null or set_savings_progress.saved < 0
+     or set_savings_progress.saved > (case goal.tracks when 'amount' then 100000000000 else 100 end) then
+    raise exception using message = 'invalid_savings_progress', detail = 'That number does not work here', errcode = '22023';
+  end if;
+  if (goal.people_open and set_savings_progress.people_open is distinct from true)
+     or (goal.total_open and set_savings_progress.total_open is distinct from true) then
+    raise exception using
+      message = 'savings_visibility_changed',
+      detail = 'More people can see progress now',
+      errcode = '23514';
+  end if;
+
+  update public.savings_goal_people p
+  set saved = set_savings_progress.saved
+  where p.goal_id = goal.id and p.user_id = who;
+  if not found then
+    raise exception using message = 'not_in_savings_goal', detail = 'No share in this goal', errcode = '23514';
+  end if;
+
+  if goal.people_open or goal.total_open then
+    update public.savings_goals g set updated_at = clock_timestamp() where g.id = goal.id;
+  end if;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."set_savings_progress"("goal_id" "uuid", "saved" bigint, "people_open" boolean, "total_open" boolean, "user_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."settle_all"("group_id" "uuid", "settled_on" "date" DEFAULT NULL::"date", "note" "text" DEFAULT NULL::"text") RETURNS SETOF "public"."settlements"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -10908,6 +11348,70 @@ $_$;
 ALTER FUNCTION "public"."update_recurring_expense"("id" "uuid", "payload" "jsonb") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."update_savings_goal"("goal_id" "uuid", "payload" "jsonb") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+#variable_conflict use_column
+declare
+  goal public.savings_goals := private.lock_managed_savings_goal(goal_id);
+  settings record;
+  was_people boolean := goal.people_open;
+  was_total boolean := goal.total_open;
+  facts jsonb;
+begin
+  select * into settings from private.savings_settings(payload);
+  if goal.tracks = 'amount' then
+    goal.target_cents := private.savings_target(settings.target_cents);
+  end if;
+
+  update public.savings_goals g
+  set name = coalesce(settings.name, g.name),
+      target_cents = goal.target_cents,
+      split = settings.split,
+      due_on = case when g.event_id is null then settings.due_on end,
+      people_open = settings.people_open,
+      total_open = settings.total_open,
+      updated_at = clock_timestamp()
+  where g.id = goal.id
+  returning * into goal;
+  perform private.save_savings_people(goal, payload -> 'people');
+
+  if goal.people_open = was_people and goal.total_open = was_total then
+    return;
+  end if;
+
+  facts := jsonb_build_object(
+    'name', goal.name, 'event_id', goal.event_id,
+    'people_open', goal.people_open, 'total_open', goal.total_open
+  );
+  perform private.log_activity(goal.group_id, auth.uid(), 'savings.visibility_changed', goal.id, facts);
+
+  if (goal.people_open and not was_people) or (goal.total_open and not was_total) then
+    if (payload ->> 'confirm_reveal') is distinct from 'true' and exists (
+      select 1 from public.savings_goal_people p
+      join public.profiles x on x.id = p.user_id and not x.is_placeholder
+      where p.goal_id = goal.id and p.user_id <> auth.uid() and p.saved > 0
+    ) then
+      raise exception using
+        message = 'savings_reveal_unconfirmed',
+        detail = 'People entered numbers when fewer people could see them',
+        errcode = '23514';
+    end if;
+    perform private.notify(
+      array(select p.user_id from public.savings_goal_people p where p.goal_id = goal.id),
+      'savings.visibility_changed',
+      facts || jsonb_build_object('goal_id', goal.id, 'group_id', goal.group_id),
+      auth.uid()
+    );
+  end if;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."update_savings_goal"("goal_id" "uuid", "payload" "jsonb") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."update_settlement"("id" "uuid", "payload" "jsonb") RETURNS "public"."settlements"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -11259,7 +11763,8 @@ CREATE TABLE IF NOT EXISTS "private"."request_keys" (
     "expense_id" "uuid",
     "settlement_id" "uuid",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    CONSTRAINT "request_keys_kind_check" CHECK (("kind" = ANY (ARRAY['expense'::"text", 'payment'::"text"])))
+    "savings_goal_id" "uuid",
+    CONSTRAINT "request_keys_kind_check" CHECK (("kind" = ANY (ARRAY['expense'::"text", 'payment'::"text", 'savings_goal'::"text"])))
 );
 
 
@@ -11941,6 +12446,23 @@ CREATE TABLE IF NOT EXISTS "public"."reports" (
 ALTER TABLE "public"."reports" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."savings_goal_people" (
+    "goal_id" "uuid" NOT NULL,
+    "user_id" "uuid" NOT NULL,
+    "share_cents" bigint,
+    "saved" bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT "savings_goal_people_saved_check" CHECK ((("saved" >= 0) AND ("saved" <= '100000000000'::bigint))),
+    CONSTRAINT "savings_goal_people_share_cents_check" CHECK (("share_cents" >= 0))
+);
+
+
+ALTER TABLE "public"."savings_goal_people" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."savings_goal_people" IS 'Shares and self-reported progress of a savings goal. No client grants: read through group_savings_goals, which leaves out what the viewer may not see.';
+
+
+
 ALTER TABLE ONLY "private"."account_emails"
     ADD CONSTRAINT "account_emails_pkey" PRIMARY KEY ("user_id");
 
@@ -12276,6 +12798,21 @@ ALTER TABLE ONLY "public"."reports"
 
 
 
+ALTER TABLE ONLY "public"."savings_goal_people"
+    ADD CONSTRAINT "savings_goal_people_pkey" PRIMARY KEY ("goal_id", "user_id");
+
+
+
+ALTER TABLE ONLY "public"."savings_goals"
+    ADD CONSTRAINT "savings_goals_event_id_key" UNIQUE ("event_id");
+
+
+
+ALTER TABLE ONLY "public"."savings_goals"
+    ADD CONSTRAINT "savings_goals_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."settlements"
     ADD CONSTRAINT "settlements_pkey" PRIMARY KEY ("id");
 
@@ -12338,6 +12875,10 @@ CREATE INDEX "recurring_heads_ups_user_id_idx" ON "private"."recurring_heads_ups
 
 
 CREATE INDEX "request_keys_expense_id_idx" ON "private"."request_keys" USING "btree" ("expense_id");
+
+
+
+CREATE INDEX "request_keys_savings_goal_id_idx" ON "private"."request_keys" USING "btree" ("savings_goal_id");
 
 
 
@@ -12617,6 +13158,18 @@ CREATE INDEX "reports_subject_user_id_idx" ON "public"."reports" USING "btree" (
 
 
 
+CREATE INDEX "savings_goal_people_user_id_idx" ON "public"."savings_goal_people" USING "btree" ("user_id");
+
+
+
+CREATE INDEX "savings_goals_created_by_idx" ON "public"."savings_goals" USING "btree" ("created_by");
+
+
+
+CREATE INDEX "savings_goals_group_id_idx" ON "public"."savings_goals" USING "btree" ("group_id");
+
+
+
 CREATE INDEX "settlements_created_by_idx" ON "public"."settlements" USING "btree" ("created_by");
 
 
@@ -12769,6 +13322,10 @@ CREATE OR REPLACE TRIGGER "group_members_forget_placeholder" AFTER DELETE ON "pu
 
 
 
+CREATE OR REPLACE TRIGGER "group_members_forget_savings" AFTER DELETE ON "public"."group_members" FOR EACH ROW EXECUTE FUNCTION "private"."forget_savings_progress"();
+
+
+
 CREATE OR REPLACE TRIGGER "group_members_notify" AFTER INSERT ON "public"."group_members" FOR EACH ROW EXECUTE FUNCTION "private"."group_members_notify"();
 
 
@@ -12858,6 +13415,10 @@ CREATE OR REPLACE TRIGGER "profiles_forget_closed_account" AFTER UPDATE OF "dele
 
 
 CREATE OR REPLACE TRIGGER "profiles_forget_notification_prefs" AFTER UPDATE OF "deleted_at" ON "public"."profiles" FOR EACH ROW WHEN ((("old"."deleted_at" IS NULL) AND ("new"."deleted_at" IS NOT NULL))) EXECUTE FUNCTION "private"."forget_notification_prefs"();
+
+
+
+CREATE OR REPLACE TRIGGER "profiles_forget_savings" AFTER UPDATE OF "deleted_at" ON "public"."profiles" FOR EACH ROW WHEN ((("old"."deleted_at" IS NULL) AND ("new"."deleted_at" IS NOT NULL))) EXECUTE FUNCTION "private"."forget_savings_progress"();
 
 
 
@@ -12981,6 +13542,11 @@ ALTER TABLE ONLY "private"."recurring_heads_ups"
 
 ALTER TABLE ONLY "private"."request_keys"
     ADD CONSTRAINT "request_keys_expense_id_fkey" FOREIGN KEY ("expense_id") REFERENCES "public"."expenses"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "private"."request_keys"
+    ADD CONSTRAINT "request_keys_savings_goal_id_fkey" FOREIGN KEY ("savings_goal_id") REFERENCES "public"."savings_goals"("id") ON DELETE CASCADE;
 
 
 
@@ -13361,6 +13927,31 @@ ALTER TABLE ONLY "public"."reports"
 
 ALTER TABLE ONLY "public"."reports"
     ADD CONSTRAINT "reports_subject_user_id_fkey" FOREIGN KEY ("subject_user_id") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."savings_goal_people"
+    ADD CONSTRAINT "savings_goal_people_goal_id_fkey" FOREIGN KEY ("goal_id") REFERENCES "public"."savings_goals"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."savings_goal_people"
+    ADD CONSTRAINT "savings_goal_people_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."savings_goals"
+    ADD CONSTRAINT "savings_goals_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."savings_goals"
+    ADD CONSTRAINT "savings_goals_event_id_fkey" FOREIGN KEY ("event_id") REFERENCES "public"."events"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."savings_goals"
+    ADD CONSTRAINT "savings_goals_group_id_fkey" FOREIGN KEY ("group_id") REFERENCES "public"."groups"("id") ON DELETE CASCADE;
 
 
 
@@ -13846,6 +14437,20 @@ CREATE POLICY "reports: read own" ON "public"."reports" FOR SELECT TO "authentic
 
 
 
+ALTER TABLE "public"."savings_goal_people" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."savings_goals" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "savings_goals: members read" ON "public"."savings_goals" FOR SELECT TO "authenticated" USING (("group_id" = ANY (ARRAY( SELECT "private"."my_group_ids"() AS "my_group_ids"))));
+
+
+
+CREATE POLICY "savings_goals: two-step sign in done" ON "public"."savings_goals" AS RESTRICTIVE FOR SELECT TO "authenticated" USING (( SELECT "private"."mfa_satisfied"() AS "mfa_satisfied"));
+
+
+
 ALTER TABLE "public"."settlements" ENABLE ROW LEVEL SECURITY;
 
 
@@ -14082,6 +14687,10 @@ REVOKE ALL ON FUNCTION "private"."forget_removed_placeholder"() FROM PUBLIC;
 
 
 
+REVOKE ALL ON FUNCTION "private"."forget_savings_progress"() FROM PUBLIC;
+
+
+
 REVOKE ALL ON FUNCTION "private"."freeze_blocked_direct_money"() FROM PUBLIC;
 
 
@@ -14212,6 +14821,30 @@ REVOKE ALL ON FUNCTION "private"."is_plain_email"("value" "text") FROM PUBLIC;
 
 
 REVOKE ALL ON FUNCTION "private"."local_today"("uid" "uuid") FROM PUBLIC;
+
+
+
+GRANT ALL ON TABLE "public"."savings_goals" TO "service_role";
+
+
+
+GRANT SELECT("id") ON TABLE "public"."savings_goals" TO "authenticated";
+
+
+
+GRANT SELECT("group_id") ON TABLE "public"."savings_goals" TO "authenticated";
+
+
+
+GRANT SELECT("updated_at") ON TABLE "public"."savings_goals" TO "authenticated";
+
+
+
+REVOKE ALL ON FUNCTION "private"."lock_managed_savings_goal"("goal_id" "uuid") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "private"."lock_savings_goal"("goal_id" "uuid") FROM PUBLIC;
 
 
 
@@ -14442,6 +15075,26 @@ GRANT ALL ON FUNCTION "private"."rsvp_open"("eid" "uuid") TO "service_role";
 
 
 REVOKE ALL ON FUNCTION "private"."save_expense"("eid" "uuid", "payload" "jsonb") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "private"."save_savings_people"("goal" "public"."savings_goals", "people" "jsonb") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "private"."savings_goal_rows"("gid" "uuid", "viewer" "uuid") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "private"."savings_organizers"("goal" "public"."savings_goals") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "private"."savings_settings"("payload" "jsonb") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "private"."savings_target"("cents" bigint) FROM PUBLIC;
 
 
 
@@ -14747,6 +15400,12 @@ GRANT ALL ON FUNCTION "public"."create_quick_poll"("payload" "jsonb") TO "servic
 
 
 
+REVOKE ALL ON FUNCTION "public"."create_savings_goal"("payload" "jsonb") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."create_savings_goal"("payload" "jsonb") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."create_savings_goal"("payload" "jsonb") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."delete_expense"("id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."delete_expense"("id" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."delete_expense"("id" "uuid") TO "service_role";
@@ -14769,6 +15428,12 @@ REVOKE ALL ON FUNCTION "public"."delete_quick_poll"("code" "text", "token" "text
 GRANT ALL ON FUNCTION "public"."delete_quick_poll"("code" "text", "token" "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."delete_quick_poll"("code" "text", "token" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."delete_quick_poll"("code" "text", "token" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."delete_savings_goal"("goal_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."delete_savings_goal"("goal_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."delete_savings_goal"("goal_id" "uuid") TO "service_role";
 
 
 
@@ -14834,6 +15499,12 @@ GRANT ALL ON FUNCTION "public"."friend_invite_preview"("code" "text") TO "servic
 REVOKE ALL ON FUNCTION "public"."get_or_create_direct_group"("friend_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."get_or_create_direct_group"("friend_id" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."get_or_create_direct_group"("friend_id" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."group_savings_goals"("group_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."group_savings_goals"("group_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."group_savings_goals"("group_id" "uuid") TO "service_role";
 
 
 
@@ -15169,6 +15840,12 @@ GRANT ALL ON FUNCTION "public"."set_quick_poll_availability"("code" "text", "nam
 
 
 
+REVOKE ALL ON FUNCTION "public"."set_savings_progress"("goal_id" "uuid", "saved" bigint, "people_open" boolean, "total_open" boolean, "user_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."set_savings_progress"("goal_id" "uuid", "saved" bigint, "people_open" boolean, "total_open" boolean, "user_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."set_savings_progress"("goal_id" "uuid", "saved" bigint, "people_open" boolean, "total_open" boolean, "user_id" "uuid") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."settle_all"("group_id" "uuid", "settled_on" "date", "note" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."settle_all"("group_id" "uuid", "settled_on" "date", "note" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."settle_all"("group_id" "uuid", "settled_on" "date", "note" "text") TO "service_role";
@@ -15244,6 +15921,12 @@ GRANT ALL ON FUNCTION "public"."update_placeholder"("user_id" "uuid", "display_n
 REVOKE ALL ON FUNCTION "public"."update_recurring_expense"("id" "uuid", "payload" "jsonb") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."update_recurring_expense"("id" "uuid", "payload" "jsonb") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."update_recurring_expense"("id" "uuid", "payload" "jsonb") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."update_savings_goal"("goal_id" "uuid", "payload" "jsonb") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."update_savings_goal"("goal_id" "uuid", "payload" "jsonb") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."update_savings_goal"("goal_id" "uuid", "payload" "jsonb") TO "service_role";
 
 
 
@@ -15579,6 +16262,10 @@ GRANT SELECT,INSERT ON TABLE "public"."reports" TO "authenticated";
 
 
 
+GRANT ALL ON TABLE "public"."savings_goal_people" TO "service_role";
+
+
+
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "postgres";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "anon";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "authenticated";
@@ -15618,6 +16305,7 @@ ALTER PUBLICATION "supabase_realtime" ADD TABLE ONLY "public"."expenses";
 ALTER PUBLICATION "supabase_realtime" ADD TABLE ONLY "public"."group_members";
 ALTER PUBLICATION "supabase_realtime" ADD TABLE ONLY "public"."group_whiteboards";
 ALTER PUBLICATION "supabase_realtime" ADD TABLE ONLY "public"."notifications";
+ALTER PUBLICATION "supabase_realtime" ADD TABLE ONLY "public"."savings_goals";
 ALTER PUBLICATION "supabase_realtime" ADD TABLE ONLY "public"."settlements";
 
 --

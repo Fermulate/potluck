@@ -10,7 +10,7 @@
 --   new cron job              -> a cron.job check
 -- Count the assertions and update plan(N); finish() fails when it is off.
 begin;
-select plan(138);
+select plan(143);
 
 select tables_are('public', array[
   'profiles', 'friendships', 'blocks', 'reports',
@@ -23,7 +23,8 @@ select tables_are('public', array[
   'calendar_feed_tokens', 'notification_prefs',
   'event_guest_links', 'event_guests', 'event_guest_availability',
   'placeholders', 'friend_invites', 'group_whiteboards',
-  'quick_polls', 'quick_poll_answers', 'quick_poll_slots'
+  'quick_polls', 'quick_poll_answers', 'quick_poll_slots',
+  'savings_goals', 'savings_goal_people'
 ], 'public has exactly the documented tables');
 
 select views_are('public', array['group_balances', 'expense_ledger'], 'public has the balances and ledger views');
@@ -109,6 +110,11 @@ select has_function('public', 'create_group_v2', array['text', 'text', 'text', '
 select has_function('public', 'restore_group', array['uuid'], 'restore_group');
 select has_function('public', 'my_deleted_groups', array[]::text[], 'my_deleted_groups');
 select has_function('public', 'save_group_whiteboard', array['uuid', 'text', 'integer'], 'save_group_whiteboard(group_id, body, base_version)');
+select has_function('public', 'group_savings_goals', array['uuid'], 'group_savings_goals(group_id)');
+select has_function('public', 'create_savings_goal', array['jsonb'], 'create_savings_goal(payload)');
+select has_function('public', 'update_savings_goal', array['uuid', 'jsonb'], 'update_savings_goal(goal_id, payload)');
+select has_function('public', 'set_savings_progress', array['uuid', 'bigint', 'boolean', 'boolean', 'uuid'], 'set_savings_progress(goal_id, saved, people_open, total_open, user_id)');
+select has_function('public', 'delete_savings_goal', array['uuid'], 'delete_savings_goal(goal_id)');
 select has_function('public', 'my_notification_prefs', array[]::text[], 'my_notification_prefs');
 select has_function('public', 'set_notification_pref', array['text', 'boolean', 'boolean'], 'set_notification_pref(category, push, email)');
 select has_function('public', 'email_unsubscribe', array['text', 'text'], 'email_unsubscribe(token, action)');
@@ -241,7 +247,7 @@ select set_eq(
   $$ select tablename::text from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' $$,
   array['availability', 'expenses', 'expense_splits', 'settlements', 'activity',
         'notifications', 'event_rsvps', 'events', 'group_members', 'event_guest_availability',
-        'group_whiteboards'],
+        'group_whiteboards', 'savings_goals'],
   'realtime publication covers the live tables'
 );
 
