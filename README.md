@@ -26,6 +26,7 @@ Live at https://potluck.fermulate.com (user guide at https://docs.potluck.fermul
 - Lock in a time, RSVP, and get reminders the day before
 - Personal calendar feed (`.ics`) for every plan you are part of
 - Quick polls: share an availability link that up to 15 people answer without an account
+- Savings goals: save up for a plan together, and choose who sees how far along everyone is
 
 **Everywhere**
 
