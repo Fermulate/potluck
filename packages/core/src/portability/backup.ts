@@ -126,6 +126,26 @@ const plan = z.object({
   comments: z.array(comment),
 })
 
+/** Self-reported progress (ADR 24). A number only organizers may see is null in anyone else's file. */
+const savingsGoal = z.object({
+  id: uuid,
+  event_id: uuid.nullable(),
+  name: z.string(),
+  tracks: z.string(),
+  currency: z.string().length(3).nullable(),
+  target_cents: cents.nullable(),
+  split: z.string(),
+  due_on: day.nullable(),
+  people_open: z.boolean(),
+  total_open: z.boolean(),
+  created_at: time,
+  saved: cents.nullable(),
+  uncovered_cents: cents.nullable(),
+  people: z.array(
+    z.object({ user_id: uuid, share_cents: cents.nullable(), saved: cents.nullable() }),
+  ),
+})
+
 const group = z.object({
   id: uuid,
   name: z.string(),
@@ -144,6 +164,8 @@ const group = z.object({
   payments: z.array(payment),
   recurring: z.array(recurring),
   plans: z.array(plan),
+  /** Since 2027-01-01; older files have none. */
+  savings_goals: z.array(savingsGoal).optional(),
 })
 
 export const backupSchema = z.object({
