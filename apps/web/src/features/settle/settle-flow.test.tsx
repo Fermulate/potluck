@@ -244,6 +244,21 @@ describe('SettleFlow', () => {
     expect(await screen.findByRole('heading', { name: 'All square with Cleo' })).toBeInTheDocument()
   })
 
+  it('keeps an amount it cannot read yet through a swap, and warns before it is lost', () => {
+    setup({ from: CLEO, to: ME })
+    const amount = () => screen.getByRole('textbox', { name: 'Amount' })
+    fireEvent.change(amount(), { target: { value: '1.234' } })
+    fireEvent.click(screen.getByRole('button', { name: t('settle.swap') }))
+    fireEvent.click(screen.getByRole('button', { name: t('settle.swap') }))
+    expect(amount()).toHaveValue('1.234')
+
+    act(() => goOffline())
+    const leave = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(leave)
+    expect(leave.defaultPrevented).toBe(true)
+    act(() => goOnline())
+  })
+
   it('swaps who paid, picking up the other direction', () => {
     setup({ to: CLEO })
     expect(screen.getByRole('heading', { name: 'Paying Cleo' })).toBeInTheDocument()

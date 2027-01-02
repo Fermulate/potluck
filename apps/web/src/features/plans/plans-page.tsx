@@ -50,7 +50,7 @@ export function PlansPage() {
   )
   const todayKey = dayKey(now, timeZone)
 
-  const loading = timeline.isPending
+  const loading = timeline.isPending || (rows.length === 0 && past.isPending)
   const problem = loadProblem(timeline, past)
   const empty = !loading && !problem && rows.length === 0 && pastRows.length === 0
 

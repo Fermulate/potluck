@@ -3,12 +3,14 @@ import type {
   EventGuest,
   GuestSlotRow,
   PlanAvailabilityRow,
+  PlanBestSlot,
   PlanEventWithGroup,
   PlanMember,
 } from '@potluck/api'
 import { setAvailability } from '@potluck/api'
+import { t } from '@potluck/i18n'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as Auth from '@/lib/auth'
@@ -71,6 +73,15 @@ const loadMembers = vi.fn<() => Promise<PlanMember[]>>()
 const loadAvailability = vi.fn<() => Promise<PlanAvailabilityRow[]>>()
 const loadGuests = vi.fn<() => Promise<EventGuest[]>>(async () => [])
 const loadGuestSlots = vi.fn<() => Promise<GuestSlotRow[]>>(async () => [])
+const bestSlot: PlanBestSlot = {
+  starts_at: '2026-06-12T18:00:00+00:00',
+  ends_at: '2026-06-12T19:00:00+00:00',
+  missing: ['me'],
+  score: 1,
+  yes_count: 1,
+  maybe_count: 0,
+}
+const loadBest = vi.fn<() => Promise<PlanBestSlot[]>>(async () => [bestSlot])
 vi.mock('@potluck/api', async (importOriginal) => {
   const actual = await importOriginal<typeof Api>()
   const fixed = (key: readonly unknown[], data: unknown) => ({
@@ -108,17 +119,10 @@ vi.mock('@potluck/api', async (importOriginal) => {
       comments: (_client: unknown, id: string) => fixed(actual.plansKeys.comments(id), []),
       busy: (_client: unknown, userId: string, range: { from: string; to: string }) =>
         fixed(actual.plansKeys.busy(userId, range.from, range.to), []),
-      bestSlots: (_client: unknown, id: string) =>
-        fixed(actual.plansKeys.bestSlots(id), [
-          {
-            starts_at: '2026-06-12T18:00:00+00:00',
-            ends_at: '2026-06-12T19:00:00+00:00',
-            missing: ['me'],
-            score: 1,
-            yes_count: 1,
-            maybe_count: 0,
-          },
-        ]),
+      bestSlots: (_client: unknown, id: string) => ({
+        queryKey: actual.plansKeys.bestSlots(id),
+        queryFn: loadBest,
+      }),
     },
   }
 })
@@ -183,6 +187,69 @@ describe('EventPage', () => {
     await waitFor(() => expect(setAvailability).toHaveBeenCalled())
     expect(screen.getByRole('heading', { name: 'When are you free?' })).toBe(painter)
     expect(painterFirst()).toBe(true)
+  })
+
+  describe('best times while some answers are not in', () => {
+    const at = '2026-06-12T18:00:00+00:00'
+    const open = () => {
+      loadEvent.mockResolvedValue(poll)
+      loadMembers.mockResolvedValue(people)
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      render(
+        <QueryClientProvider client={client}>
+          <EventPage eventId="e1" />
+        </QueryClientProvider>,
+      )
+    }
+    const bestTimes = () => screen.findByRole('region', { name: t('bestTime.title') })
+    const noAnswers = () => screen.queryByText(t('bestTime.noAnswers'))
+    beforeEach(() => {
+      loadGuests.mockResolvedValue([])
+      loadGuestSlots.mockResolvedValue([])
+      loadBest.mockResolvedValue([bestSlot])
+    })
+
+    it('shows the times it has when the answers themselves fail to load', async () => {
+      loadAvailability.mockRejectedValue(new Error('offline'))
+      open()
+      expect(await bestTimes()).toBeVisible()
+      expect(screen.getByRole('alert')).toBeVisible()
+      expect(noAnswers()).toBeNull()
+    })
+
+    it('leaves it to the failed answers to say so when there is no time to show', async () => {
+      loadAvailability.mockRejectedValue(new Error('offline'))
+      loadBest.mockResolvedValue([])
+      open()
+      expect(await screen.findByRole('alert')).toBeVisible()
+      await waitFor(() => expect(document.querySelector('[aria-busy]')).toBeNull())
+      expect(noAnswers()).toBeNull()
+    })
+
+    it('counts guests when only they answered, also before their times are in', async () => {
+      loadAvailability.mockResolvedValue([])
+      let arrive: (rows: GuestSlotRow[]) => void = () => {}
+      loadGuestSlots.mockReturnValue(new Promise((resolve) => (arrive = resolve)))
+      open()
+      expect(await bestTimes()).toBeVisible()
+      expect(noAnswers()).toBeNull()
+      await act(async () =>
+        arrive([{ guest_id: 'g-ana', event_id: 'e1', slot_start: at, level: 'yes' }]),
+      )
+      expect(await bestTimes()).toBeVisible()
+      expect(noAnswers()).toBeNull()
+    })
+
+    it('says so when the times of guests fail and could be the only ones', async () => {
+      loadAvailability.mockResolvedValue([])
+      loadBest.mockResolvedValue([])
+      loadGuestSlots.mockRejectedValueOnce(new Error('offline')).mockResolvedValue([])
+      open()
+      const alert = await screen.findByRole('alert')
+      expect(noAnswers()).toBeNull()
+      fireEvent.click(within(alert).getByRole('button', { name: t('common.retry') }))
+      expect(await screen.findByText(t('bestTime.noAnswers'))).toBeVisible()
+    })
   })
 
   it('counts guests in the heatmap, tagged, and lists them on the plan', async () => {

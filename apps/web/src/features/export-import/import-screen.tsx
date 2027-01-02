@@ -70,6 +70,8 @@ import {
 } from '@/features/expenses/money-data'
 import { Help } from '@/features/help/help'
 import { netLabel } from '@/features/balances/net-label'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 import { useUserId } from '@/lib/auth'
 import { avatarSrc } from '@/lib/queries'
 import { supabase } from '@/lib/supabase'
@@ -260,7 +262,10 @@ function BalancesAfter({ plan, group }: { plan: ImportPlan; group: MoneyGroup })
   const nameOf = useNameOf(group.id)
   const people = usePeople()
   const balances = useQuery(moneyQueries.balances(supabase, group.id))
-  const now = new Map((balances.data ?? []).map((b) => [b.user_id, b.net_cents]))
+  const problem = loadProblem(balances)
+  if (problem) return <LoadProblem inline query={problem} />
+  if (!balances.data) return <Skeleton className="h-48" />
+  const now = new Map(balances.data.map((b) => [b.user_id, b.net_cents]))
   const ids = [...new Set([...group.members.map((m) => m.id), ...Object.keys(plan.balances)])]
   const rows = ids
     .map((id) => ({
@@ -402,6 +407,8 @@ function farFileRates(
 
 export function ImportScreen({ groupId }: { groupId: string }) {
   const group = useMoneyGroup(groupId)
+  const problem = loadProblem(group)
+  if (problem) return <LoadProblem query={problem} />
   if (group.isPending || !group.data) {
     return (
       <div className="grid gap-4" aria-hidden>

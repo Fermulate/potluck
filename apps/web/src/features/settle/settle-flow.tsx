@@ -29,6 +29,7 @@ import {
   toast,
   usePrefersReducedMotion,
   focusUnread,
+  UnreadCount,
 } from '@potluck/ui'
 import { amountProblem } from '@/features/expenses/form/amount-problem'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -304,6 +305,7 @@ export function PaymentForm({
   const [fromUser, setFromUser] = useState(initialFrom)
   const [toUser, setToUser] = useState(initialTo)
   const [amount, setAmount] = useState<number | null>(initialAmount)
+  const [unread, setUnread] = useState(0)
   const [currency, setCurrency] = useState(editing?.currency ?? group.currency)
   const [day, setDay] = useState(savedDay)
   const [note, setNote] = useState(editing?.note ?? '')
@@ -411,7 +413,7 @@ export function PaymentForm({
 
   // Offline, recording waits with the form filled in, as in the expense form.
   const online = useOnline()
-  useWarnBeforeUnload(unreached || (!online && amount !== null))
+  useWarnBeforeUnload(unreached || (!online && (amount !== null || unread > 0)))
 
   const submit = (e?: FormEvent) => {
     e?.preventDefault()
@@ -435,7 +437,8 @@ export function PaymentForm({
     setFromUser(toUser)
     setToUser(fromUser)
     const back = owedBetween(debts, toUser, fromUser)
-    if (!editing && back > 0 && (amount === null || amount === owed)) setAmount(back)
+    const untouched = amount === null ? unread === 0 : amount === owed
+    if (!editing && back > 0 && untouched) setAmount(back)
   }
 
   const nameOf = (m: MoneyMember) => memberName(m, group.members, me)
@@ -590,19 +593,19 @@ export function PaymentForm({
                   <Money cents={amount ?? 0} currency={currency} tone="neutral" fit />
                 </span>
               ) : (
-                <MoneyInput
-                  // Swapping who paid can fill in the other direction's amount.
-                  key={`${fromUser}-${toUser}`}
-                  value={amount}
-                  onValueChange={setAmount}
-                  currency={currency}
-                  problemText={(problem, max) => amountProblem(problem, currency, max)}
-                  locale={intlLocale()}
-                  onCurrencyPress={() => setPickingCurrency(true)}
-                  currencyButtonLabel={`${t('settle.currency')}, ${currency}`}
-                  autoFocus={!initialAmount}
-                  className="w-full"
-                />
+                <UnreadCount value={setUnread}>
+                  <MoneyInput
+                    value={amount}
+                    onValueChange={setAmount}
+                    currency={currency}
+                    problemText={(problem, max) => amountProblem(problem, currency, max)}
+                    locale={intlLocale()}
+                    onCurrencyPress={() => setPickingCurrency(true)}
+                    currencyButtonLabel={`${t('settle.currency')}, ${currency}`}
+                    autoFocus={!initialAmount}
+                    className="w-full"
+                  />
+                </UnreadCount>
               )}
             </Field>
             {!!amount && amount > 0 && (

@@ -41,7 +41,7 @@ import { loadProblem } from '@/features/shell/load-state'
 
 /**
  * What the two of you owe each other across every shared group, per currency. Falls back to the
- * 1:1 tab while the totals load.
+ * 1:1 tab for a friend without totals.
  */
 function FriendBalance({ friend, total }: { friend: Friend; total: FriendTotal | undefined }) {
   const lines = total
@@ -138,9 +138,10 @@ function AddFriendSheet({
 }) {
   const userId = useUserId()
   const queryClient = useQueryClient()
-  const { data: groups = [] } = useMyGroups()
+  const groupsQ = useMyGroups()
+  const problem = loadProblem(groupsQ)
   const [busy, setBusy] = useState<string | null>(null)
-  const invitable = groups.filter(
+  const invitable = groupsQ.data?.filter(
     (g) =>
       !g.is_direct &&
       !g.archived_at &&
@@ -225,7 +226,11 @@ function AddFriendSheet({
             </section>
           )}
 
-          {invitable.length === 0 ? (
+          {problem ? (
+            <LoadProblem inline query={problem} />
+          ) : !invitable ? (
+            <Skeleton className="h-12" />
+          ) : invitable.length === 0 ? (
             <div className="grid justify-items-start gap-3">
               <p className="text-sm text-mute">{t('friends.noGroups')}</p>
               <Button asChild variant="secondary">
@@ -269,12 +274,13 @@ const FRIEND_TABLES = [{ table: 'expenses' }, { table: 'settlements' }, { table:
 export function FriendsPage() {
   const userId = useUserId()
   const friendsQ = useQuery(friendsQueryOptions(supabase, userId))
-  const { data: friends, isPending } = friendsQ
-  const problem = loadProblem(friendsQ)
+  const friends = friendsQ.data
   const [addOpen, setAddOpen] = useState(false)
   const suggestions = useSuggestions(friends)
   const [settling, setSettling] = useState<Friend | null>(null)
   const balances = useQuery(paymentQueries.friendBalances(supabase))
+  const isPending = friendsQ.isPending || (!!friends?.length && balances.isPending)
+  const problem = loadProblem(friendsQ, balances)
   const totals = useMemo(
     () => (balances.data ? friendTotals(balances.data) : undefined),
     [balances.data],
@@ -363,7 +369,7 @@ export function FriendsPage() {
                         {friend.display_name}
                       </span>
                       <span className="ml-auto max-w-full">
-                        <FriendBalance friend={friend} total={totals ? total : undefined} />
+                        <FriendBalance friend={friend} total={total} />
                       </span>
                     </span>
                     <ChevronRight aria-hidden className="size-4 shrink-0 text-mute" />

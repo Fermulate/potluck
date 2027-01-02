@@ -337,6 +337,7 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
   // Until the stored list is in, the files cannot be changed: an empty list would replace them.
   const filesReady = !expense || storedFiles.data !== undefined
   const fileDrafts = attachments ?? draftsFromStored(storedFiles.data ?? [])
+  const filesChanged = !!attachments && attachmentsChanged(attachments, storedFiles.data ?? [])
   // Files uploaded for a save that has not gone through yet: reused on a retry, deleted if the
   // form closes without saving. A save still running when the form closes cleans up after itself.
   // After a save whose reply was lost they stay: that save may have kept them.
@@ -519,7 +520,6 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
     },
     mutationFn: async () => {
       const stored = expense ? (storedFiles.data ?? []) : []
-      const filesChanged = !!attachments && attachmentsChanged(attachments, stored)
       let paths: string[] = []
       if (attachments && filesChanged) {
         try {
@@ -682,7 +682,7 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
     amount,
     description.trim(),
     notes.trim(),
-    attachments?.map((a) => a.key) ?? [],
+    filesChanged,
     draft.items.map((item) => [item.name.trim(), item.amountCents]),
     [
       draft.taxCents,
@@ -696,14 +696,13 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
     editing && (template ? spentAt !== template.next_run_on : spentAt),
   ])
   const [blankEntry] = useState(entry)
+  const dirty = entry !== blankEntry || unread > 0
   const guard = useDiscardGuard({
-    dirty: entry !== blankEntry || unread > 0,
+    dirty,
     title: editing ? t('expenses.form.discardChangesTitle') : t('expenses.form.discardTitle'),
     onClose: props.onClose,
   })
-  const typed =
-    !!editing || amount !== null || unread > 0 || description.trim() !== '' || notes.trim() !== ''
-  useWarnBeforeUnload(unreached || (!online && typed))
+  useWarnBeforeUnload(unreached || (!online && (!!editing || dirty)))
 
   const onSubmit = (e?: FormEvent) => {
     e?.preventDefault()

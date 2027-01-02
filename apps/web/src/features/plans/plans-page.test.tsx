@@ -1,6 +1,7 @@
 import type * as AuthModule from '@/lib/auth'
+import { planQueries } from '@potluck/api'
 import { t } from '@potluck/i18n'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { VIEWER } from '@/test/fixtures'
 import { viewerProfile } from '@/test/plan-fixtures'
@@ -184,6 +185,26 @@ describe('PlansPage', () => {
     const links = screen.getAllByRole('link', { name: t('events.new') })
     expect(links).toHaveLength(1)
     expect(links[0]).toHaveAttribute('href', '/new/plan')
+  })
+
+  it('does not call the calendar empty while past plans are on their way', async () => {
+    seed([], true)
+    const real = planQueries.past
+    let arrive = () => {}
+    const held = new Promise<void>((resolve) => (arrive = resolve))
+    const spy = vi.spyOn(planQueries, 'past').mockImplementation((client, before) => {
+      const options = real(client, before)
+      const load = options.queryFn as (context: unknown) => unknown
+      return { ...options, queryFn: async (ctx: unknown) => held.then(() => load(ctx)) } as never
+    })
+    renderWithProviders(<PlansPage />, { path: '/plans' })
+    await screen.findByRole('group', { name: t('events.filters.label') })
+    await waitFor(() => expect(db().rpcArgs('my_timeline')).toHaveLength(1))
+    await act(async () => {})
+    expect(screen.queryByText(t('empty.plans.title'))).toBeNull()
+    arrive()
+    expect(await screen.findByRole('link', { name: /Picnic/ })).toBeVisible()
+    spy.mockRestore()
   })
 
   it('has no section for past plans before there are any', async () => {

@@ -535,7 +535,6 @@ function PollingBody({
   )
   const rows = availQ.data
   const problem = loadProblem(availQ)
-  const bestProblem = loadProblem(bestQ)
   const requestsProblem = loadProblem(requestsQ)
   const initial = useMemo(() => mySlots(rows ?? [], viewerId), [rows, viewerId])
   const mine = useMyAvailability(event.id, viewerId, initial)
@@ -592,28 +591,32 @@ function PollingBody({
   if (answered === null && rows) setAnswered(iResponded)
   const view = readOnly ? 'group' : (tab ?? (answered === false ? 'mine' : 'group'))
 
-  const best = bestProblem ? (
-    // Without the times themselves the grid's own notice says it all.
-    problem ? null : (
+  // Only known once both members' and guests' times are in.
+  const noAnswers = !!rows && !!guestSlotsQ.data && heatRows.length === 0
+  const ranked = !!bestQ.data?.length
+  const bestProblem =
+    loadProblem(bestQ) ?? (ranked || heatRows.length > 0 ? undefined : loadProblem(guestSlotsQ))
+  // Without the times themselves the grid's own notice says it all.
+  const best =
+    problem && !ranked ? null : bestProblem ? (
       <LoadProblem inline query={bestProblem} />
+    ) : readOnly && noAnswers ? null : ( // Nobody can answer any more.
+      <BestTimes
+        slots={ranked || heatRows.length > 0 || noAnswers ? bestQ.data : undefined}
+        members={people}
+        timeZone={timeZone}
+        answered={!noAnswers}
+        allIn={members.every((m) => m.deleted || responded.has(m.userId))}
+        canLock={canLock}
+        onLock={onLock}
+        // Outline the slot on the heatmap only. Hovering or scrolling past a card must not
+        // swap the painter out from under someone who is still adding their times.
+        onPreview={setPreview}
+        avatarUrl={avatarSrc}
+      />
     )
-  ) : readOnly && heatRows.length === 0 ? null : ( // Nobody can answer any more.
-    <BestTimes
-      slots={bestQ.data}
-      members={people}
-      timeZone={timeZone}
-      answered={heatRows.length > 0}
-      allIn={members.every((m) => m.deleted || responded.has(m.userId))}
-      canLock={canLock}
-      onLock={onLock}
-      // Outline the slot on the heatmap only. Hovering or scrolling past a card must not
-      // swap the painter out from under someone who is still adding their times.
-      onPreview={setPreview}
-      avatarUrl={avatarSrc}
-    />
-  )
 
-  const nudges = !readOnly && (
+  const nudges = !readOnly && !problem && (
     <NudgeBlock
       event={event}
       members={members}
