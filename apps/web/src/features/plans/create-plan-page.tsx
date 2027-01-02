@@ -354,7 +354,7 @@ export function PlanForm({ groups, groupId, onGroupChange, timeZone, viewerId }:
           label={t('common.moreOptions')}
           summary={t('events.create.options', {
             count: Number(slot),
-            min: minAttendees,
+            people: t('events.minPeople', { count: minAttendees }).toLowerCase(),
             deadline: deadline
               ? t('events.create.deadlineBy', {
                   date: formatDate(fromZonedTime(deadline, timeZone), {

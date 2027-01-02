@@ -128,10 +128,13 @@ describe('PlanForm', () => {
     await screen.findByText('Ben Ortiz')
     const more = screen.getByText('More options').closest('details')!
     expect(more).not.toHaveAttribute('open')
-    expect(more).toHaveTextContent('30 minute grid, at least 2 people, no RSVP deadline')
+    expect(more).toHaveTextContent('30 minute grid, needs at least 2 people, no RSVP deadline')
     fireEvent.click(screen.getByRole('button', { name: 'More' }))
     expect(more).toHaveAttribute('open')
     expect(more).toHaveTextContent('at least 3 people')
+    fireEvent.click(screen.getByRole('button', { name: 'Fewer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fewer' }))
+    expect(more).toHaveTextContent('at least 1 person')
   })
 
   it('names the group even when there is only one', async () => {

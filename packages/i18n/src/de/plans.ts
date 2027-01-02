@@ -50,7 +50,7 @@ export const events = {
     noGroups: 'Tritt zuerst einer Gruppe bei oder erstelle eine, dann plant ihr gemeinsam.',
     discardTitle: 'Diesen Plan verwerfen?',
     forGroup: 'Mit {group}',
-    options: 'Raster mit {count} Minuten, mindestens {min} Personen, {deadline}',
+    options: 'Raster mit {count} Minuten, {people}, {deadline}',
     deadlineNone: 'keine Frist für Antworten',
     deadlineBy: 'Antwort bis {date}',
     fixedNote:
@@ -182,7 +182,7 @@ export const events = {
   },
   edit: {
     title: 'Plan bearbeiten',
-    hint: 'Tage und Uhrzeiten bleiben, denn darauf haben schon Leute geantwortet.',
+    hint: 'Tage und Uhrzeiten bleiben, denn darauf antworten die Leute.',
     saved: 'Plan aktualisiert.',
   },
 } satisfies Translation<typeof en.events>

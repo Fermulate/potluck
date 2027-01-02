@@ -48,7 +48,7 @@ export const events = {
     /** Whose plan this will be, when there is no other group to pick. */
     forGroup: 'With {group}',
     /** What "More options" is set to. */
-    options: '{count} minute grid, at least {min} people, {deadline}',
+    options: '{count} minute grid, {people}, {deadline}',
     deadlineNone: 'no RSVP deadline',
     deadlineBy: 'RSVP by {date}',
     fixedNote:
@@ -179,7 +179,7 @@ export const events = {
   edit: {
     /** The pencil by the title, and the sheet it opens. */
     title: 'Edit plan',
-    hint: 'Days and hours stay as they are: people already answered for them.',
+    hint: 'Days and hours stay as they are: they are what people answer for.',
     saved: 'Plan updated.',
   },
 } as const

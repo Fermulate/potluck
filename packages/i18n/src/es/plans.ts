@@ -49,7 +49,7 @@ export const events = {
     noGroups: 'Únete a un grupo o crea uno primero, y luego planea algo con ellos.',
     discardTitle: '¿Descartar este plan?',
     forGroup: 'Con {group}',
-    options: 'Cuadrícula de {count} minutos, al menos {min} personas, {deadline}',
+    options: 'Cuadrícula de {count} minutos, {people}, {deadline}',
     deadlineNone: 'sin límite para confirmar',
     deadlineBy: 'confirmar antes del {date}',
     fixedNote:
@@ -179,7 +179,7 @@ export const events = {
   },
   edit: {
     title: 'Editar plan',
-    hint: 'Los días y las horas no cambian: la gente ya respondió con ellos.',
+    hint: 'Los días y las horas no cambian: son lo que la gente responde.',
     saved: 'Plan actualizado.',
   },
 } satisfies Translation<typeof en.events>

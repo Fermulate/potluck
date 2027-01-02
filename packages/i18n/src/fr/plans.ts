@@ -49,7 +49,7 @@ export const events = {
     noGroups: "Rejoins ou crée d'abord un groupe, puis organise une sortie avec eux.",
     discardTitle: 'Abandonner cette sortie ?',
     forGroup: 'Avec {group}',
-    options: 'Grille de {count} minutes, au moins {min} personnes, {deadline}',
+    options: 'Grille de {count} minutes, {people}, {deadline}',
     deadlineNone: 'sans date limite de réponse',
     deadlineBy: 'réponse avant le {date}',
     fixedNote:
@@ -181,7 +181,7 @@ export const events = {
   },
   edit: {
     title: 'Modifier la sortie',
-    hint: 'Les jours et les heures ne changent pas : des gens y ont déjà répondu.',
+    hint: "Les jours et les heures ne changent pas : c'est à eux que chacun répond.",
     saved: 'Sortie mise à jour.',
   },
 } satisfies Translation<typeof en.events>
