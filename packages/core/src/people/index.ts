@@ -1,1 +1,1 @@
-export { cleanGuestName, firstName } from './names'
+export { cleanGuestName, firstName, shortName } from './names'
