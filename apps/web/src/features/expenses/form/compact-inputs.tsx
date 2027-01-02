@@ -17,6 +17,7 @@ export function CompactMoneyInput({
   currency,
   locale,
   className,
+  onBlur,
   ...props
 }: {
   value: number | null
@@ -24,7 +25,12 @@ export function CompactMoneyInput({
   currency: string
   locale: string
 } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
-  const { text, onTextChange } = useMoneyText({ value, onValueChange, currency, locale })
+  const { text, onTextChange, onTextBlur } = useMoneyText({
+    value,
+    onValueChange,
+    currency,
+    locale,
+  })
   return (
     <input
       inputMode="decimal"
@@ -32,11 +38,18 @@ export function CompactMoneyInput({
       placeholder="0"
       value={text}
       onChange={(e) => onTextChange(e.target.value)}
+      onBlur={(e) => {
+        onTextBlur()
+        onBlur?.(e)
+      }}
       className={cn(inputClass, className)}
       {...props}
     />
   )
 }
+
+/** A percent is never in the thousands, so "33,333" is thirty three point three. */
+const PERCENT = { grouping: false }
 
 /**
  * Percent typed with up to two decimals. Every keystroke is passed on as it reads, so the value
@@ -54,7 +67,7 @@ export function PercentInput({
   locale: string
 } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
   // Percent is two decimals, so the parsed units are basis points. Empty means 0%.
-  const parse = (text: string) => parseDecimalInput(text, 2, locale) ?? 0
+  const parse = (text: string) => parseDecimalInput(text, 2, locale, PERCENT) ?? 0
   const [text, setText] = useState<string | null>(null)
   // The text as typed ("50.", "" or "07") while it still means the value; a value set from
   // elsewhere (the slider, even it out) shows formatted instead.
@@ -68,7 +81,7 @@ export function PercentInput({
         placeholder="0"
         value={shown}
         onChange={(e) => {
-          const next = sanitizeDecimalInput(e.target.value, 2, locale)
+          const next = sanitizeDecimalInput(e.target.value, 2, locale, shown, PERCENT)
           setText(next)
           onValueChange(parse(next))
         }}

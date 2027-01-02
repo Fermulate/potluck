@@ -14,9 +14,8 @@ function currencySymbol(currency: string, locale?: string): string {
 }
 
 /**
- * Parses what someone typed into integer minor units. Accepts "." or the
- * locale separator, ignores grouping, and caps the fraction at the currency's
- * precision. Returns null for empty input.
+ * Parses what someone typed into integer minor units (see `parseDecimalInput` for how commas and
+ * points are read), capped at the currency's precision. Returns null for empty input.
  */
 export function parseMoneyInput(text: string, currency: string, locale?: string): number | null {
   return parseDecimalInput(text, minorUnits(currency), locale)
@@ -61,7 +60,7 @@ export function useMoneyText({ value, onValueChange, currency, locale, max }: Mo
   }
 
   const onTextChange = (raw: string) => {
-    const next = sanitizeDecimalInput(raw, digits, locale)
+    const next = sanitizeDecimalInput(raw, digits, locale, text)
     const cents = parseMoneyInput(next, currency, locale)
     if (cents !== null && max !== undefined && cents > max) return
     setText(next)
@@ -69,7 +68,10 @@ export function useMoneyText({ value, onValueChange, currency, locale, max }: Mo
     onValueChange(cents)
   }
 
-  return { text, onTextChange }
+  /** Redraws the amount as it was understood, so "1,234" or "12,50" is never left to guess at. */
+  const onTextBlur = () => setText(formatMoneyInput(value, currency, locale))
+
+  return { text, onTextChange, onTextBlur }
 }
 
 export interface MoneyInputProps {
@@ -109,7 +111,13 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(function
   ref,
 ) {
   const field = useField()
-  const { text, onTextChange } = useMoneyText({ value, onValueChange, currency, locale, max })
+  const { text, onTextChange, onTextBlur } = useMoneyText({
+    value,
+    onValueChange,
+    currency,
+    locale,
+    max,
+  })
   const onChange = (e: ChangeEvent<HTMLInputElement>) => onTextChange(e.target.value)
 
   const symbol = currencySymbol(currency, locale)
@@ -153,6 +161,7 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(function
           placeholder="0"
           value={text}
           onChange={onChange}
+          onBlur={onTextBlur}
           style={{
             width: `${Math.max(1, text.length) + 0.2}ch`,
             // Shrink to fit the container, next to the chip, as the number gets longer. A digit is
