@@ -1,3 +1,4 @@
+import { t } from '@potluck/i18n'
 import { MoneyInput } from '@potluck/ui'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
@@ -43,6 +44,18 @@ function typeBoth(text: string) {
 }
 
 describe('CompactMoneyInput', () => {
+  it('says under itself why an amount is not read', () => {
+    render(<MoneyHarness locale="de-DE" currency="JPY" />)
+    type('Line', '1500,5')
+    expect(screen.getByRole('status', { name: 'line cents' })).toHaveTextContent('empty')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      t('expenses.amount.noDecimals', { currency: 'JPY' }),
+    )
+    type('Line', '1,500')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'line cents' })).toHaveTextContent(/^1500$/)
+  })
+
   it('reads "12,50" as twelve fifty in German, like the main amount field', () => {
     render(<MoneyHarness locale="de-DE" />)
     typeBoth('12,50')
@@ -51,19 +64,21 @@ describe('CompactMoneyInput', () => {
     expect(screen.getByRole('status', { name: 'total cents' })).toHaveTextContent('1250')
   })
 
-  it('treats a comma as grouping in US English and shows what it parsed', () => {
+  it('reads "12,50" as twelve fifty in US English too', () => {
     render(<MoneyHarness locale="en-US" currency="USD" />)
     typeBoth('12,50')
-    // The comma is dropped from the text, so the field never shows a value it did not parse.
-    expect(screen.getByRole('textbox', { name: 'Line' })).toHaveValue('1250')
-    expect(screen.getByRole('status', { name: 'line cents' })).toHaveTextContent('125000')
-    expect(screen.getByRole('status', { name: 'total cents' })).toHaveTextContent('125000')
+    expect(screen.getByRole('status', { name: 'line cents' })).toHaveTextContent(/^1250$/)
+    expect(screen.getByRole('status', { name: 'total cents' })).toHaveTextContent(/^1250$/)
+    // Leaving the field shows what it understood.
+    fireEvent.blur(screen.getByRole('textbox', { name: 'Line' }))
+    expect(screen.getByRole('textbox', { name: 'Line' })).toHaveValue('12.50')
   })
 
   it('reads a typed dot as the decimal point in both locales', () => {
     render(<MoneyHarness locale="de-DE" />)
     type('Line', '7.5')
-    expect(screen.getByRole('textbox', { name: 'Line' })).toHaveValue('7,5')
+    fireEvent.blur(screen.getByRole('textbox', { name: 'Line' }))
+    expect(screen.getByRole('textbox', { name: 'Line' })).toHaveValue('7,50')
     expect(screen.getByRole('status', { name: 'line cents' })).toHaveTextContent('750')
   })
 
@@ -122,8 +137,19 @@ describe('PercentInput', () => {
   it('agrees with the money fields in US English', () => {
     const { input, value } = renderPercent('en-US')
     fireEvent.change(input, { target: { value: '12,5' } })
-    expect(input).toHaveValue('125')
-    expect(value()).toBe(12500)
+    expect(input).toHaveValue('12,5')
+    expect(value()).toBe(1250)
+  })
+
+  it('does not take a third decimal, and says why', () => {
+    const { input, value } = renderPercent('en-US')
+    fireEvent.change(input, { target: { value: '33,33' } })
+    fireEvent.change(input, { target: { value: '33,333' } })
+    expect(input).toHaveValue('33,33')
+    expect(value()).toBe(3333)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      t('expenses.amount.tooManyDecimals', { digits: 2 }),
+    )
   })
 
   it('passes on every keystroke, without waiting for blur or Enter', () => {

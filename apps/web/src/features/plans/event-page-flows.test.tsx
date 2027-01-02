@@ -1,14 +1,12 @@
 import type * as AuthModule from '@/lib/auth'
-import { moneyKeys } from '@potluck/api'
 import { t } from '@potluck/i18n'
-import { QueryClient } from '@tanstack/react-query'
 import { Toaster } from '@potluck/ui'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { VIEWER } from '@/test/fixtures'
 import { planEvent, planMemberRows, viewerProfile } from '@/test/plan-fixtures'
 import { renderWithProviders } from '@/test/render'
-import { db, payloadOf, resetDb, rowsOf } from '@/test/supabase'
+import { db, emitChange, payloadOf, resetDb, rowsOf } from '@/test/supabase'
 import { EventPage } from './event-page'
 
 vi.mock('@/lib/supabase', () => import('@/test/supabase'))
@@ -95,6 +93,85 @@ describe('EventPage while polling', () => {
     expect(screen.getAllByText('Bring a topping.').length).toBeGreaterThan(0)
     expect(await screen.findByText('Without Cleo')).toBeInTheDocument()
     expect(db().rpcArgs('best_slots')).toEqual([{ event_id: 'ev-1', limit: 5 }])
+  })
+
+  it('asks before the changes typed in the edit sheet are dropped, each time', async () => {
+    renderEvent()
+    const edit = await screen.findByRole('button', { name: t('events.edit.title') })
+    const sheet = () => screen.findByRole('dialog', { name: t('events.edit.title') })
+    const close = async () =>
+      fireEvent.click(within(await sheet()).getByRole('button', { name: t('common.close') }))
+    const ask = () => screen.findByRole('dialog', { name: t('expenses.form.discardChangesTitle') })
+    const gone = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    // Nothing typed: no question.
+    fireEvent.click(edit)
+    await close()
+    await gone()
+
+    for (const name of ['Burrito night', 'Soup night']) {
+      fireEvent.click(edit)
+      const title = within(await sheet()).getByLabelText(t('events.create.titleLabel'))
+      expect(title).toHaveValue('Taco night')
+      fireEvent.change(title, { target: { value: name } })
+      await close()
+      fireEvent.click(within(await ask()).getByRole('button', { name: t('common.keepEditing') }))
+      await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1))
+      expect(title).toHaveValue(name)
+      await close()
+      fireEvent.click(within(await ask()).getByRole('button', { name: t('common.discard') }))
+      await gone()
+    }
+    expect(rowsOf('events')[0]).toMatchObject({ title: 'Taco night' })
+  })
+
+  it('follows a change by someone else in the fields nobody typed in', async () => {
+    renderEvent()
+    fireEvent.click(await screen.findByRole('button', { name: t('events.edit.title') }))
+    const sheet = await screen.findByRole('dialog', { name: t('events.edit.title') })
+    const title = within(sheet).getByLabelText(t('events.create.titleLabel'))
+    fireEvent.change(title, { target: { value: 'Burrito night' } })
+    fireEvent.change(title, { target: { value: 'Taco night' } })
+
+    Object.assign(rowsOf('events')[0]!, { location: 'The new place' })
+    act(() => emitChange('events', 'UPDATE', { id: 'ev-1' }))
+    await waitFor(() =>
+      expect(within(sheet).getByLabelText(t('events.create.locationLabel'))).toHaveValue(
+        'The new place',
+      ),
+    )
+    fireEvent.click(within(sheet).getByRole('button', { name: t('common.close') }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('lets the organizer rename the plan, and change nothing about when it is', async () => {
+    renderEvent()
+    fireEvent.click(await screen.findByRole('button', { name: t('events.edit.title') }))
+    const sheet = await screen.findByRole('dialog', { name: t('events.edit.title') })
+    const title = within(sheet).getByLabelText(t('events.create.titleLabel'))
+    expect(title).toHaveValue('Taco night')
+    expect(within(sheet).getAllByRole('textbox')).toHaveLength(3)
+
+    fireEvent.change(title, { target: { value: '  ' } })
+    fireEvent.click(within(sheet).getByRole('button', { name: t('common.save') }))
+    expect(await within(sheet).findByText(t('errors.validation.required'))).toBeInTheDocument()
+
+    fireEvent.change(title, { target: { value: 'Burrito night' } })
+    fireEvent.change(within(sheet).getByLabelText(t('events.create.descriptionLabel')), {
+      target: { value: '' },
+    })
+    fireEvent.click(within(sheet).getByRole('button', { name: t('common.save') }))
+    expect(await screen.findByRole('heading', { name: 'Burrito night' })).toBeInTheDocument()
+    expect(rowsOf('events')[0]).toMatchObject({ title: 'Burrito night', description: null })
+  })
+
+  it('shows the pencil to the organizer, the owner and admins only', async () => {
+    seed(planEvent({ created_by: 'u-ben' }), {
+      group_members: planMemberRows().map((m) => ({ ...m, role: 'member' })),
+    })
+    renderEvent()
+    await screen.findByRole('heading', { name: 'Taco night' })
+    expect(screen.queryByRole('button', { name: t('events.edit.title') })).not.toBeInTheDocument()
   })
 
   it('locks in the best time', async () => {
@@ -251,26 +328,38 @@ describe('EventPage once decided', () => {
     expect(router.state.location.search).toEqual({ groupId: 'g-hike', eventId: 'ev-1' })
   })
 
-  it('offers no expense, lock or cancel for a plan in an archived group', async () => {
+  const archivedGroup = {
+    name: 'Hike crew',
+    emoji: '🥾',
+    color: 'olive',
+    archived_at: '2026-11-01T00:00:00Z',
+  }
+
+  it('asks for nothing on an open poll in an archived group', async () => {
+    seed(planEvent({ group: archivedGroup }))
+    renderEvent()
+    expect(await screen.findByText(t('events.errors.group_archived'))).toBeInTheDocument()
+    expect(await screen.findByRole('grid', { name: /Everyone/ })).toBeInTheDocument()
+    for (const name of [t('events.tabs.mine'), t('events.edit.title'), t('events.cancel')]) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+      expect(screen.queryByRole('radio', { name })).not.toBeInTheDocument()
+    }
+    expect(screen.queryByText(t('availability.youHaveNotResponded'))).not.toBeInTheDocument()
+    expect(screen.queryByText(t('events.nudgeTitle'))).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('offers no expense, lock, reply or cancel for a plan in an archived group', async () => {
     seed(
       planEvent({
         status: 'scheduled',
         starts_at: '2026-11-11T19:00:00+00:00',
         ends_at: '2026-11-11T21:00:00+00:00',
+        group: archivedGroup,
       }),
     )
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
-    })
-    client.setQueryData(moneyKeys.groupInfo('g-hike'), {
-      id: 'g-hike',
-      archived_at: '2026-11-01T00:00:00Z',
-    })
-    renderWithProviders(<EventPage eventId="ev-1" />, {
-      path: '/plans/$eventId',
-      url: '/plans/ev-1',
-      client,
-    })
+    renderEvent()
+    for (const reply of await screen.findAllByRole('radio')) expect(reply).toBeDisabled()
     expect(await screen.findByText(t('events.errors.group_archived'))).toBeInTheDocument()
     expect(
       screen.queryByRole('link', { name: new RegExp(t('events.addExpense')) }),

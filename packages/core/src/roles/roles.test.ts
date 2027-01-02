@@ -48,8 +48,8 @@ describe('can', () => {
     }
   })
 
-  it('lets members lock or cancel only events they created', () => {
-    for (const action of ['event.lock', 'event.cancel'] as const) {
+  it('lets members edit, lock or cancel only events they created', () => {
+    for (const action of ['event.edit', 'event.lock', 'event.cancel'] as const) {
       expect(everyone((r) => can(r, action, { isCreator: false }))).toEqual([true, true, false])
       expect(everyone((r) => can(r, action, { isCreator: true }))).toEqual([true, true, true])
     }

@@ -10,7 +10,6 @@ export const quickPolls = {
       "Crée un sondage, envoie le lien, vois quand tout le monde est dispo. Personne n'a besoin de compte.",
     titleLabel: "C'est pour quoi ?",
     when: 'Ça pourrait être quand ?',
-    more: "Plus d'options",
     summary: "{names}, jusqu'à {max} personnes, ouvert {expiry}",
     namesOn: 'Avec les noms',
     namesOff: 'Anonyme',
@@ -31,7 +30,7 @@ export const quickPolls = {
   page: {
     closes: "Ouvert jusqu'au {date}.",
     resultsUntil: "Les résultats restent visibles jusqu'au {date}.",
-    timezoneNote: 'Les horaires sont dans ton fuseau, {zone}.',
+    timezoneNote: 'Les horaires sont dans ton fuseau ({zone}).',
     answered_one: '{count} sur {max} a répondu',
     answered_other: '{count} sur {max} ont répondu',
     anonymousNote: 'Les réponses sont anonymes.',

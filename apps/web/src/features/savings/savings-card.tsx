@@ -41,7 +41,7 @@ interface SavingsCardProps {
 /** One goal: how far everyone is, how far you are, and one button to update it. */
 export function SavingsCard({ groupId, goal, readOnly, title }: SavingsCardProps) {
   const { userId, timeZone } = useViewer()
-  const nameOf = useNameOf()
+  const nameOf = useNameOf(groupId)
   const [updating, setUpdating] = useState<SavingsPerson | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -154,6 +154,7 @@ export function SavingsCard({ groupId, goal, readOnly, title }: SavingsCardProps
           )}
 
           <PeopleProgress
+            groupId={groupId}
             goal={goal}
             viewerId={userId}
             first={title ? FIRST_IN_LIST : FIRST_PEOPLE}
@@ -232,7 +233,7 @@ function MyProgress({
           : null
   return (
     <div className="flex flex-col gap-3 rounded-[0.875rem] bg-sunken p-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm text-mute">{t('savings.yours.label')}</p>
           <p className="tabular font-bold">{line}</p>
@@ -264,11 +265,13 @@ function MyProgress({
 
 /** Everyone else, when the viewer may see them. */
 function PeopleProgress({
+  groupId,
   goal,
   viewerId,
   first,
   onUpdate,
 }: {
+  groupId: string
   goal: SavingsGoal
   viewerId: string
   /** Rows shown until asked for more. */
@@ -277,7 +280,7 @@ function PeopleProgress({
   onUpdate?: (person: SavingsPerson) => void
 }) {
   const people = usePeople()
-  const nameOf = useNameOf()
+  const nameOf = useNameOf(groupId)
   const [all, setAll] = useState(false)
   // Someone who just joined has no name here for a moment: their row waits for it.
   const naming = useIsFetching({ queryKey: moneyKeys.people() }) > 0
@@ -315,9 +318,10 @@ function PeopleProgress({
                 size="sm"
               />
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <p className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="truncate font-semibold">{name}</span>
-                  <span className="shrink-0 tabular text-mute">{text}</span>
+                {/* Two long amounts take a line of their own rather than run off a phone. */}
+                <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+                  <span className="max-w-full truncate font-semibold">{name}</span>
+                  <span className="tabular text-mute">{text}</span>
                 </p>
                 <ProgressBar
                   size="sm"

@@ -5,7 +5,6 @@ import {
   planQueries,
   plansKeys,
   scheduleEvent,
-  PlanError,
   type PlanAvailabilityRequest,
   type PlanBestSlot,
   type PlanEventWithGroup,
@@ -19,6 +18,7 @@ import {
   Card,
   ConfirmDialog,
   EmptyState,
+  IconButton,
   SegmentedControl,
   Skeleton,
   toast,
@@ -26,26 +26,32 @@ import {
 } from '@potluck/ui'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { CalendarDays, MapPin, Receipt, Users } from 'lucide-react'
+import { CalendarDays, MapPin, PencilLine, Receipt, Users } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { supabase } from '@/lib/supabase'
 import { AvailabilityHeatmap, type HeatRow } from '@/features/availability/availability-heatmap'
 import { AvailabilityPainter } from '@/features/availability/availability-painter'
-import { useMoneyGroup } from '@/features/expenses/money-data'
 import { GuestLinksPanel } from '@/features/guests/guest-links-panel'
 import { GuestAnswers } from '@/features/guests/guest-list'
 import { buildGridModel, busySlots, slotKey, type GridModel } from '@/features/availability/grid'
 import { PlanSavings, StartPlanSavings } from '@/features/savings/plan-savings'
 import { useGroupSavings } from '@/features/savings/use-savings'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem, type LoadState } from '@/features/shell/load-state'
+import { isNotFoundError } from '@/lib/errors'
+import { useOfflineNote } from '@/features/shell/offline-note'
+import { timeZoneCity } from '@/lib/locale'
 import { BackToPlans } from './back-link'
 import { BestTimes } from './best-times'
 import { CommentsThread } from './comments-thread'
+import { EditPlanSheet } from './edit-plan-sheet'
 import { formatDuration, minuteOfDayIn, planErrorMessage } from './format'
 import { NudgePanel } from './nudge-panel'
 import { PlanExpenses } from './plan-expenses'
 import { RsvpPanel } from './rsvp-panel'
 import { ScheduledHero } from './scheduled-hero'
-import { mySlots, useEventRealtime, useMyAvailability, type SaveState } from './use-event'
+import { mySlots, useMyAvailability, type SaveState } from './my-availability'
+import { useEventRealtime } from './use-event'
 import { useViewer } from './viewer'
 
 const STATUS_TONE = {
@@ -63,27 +69,28 @@ export function EventPage({ eventId }: { eventId: string }) {
   const membersQ = useQuery({ ...planQueries.members(supabase, groupId ?? ''), enabled: !!groupId })
   useEventRealtime(eventId, groupId)
 
-  if (eventQ.isError || membersQ.isError) {
-    const missing = eventQ.error instanceof PlanError && eventQ.error.code === 'event_not_found'
-    const failed = eventQ.isError ? eventQ : membersQ
+  const problem = loadProblem(eventQ, membersQ)
+  if (problem) {
     return (
       <Shell>
-        <EmptyState
-          title={missing ? t('events.notFound.title') : t('errors.generic')}
-          description={missing ? t('events.notFound.body') : undefined}
-          action={
-            <div className="flex flex-wrap justify-center gap-2">
-              {!missing && (
-                <Button variant="ink" onClick={() => void failed.refetch()}>
-                  {t('common.retry')}
-                </Button>
-              )}
-              <Button asChild variant={missing ? 'ink' : 'secondary'}>
+        {isNotFoundError(problem.error) ? (
+          <EmptyState
+            as="h1"
+            illustration="🧭"
+            title={t('events.notFound.title')}
+            description={t('events.notFound.body')}
+            action={
+              <Button asChild variant="secondary">
                 <Link to="/plans">{t('events.notFound.action')}</Link>
               </Button>
-            </div>
-          }
-        />
+            }
+          />
+        ) : (
+          <>
+            <BackToPlans label={t('events.back')} />
+            <LoadProblem query={problem} />
+          </>
+        )}
       </Shell>
     )
   }
@@ -112,7 +119,7 @@ function EventSkeleton() {
         <Skeleton shape="line" className="w-24" />
         <Skeleton className="h-14 w-3/4" />
         <Skeleton shape="line" className="w-1/2" />
-        <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <Skeleton className="h-[28rem]" />
           <div className="flex flex-col gap-4">
             <Skeleton className="h-44" />
@@ -136,12 +143,17 @@ function EventBody({ event, members, viewerId, timeZone }: BodyProps) {
   const navigate = useNavigate()
   const [justLocked, setJustLocked] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
   const me = members.find((m) => m.userId === viewerId)
   const isCreator = event.created_by === viewerId
   // An archived group's plans are read only: no locking, cancelling or new expenses.
-  const archived = !!useMoneyGroup(event.group_id).data?.archived_at
+  const archived = !!event.group?.archived_at
   const canManage = !archived && can(me?.role, 'event.lock', { isCreator })
   const canCancel = !archived && can(me?.role, 'event.cancel', { isCreator })
+  const canEdit =
+    !archived &&
+    (event.status === 'polling' || event.status === 'scheduled') &&
+    can(me?.role, 'event.edit', { isCreator })
   const organizer = members.find((m) => m.userId === event.created_by)
 
   const lock = useMutation({
@@ -151,6 +163,8 @@ function EventBody({ event, members, viewerId, timeZone }: BodyProps) {
         prev ? { ...prev, ...row } : prev,
       )
       setJustLocked(true)
+      // The server marked whoever locked it in as going.
+      void queryClient.invalidateQueries({ queryKey: plansKeys.rsvps(event.id) })
       toast.success(t('events.locked'))
       if (typeof navigator !== 'undefined') navigator.vibrate?.(20)
       void queryClient.invalidateQueries({ queryKey: plansKeys.timelineAll() })
@@ -166,6 +180,7 @@ function EventBody({ event, members, viewerId, timeZone }: BodyProps) {
         prev ? { ...prev, ...row } : prev,
       )
       toast(t('events.cancelled'))
+      void queryClient.invalidateQueries({ queryKey: plansKeys.past() })
       void queryClient.invalidateQueries({ queryKey: plansKeys.timelineAll() })
       void queryClient.invalidateQueries({ queryKey: plansKeys.groupEvents(event.group_id) })
     },
@@ -184,6 +199,7 @@ function EventBody({ event, members, viewerId, timeZone }: BodyProps) {
       viewerId={viewerId}
       timeZone={timeZone}
       avatarUrl={avatarSrc}
+      readOnly={archived}
     />
   )
   const goals = useGroupSavings(event.group_id)
@@ -206,7 +222,7 @@ function EventBody({ event, members, viewerId, timeZone }: BodyProps) {
 
   return (
     <Shell>
-      <EventHeader event={event} />
+      <EventHeader event={event} onEdit={canEdit ? () => setEditOpen(true) : undefined} />
       {!archived && (event.status === 'polling' || event.status === 'scheduled') && (
         <StartPlanSavings groupId={event.group_id} event={event} goals={goals} />
       )}
@@ -224,6 +240,7 @@ function EventBody({ event, members, viewerId, timeZone }: BodyProps) {
           viewerId={viewerId}
           timeZone={timeZone}
           canLock={canManage}
+          readOnly={archived}
           onLock={(startsAt) => lock.mutateAsync(startsAt)}
           aside={
             <>
@@ -235,7 +252,7 @@ function EventBody({ event, members, viewerId, timeZone }: BodyProps) {
           comments={comments}
         />
       ) : (
-        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+        <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
           <div className="flex min-w-0 flex-col gap-6">
             {event.status === 'cancelled' && (
               <Card tone="sunken" className="flourish text-xl">
@@ -270,6 +287,7 @@ function EventBody({ event, members, viewerId, timeZone }: BodyProps) {
                 members={members}
                 viewerId={viewerId}
                 timeZone={timeZone}
+                readOnly={archived}
               />
             )}
             {savings}
@@ -302,6 +320,8 @@ function EventBody({ event, members, viewerId, timeZone }: BodyProps) {
         </div>
       )}
 
+      <EditPlanSheet event={event} open={editOpen} onOpenChange={setEditOpen} />
+
       <ConfirmDialog
         open={cancelOpen}
         onOpenChange={setCancelOpen}
@@ -322,13 +342,18 @@ function ScheduledRsvp({
   members,
   viewerId,
   timeZone,
+  readOnly,
 }: {
   event: PlanEventWithGroup
   members: PlanMember[]
   viewerId: string
   timeZone: string
+  readOnly: boolean
 }) {
-  const { data: rsvps } = useQuery(planQueries.rsvps(supabase, event.id))
+  const rsvpsQ = useQuery(planQueries.rsvps(supabase, event.id))
+  const rsvps = rsvpsQ.data
+  const problem = loadProblem(rsvpsQ)
+  if (problem) return <LoadProblem inline query={problem} />
   if (!rsvps) return <Skeleton className="h-48" />
   return (
     <RsvpPanel
@@ -337,13 +362,21 @@ function ScheduledRsvp({
       members={members}
       viewerId={viewerId}
       deadline={event.rsvp_deadline}
+      readOnly={readOnly}
       timeZone={timeZone}
       avatarUrl={avatarSrc}
     />
   )
 }
 
-function EventHeader({ event }: { event: PlanEventWithGroup }) {
+function EventHeader({
+  event,
+  onEdit,
+}: {
+  event: PlanEventWithGroup
+  /** Left out for everyone who may not change the plan. */
+  onEdit?: () => void
+}) {
   return (
     <header className="flex flex-col gap-3">
       <div className="-mx-2 flex items-center justify-between">
@@ -362,16 +395,27 @@ function EventHeader({ event }: { event: PlanEventWithGroup }) {
           <Link
             to="/groups/$groupId"
             params={{ groupId: event.group_id }}
-            className="inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-sm font-semibold text-mute hover:bg-sunken hover:text-ink"
+            className="inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-sm font-semibold wrap-anywhere text-mute hover:bg-sunken hover:text-ink"
           >
             <span aria-hidden>{event.group.emoji}</span>
             {event.group.name}
           </Link>
         )}
       </div>
-      <h1 className="flourish text-[2.75rem] leading-[0.95] text-balance sm:text-6xl">
-        {event.title}
-      </h1>
+      <div className="flex items-start gap-2">
+        <h1 className="min-w-0 flourish text-[2.75rem] leading-[0.95] text-balance wrap-anywhere sm:text-6xl">
+          {event.title}
+        </h1>
+        {onEdit && (
+          <IconButton
+            variant="ghost"
+            label={t('events.edit.title')}
+            icon={<PencilLine />}
+            className="shrink-0 text-mute"
+            onClick={onEdit}
+          />
+        )}
+      </div>
     </header>
   )
 }
@@ -397,7 +441,7 @@ function Details({
           <div className="flex items-start gap-2">
             <dt className="sr-only">{t('events.where')}</dt>
             <MapPin aria-hidden className="mt-0.5 size-4 shrink-0" />
-            <dd className="text-ink">{event.location}</dd>
+            <dd className="wrap-anywhere text-ink">{event.location}</dd>
           </div>
         )}
         {event.status === 'polling' && (
@@ -432,7 +476,9 @@ function Details({
         )}
       </dl>
       {event.timezone !== timeZone && (
-        <p className="text-xs text-mute">{t('events.timezoneNote', { zone: timeZone })}</p>
+        <p className="text-xs text-mute">
+          {t('events.timezoneNote', { zone: timeZoneCity(timeZone) })}
+        </p>
       )}
     </Card>
   )
@@ -444,6 +490,8 @@ interface PollingProps {
   viewerId: string
   timeZone: string
   canLock: boolean
+  /** An archived group's poll: the answers stay, nothing asks for more. */
+  readOnly: boolean
   onLock: (startsAt: string) => Promise<unknown>
   aside: ReactNode
   savings: ReactNode
@@ -456,6 +504,7 @@ function PollingBody({
   viewerId,
   timeZone,
   canLock,
+  readOnly,
   onLock,
   aside,
   savings,
@@ -485,6 +534,8 @@ function PollingBody({
     [model, busyQ.data],
   )
   const rows = availQ.data
+  const problem = loadProblem(availQ)
+  const requestsProblem = loadProblem(requestsQ)
   const initial = useMemo(() => mySlots(rows ?? [], viewerId), [rows, viewerId])
   const mine = useMyAvailability(event.id, viewerId, initial)
   const memberRows = useMemo<HeatRow[]>(
@@ -521,7 +572,11 @@ function PollingBody({
     [memberRows, guestSlotsQ.data],
   )
   const viewerMember = members.find((m) => m.userId === viewerId)
-  const guestPanel = <GuestLinksPanel event={event} viewer={viewerMember} timeZone={timeZone} />
+  const guestPanel = readOnly ? (
+    <GuestAnswers eventId={event.id} />
+  ) : (
+    <GuestLinksPanel event={event} viewer={viewerMember} timeZone={timeZone} />
+  )
   const highlight = useMemo(() => {
     if (!preview) return undefined
     const from = Date.parse(preview.starts_at)
@@ -534,55 +589,82 @@ function PollingBody({
   // Painting writes to the same cache, so the starting tab and the phone layout must not
   // follow the live value or the grid would jump under the finger on the first stroke.
   if (answered === null && rows) setAnswered(iResponded)
-  const view = tab ?? (answered === false ? 'mine' : 'group')
+  const view = readOnly ? 'group' : (tab ?? (answered === false ? 'mine' : 'group'))
 
-  const best = (
-    <BestTimes
-      slots={bestQ.data}
-      members={people}
+  // Only known once both members' and guests' times are in.
+  const noAnswers = !!rows && !!guestSlotsQ.data && heatRows.length === 0
+  const ranked = !!bestQ.data?.length
+  const bestProblem =
+    loadProblem(bestQ) ?? (ranked || heatRows.length > 0 ? undefined : loadProblem(guestSlotsQ))
+  // Without the times themselves the grid's own notice says it all.
+  const best =
+    problem && !ranked ? null : bestProblem ? (
+      <LoadProblem inline query={bestProblem} />
+    ) : readOnly && noAnswers ? null : ( // Nobody can answer any more.
+      <BestTimes
+        slots={ranked || heatRows.length > 0 || noAnswers ? bestQ.data : undefined}
+        members={people}
+        timeZone={timeZone}
+        answered={!noAnswers}
+        allIn={members.every((m) => m.deleted || responded.has(m.userId))}
+        canLock={canLock}
+        onLock={onLock}
+        // Outline the slot on the heatmap only. Hovering or scrolling past a card must not
+        // swap the painter out from under someone who is still adding their times.
+        onPreview={setPreview}
+        avatarUrl={avatarSrc}
+      />
+    )
+
+  const nudges = !readOnly && !problem && (
+    <NudgeBlock
+      event={event}
+      members={members}
+      responded={responded}
+      viewerId={viewerId}
       timeZone={timeZone}
-      canLock={canLock}
-      onLock={onLock}
-      // Outline the slot on the heatmap only. Hovering or scrolling past a card must not
-      // swap the painter out from under someone who is still adding their times.
-      onPreview={setPreview}
-      avatarUrl={avatarSrc}
+      requests={rows && requestsQ.data}
+      problem={requestsProblem}
     />
   )
 
   return (
-    <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+    <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
       <div className="flex min-w-0 flex-col gap-6">
         {/* On a phone, someone who still owes their times gets the painter first. */}
-        {!desktop && answered !== false && best}
+        {!desktop && (readOnly || answered !== false) && best}
         <Card className="flex flex-col gap-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-xl font-bold tracking-tight">
               {view === 'mine' ? t('availability.title') : t('availability.heatmapTitle')}
             </h2>
-            <SegmentedControl<'mine' | 'group'>
-              label={t('availability.heatmapTitle')}
-              size="sm"
-              value={view}
-              onValueChange={setTab}
-              options={[
-                { value: 'mine', label: t('events.tabs.mine') },
-                {
-                  value: 'group',
-                  label: (
-                    <span className="inline-flex items-center gap-1.5">
-                      <span aria-hidden className="relative flex size-2">
-                        <span className="absolute inset-0 animate-ping rounded-full bg-tomato opacity-60 motion-reduce:hidden" />
-                        <span className="relative size-2 rounded-full bg-tomato" />
+            {!readOnly && (
+              <SegmentedControl<'mine' | 'group'>
+                label={t('availability.heatmapTitle')}
+                size="sm"
+                value={view}
+                onValueChange={setTab}
+                options={[
+                  { value: 'mine', label: t('events.tabs.mine') },
+                  {
+                    value: 'group',
+                    label: (
+                      <span className="inline-flex items-center gap-1.5">
+                        <span aria-hidden className="relative flex size-2">
+                          <span className="absolute inset-0 animate-ping rounded-full bg-tomato opacity-60 motion-reduce:hidden" />
+                          <span className="relative size-2 rounded-full bg-tomato" />
+                        </span>
+                        {t('events.tabs.group')}
                       </span>
-                      {t('events.tabs.group')}
-                    </span>
-                  ),
-                },
-              ]}
-            />
+                    ),
+                  },
+                ]}
+              />
+            )}
           </div>
-          {!rows ? (
+          {problem ? (
+            <LoadProblem query={problem} />
+          ) : !rows ? (
             <Skeleton className="h-[24rem]" />
           ) : view === 'mine' ? (
             <MyPainter event={event} model={model} busy={busy} {...mine} />
@@ -598,7 +680,7 @@ function PollingBody({
               avatarUrl={avatarSrc}
             />
           )}
-          {view === 'group' && rows && !iResponded && (
+          {view === 'group' && rows && !iResponded && !readOnly && (
             <p className="flex flex-wrap items-center justify-between gap-2 rounded-[0.875rem] bg-tomato-soft px-3.5 py-2.5 text-sm text-tomato-ink">
               {t('availability.youHaveNotResponded')}
               <Button size="sm" onClick={() => setTab('mine')}>
@@ -607,32 +689,16 @@ function PollingBody({
             </p>
           )}
         </Card>
-        {!desktop && answered === false && best}
+        {!desktop && !readOnly && answered === false && best}
         {savings}
-        <div className="lg:hidden">
-          <NudgeBlock
-            event={event}
-            members={members}
-            responded={responded}
-            viewerId={viewerId}
-            timeZone={timeZone}
-            requests={requestsQ.data}
-          />
-        </div>
+        {nudges && <div className="lg:hidden">{nudges}</div>}
         <div className="lg:hidden">{guestPanel}</div>
         <div className="flex flex-col gap-4 lg:hidden">{aside}</div>
         {comments}
       </div>
       <div className="hidden flex-col gap-4 lg:flex">
         {desktop && best}
-        <NudgeBlock
-          event={event}
-          members={members}
-          responded={responded}
-          viewerId={viewerId}
-          timeZone={timeZone}
-          requests={requestsQ.data}
-        />
+        {nudges}
         {guestPanel}
         {aside}
       </div>
@@ -647,14 +713,18 @@ function NudgeBlock({
   viewerId,
   timeZone,
   requests,
+  problem,
 }: {
   event: PlanEventWithGroup
   members: PlanMember[]
   responded: ReadonlySet<string>
   viewerId: string
   timeZone: string
+  /** Undefined until these and everyone's times are in: nobody is "waiting" before that. */
   requests: PlanAvailabilityRequest[] | undefined
+  problem: LoadState | undefined
 }) {
+  if (problem) return <LoadProblem inline query={problem} />
   if (!requests) return <Skeleton className="h-32" />
   return (
     <NudgePanel
@@ -706,6 +776,8 @@ function SaveIndicator({
   rejection: string | null
   onRetry: () => void
 }) {
+  // Offline there is one notice, the banner: it says what becomes of these times.
+  useOfflineNote(state === 'offline' ? t('availability.offline') : null)
   const label =
     state === 'saving'
       ? t('availability.saving')

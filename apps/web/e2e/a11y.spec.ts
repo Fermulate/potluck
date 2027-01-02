@@ -262,6 +262,13 @@ test.describe('accessibility', () => {
     const page = await openAs(await newUser())
     await page.goto('/me')
     await expect(page.getByRole('textbox', { name: t('settings.calendar.feed') })).toBeVisible()
+    for (const row of [
+      t('settings.notificationPrefs.title'),
+      t('settings.privacy.blocked'),
+      t('transfer.yourData.summary'),
+    ]) {
+      await page.getByText(row).click()
+    }
     await expect(page.getByRole('switch').nth(1)).toBeVisible()
     await audit(page, testInfo)
   })

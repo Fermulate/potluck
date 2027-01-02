@@ -222,7 +222,8 @@ export const settings = {
     copyFeed: 'Copy feed link',
     subscribe: 'Subscribe',
     resetFeed: 'Reset link',
-    resetFeedHint: 'The old link stops working.',
+    resetFeedHint:
+      'You get a new link, and the old one stops working right away. Calendars using it stop updating until you remove the old subscription and add the new link.',
     connect: 'Connect a calendar',
     connectHint: 'We only read when you are busy, never what you are doing.',
     connected: 'Connected',
@@ -234,6 +235,8 @@ export const settings = {
     blocked: 'Blocked people',
     noneBlocked: 'Nobody blocked. Lovely.',
     unblock: 'Unblock',
+    blockedCount_one: '{count} person',
+    blockedCount_other: '{count} people',
   },
   about: {
     title: 'About',
@@ -249,7 +252,6 @@ export const settings = {
     push: 'Push',
     email: 'Email',
     channel: '{category}: {channel}',
-    emailSoon: 'Email notifications are on their way. Until then, your inbox has it all.',
     failed: 'That setting did not save. Try again?',
     offline: 'You are offline. Your change will save when you are back.',
     summaryEmail: 'By email',
@@ -298,6 +300,10 @@ export const settings = {
         about: 'the monthly summary',
       },
     },
+    /** The closed row: how many kinds push or send email. */
+    summary: 'On for {on} of {total}',
+    /** While email is switched off for everyone. */
+    hintPush: 'Your inbox gets everything. Pick what also pings your devices.',
   },
 } as const
 

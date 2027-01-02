@@ -1,12 +1,14 @@
 import { groupKeys, myBlocksQueryOptions, peopleKeys, unblockUser } from '@potluck/api'
 import { t } from '@potluck/i18n'
-import { Avatar, Button, Card, Skeleton, toast } from '@potluck/ui'
+import { Avatar, Button, MoreOptions, Skeleton, toast } from '@potluck/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useUserId } from '@/lib/auth'
 import { errorMessage } from '@/lib/errors'
 import { avatarSrc } from '@/lib/queries'
 import { supabase } from '@/lib/supabase'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem, loadProblemText } from '@/features/shell/load-state'
 
 /** Blocked people on the Me page, each with Unblock. Mounted on its own line in `me-page.tsx`. */
 export function BlockedPeopleSection() {
@@ -32,17 +34,26 @@ export function BlockedPeopleSection() {
     }
   }
 
+  const problem = loadProblem(blocks)
   return (
-    <section aria-labelledby="me-blocked" className="grid gap-3">
-      <h2 id="me-blocked" className="text-sm font-bold text-mute">
-        {t('settings.privacy.blocked')}
-      </h2>
-      <Card padding="roomy" className="grid grid-cols-[minmax(0,1fr)] gap-4">
-        {blocks.isPending ? (
+    <section aria-label={t('settings.privacy.blocked')}>
+      <MoreOptions
+        label={t('settings.privacy.blocked')}
+        summary={
+          problem
+            ? loadProblemText(problem)
+            : !blocks.data
+              ? t('common.loading')
+              : blocks.data.length > 0
+                ? t('settings.privacy.blockedCount', { count: blocks.data.length })
+                : t('settings.privacy.noneBlocked')
+        }
+      >
+        {problem ? (
+          <LoadProblem inline query={problem} />
+        ) : blocks.isPending ? (
           <Skeleton className="h-12" />
-        ) : !blocks.data?.length ? (
-          <p className="text-sm text-mute">{t('settings.privacy.noneBlocked')}</p>
-        ) : (
+        ) : !blocks.data?.length ? null : (
           <ul className="grid gap-1">
             {blocks.data.map((person) => (
               <li key={person.user_id} className="flex items-center gap-3 py-1.5">
@@ -67,7 +78,7 @@ export function BlockedPeopleSection() {
           </ul>
         )}
         <p className="text-xs text-mute">{t('people.blocked.hint')}</p>
-      </Card>
+      </MoreOptions>
     </section>
   )
 }

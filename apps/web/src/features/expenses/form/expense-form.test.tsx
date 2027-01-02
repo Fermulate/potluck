@@ -18,6 +18,7 @@ import {
 } from '../test-utils'
 import { ExpenseForm } from './expense-form'
 
+vi.mock('@/features/shell/use-discard-guard', () => import('@/test/discard-guard'))
 vi.mock('@/lib/supabase', () => import('../fake-supabase'))
 vi.mock('@/lib/auth', () => ({ useUserId: () => 'aaaaaaaa-0000-4000-8000-000000000001' }))
 // What the server has stored under an expense id, split and all.
@@ -249,6 +250,24 @@ describe('ExpenseForm', () => {
     ])
   })
 
+  it('does not save a bill as if a line it cannot read were empty', async () => {
+    setup()
+    fireEvent.click(screen.getByRole('radio', { name: 'By item' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Price, Item 1' }), {
+      target: { value: '30' },
+    })
+    const tax = screen.getByLabelText('Tax')
+    fireEvent.change(tax, { target: { value: '1.234' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save expense' }))
+    expect(tax).toHaveFocus()
+    expect(tax).toBeInvalid()
+    expect(create).not.toHaveBeenCalled()
+    fireEvent.change(tax, { target: { value: '1.23' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save expense' }))
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
+    expect(create.mock.calls[0]![1]).toMatchObject({ amount_cents: 3123, tax_cents: 123 })
+  })
+
   it('uses the items total for an itemized bill', async () => {
     setup()
     fireEvent.click(screen.getByRole('radio', { name: 'By item' }))
@@ -374,6 +393,7 @@ describe('ExpenseForm', () => {
       fireEvent.change(screen.getByRole('textbox', { name: 'What was it?' }), {
         target: { value: 'Cabin deposit' },
       })
+      fireEvent.click(screen.getByRole('button', { name: t('categories.more') }))
       fireEvent.click(screen.getByRole('radio', { name: /Lodging/ }))
       fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 

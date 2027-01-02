@@ -196,7 +196,8 @@ export const settings = {
     copyFeed: 'Copiar enlace del feed',
     subscribe: 'Suscribirse',
     resetFeed: 'Restablecer enlace',
-    resetFeedHint: 'El enlace antiguo deja de funcionar.',
+    resetFeedHint:
+      'Recibirás un enlace nuevo y el antiguo dejará de funcionar al instante. Los calendarios que lo usan no se actualizarán hasta que quites la suscripción antigua y añadas el enlace nuevo.',
     connect: 'Conectar un calendario',
     connectHint: 'Solo vemos cuándo estás ocupado, nunca qué estás haciendo.',
     connected: 'Conectado',
@@ -208,6 +209,8 @@ export const settings = {
     blocked: 'Personas bloqueadas',
     noneBlocked: 'No has bloqueado a nadie. Qué bien.',
     unblock: 'Desbloquear',
+    blockedCount_one: '{count} persona',
+    blockedCount_other: '{count} personas',
   },
   about: {
     title: 'Acerca de',
@@ -223,8 +226,6 @@ export const settings = {
     push: 'Push',
     email: 'Correo',
     channel: '{category}: {channel}',
-    emailSoon:
-      'Las notificaciones por correo están en camino. Mientras tanto, tu bandeja lo tiene todo.',
     failed: 'Ese ajuste no se guardó. ¿Lo intentas de nuevo?',
     offline: 'Estás sin conexión. Tu cambio se guardará cuando vuelvas.',
     summaryEmail: 'Por correo',
@@ -274,6 +275,8 @@ export const settings = {
         about: 'el resumen mensual',
       },
     },
+    summary: 'Activado en {on} de {total}',
+    hintPush: 'Tu bandeja recibe todo. Elige qué más suena en tus dispositivos.',
   },
   paymentMethods: {
     title: 'Formas de cobro',

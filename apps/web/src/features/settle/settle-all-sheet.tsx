@@ -27,7 +27,7 @@ export function SettleAllSheet({
   personOf: (id: string) => MoneyPerson | undefined
 }) {
   const queryClient = useQueryClient()
-  const nameOf = useNameOf()
+  const nameOf = useNameOf(group.id)
   const count = payments.length
 
   const record = useMutation({

@@ -78,9 +78,7 @@ test('add Sam by name, split with him, and Sam signs up through his invite to fi
   await expect(sam).toHaveURL(/\/welcome/)
   await sam.getByRole('button', { name: t('onboarding.profile.save') }).click()
 
-  // Confirming the email took the seat: he is already in, with his history.
-  await expect(sam.getByText(t('invites.join.alreadyMember', { group: group.name }))).toBeVisible()
-  await sam.getByRole('link', { name: t('invites.join.open') }).click()
+  // Confirming the email took the seat: he lands in the group, with his history.
   await expect(sam).toHaveURL(new RegExp(`/groups/${group.id}`))
   await expect(sam.getByRole('link', { name: new RegExp(rent) })).toBeVisible()
   await sam.goto(`/groups/${group.id}/balances`)
@@ -127,6 +125,7 @@ test('a friend link makes friends; blocking ends it and Unblock is on Me', async
   await expect(page.getByText(t('friends.empty.title'))).toBeVisible()
 
   await page.goto('/me')
+  await page.getByText(t('settings.privacy.blocked')).click()
   await page
     .getByRole('button', { name: t('people.blocked.unblockName', { name: ava.name }) })
     .click()
@@ -235,6 +234,8 @@ test("a friend's page shows only what is between you two, exports it, and a bloc
     quickAdd.getByRole('link', { name: new RegExp(t('nav.quickAdd.settle')) }),
   ).toHaveAttribute('href', `/new/settle?groupId=${tab}`)
   await page.keyboard.press('Escape')
+  // Closing steps back off the sheet's history entry, which a page load would cut across.
+  await expect(quickAdd).toBeHidden()
   // Ava, the one blocked, can still pay Jules back there.
   await page.goto(`/groups/${tab}/balances`)
   await page

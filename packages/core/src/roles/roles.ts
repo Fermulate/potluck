@@ -18,6 +18,7 @@ export interface ActionContext {
   'rsvp.set': undefined
   'comment.create': undefined
   'event.create': undefined
+  'event.edit': { isCreator: boolean }
   'event.lock': { isCreator: boolean }
   'event.cancel': { isCreator: boolean }
   'guestLink.create': undefined
@@ -70,6 +71,7 @@ const RULES: { [A in Action]: Rule<A> } = {
   'rsvp.set': anyone,
   'comment.create': anyone,
   'event.create': anyone,
+  'event.edit': (role, { isCreator }) => isCreator || isManager(role),
   'event.lock': (role, { isCreator }) => isCreator || isManager(role),
   'event.cancel': (role, { isCreator }) => isCreator || isManager(role),
   'guestLink.create': anyone,

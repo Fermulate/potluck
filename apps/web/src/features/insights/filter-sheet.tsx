@@ -28,6 +28,8 @@ import {
 export interface FilterPerson {
   id: string
   name: string
+  /** Shown instead of the name ("You"); the picture still goes by the name. */
+  label?: string
   avatarPath?: string | null
 }
 
@@ -253,12 +255,12 @@ export function FilterSheet({
                     key={p.id}
                     selected={filters.person === p.id}
                     onClick={() => set({ person: filters.person === p.id ? null : p.id })}
-                    className="pl-1.5"
+                    className="max-w-full pl-1.5"
                     icon={
                       <Avatar name={p.name} seed={p.id} src={avatarSrc(p.avatarPath)} size="xs" />
                     }
                   >
-                    {p.name}
+                    <span className="truncate">{p.label ?? p.name}</span>
                   </Chip>
                 ))}
               </div>

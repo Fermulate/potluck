@@ -346,6 +346,37 @@ describe('updating progress', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
+  it('keeps its word about who sees the number when an organizer opens up progress meanwhile', async () => {
+    const closed = row({ people_open: false, total_open: false })
+    seed([closed]).respond('rpc:set_savings_progress', { data: null })
+    renderPlan()
+    const sheet = await openUpdate()
+    const line = sheet.getByText(/^Only /)
+    await user.click(sheet.getByRole('button', { name: 'Add $20' }))
+
+    db().respond('rpc:group_savings_goals', {
+      data: [row({ people_open: true, total_open: true })],
+    })
+    // The card behind the sheet follows; what the sheet said stays.
+    await waitFor(() => {
+      emitChange('savings_goals', 'UPDATE', { group_id: 'g-hike' })
+      expect(screen.getByText(t('savings.visibility.allOpen'))).toBeInTheDocument()
+    })
+    expect(line).toBeInTheDocument()
+
+    await user.click(sheet.getByRole('button', { name: t('common.save') }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('savings.update.changed'))
+    expect(db().rpcArgs('set_savings_progress')).toHaveLength(0)
+    expect(sheet.getByText(t('savings.sees.everyone'))).toBeInTheDocument()
+
+    await user.click(sheet.getByRole('button', { name: t('common.save') }))
+    await waitFor(() =>
+      expect(db().rpcArgs('set_savings_progress')).toEqual([
+        expect.objectContaining({ people_open: true, total_open: true }),
+      ]),
+    )
+  })
+
   it('moves in percent when that is how the goal is tracked', async () => {
     seed([
       row({

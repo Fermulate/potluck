@@ -40,13 +40,20 @@ export const events = {
     everyone: 'Tout le monde',
     nobody: 'Personne',
     selectedCount: '{count} sur {total} choisis',
-    timezoneNote: 'Horaires en {zone}.',
+    timezoneNote: 'Horaires locaux : {zone}.',
     sectionWhat: 'Le programme',
     sectionWhen: 'Quand',
     sectionWho: 'Qui',
     submit: 'Lancer le sondage',
     created: "Le sondage est ouvert. Plus qu'à attendre la discussion de groupe.",
     noGroups: "Rejoins ou crée d'abord un groupe, puis organise une sortie avec eux.",
+    discardTitle: 'Abandonner cette sortie ?',
+    forGroup: 'Avec {group}',
+    options: 'Grille de {count} minutes, {people}, {deadline}',
+    deadlineNone: 'sans date limite de réponse',
+    deadlineBy: 'réponse avant le {date}',
+    fixedNote:
+      'Les jours et les heures sont définitifs dès que le sondage est ouvert. Le titre, le lieu et les détails peuvent encore changer.',
   },
   durationMinutes_one: '{count} minute',
   durationMinutes_other: '{count} minutes',
@@ -66,21 +73,22 @@ export const events = {
   nudge: 'Relancer',
   nudged: 'Relancé {when}',
   nudgeAgain: 'Relancer encore',
-  allResponded: 'Tout le monde a indiqué ses horaires.',
+  allResponded: 'Tout le monde a indiqué ses horaires',
   requestSent_one: '{count} personne relancée.',
   requestSent_other: '{count} personnes relancées.',
   awaiting: 'En attente de {names}',
   lock: 'On cale ça',
   lockTitle: 'Caler cet horaire ?',
-  lockConfirm: 'Caler le {date} ? Tout le monde sera prévenu.',
+  lockConfirm:
+    "Caler le {date} ? Tout le monde sera prévenu et ta présence sera notée. Après, l'horaire ne peut plus changer.",
   locked: "C'est calé. À tout à l'heure.",
   cancel: 'Annuler la sortie',
   cancelTitle: 'Annuler cette sortie ?',
-  cancelConfirm: 'Annuler {event} ? Tout le monde sera prévenu.',
+  cancelConfirm:
+    'Annuler {event} ? Tout le monde sera prévenu, et on ne pourra pas revenir en arrière.',
   cancelled: 'Sortie annulée.',
   cancelledBanner: 'Cette sortie a été annulée.',
   doneBanner: "Celle-ci a déjà eu lieu. On espère que c'était chouette.",
-  reopen: 'Rouvrir le sondage',
   addToCalendar: 'Ajouter au calendrier',
   googleCalendar: 'Google Calendar',
   subscribeCalendar: "S'abonner dans ton appli de calendrier",
@@ -99,7 +107,7 @@ export const events = {
   durationShort: 'Dure {duration}',
   minPeople_one: 'Il faut au moins {count} personne',
   minPeople_other: 'Il faut au moins {count} personnes',
-  timezoneNote: 'Horaires affichés en {zone}.',
+  timezoneNote: 'Horaires locaux : {zone}.',
   back: 'Retour aux sorties',
   notFound: {
     title: "Cette sortie s'est fait la malle",
@@ -141,7 +149,6 @@ export const events = {
     body: 'Choisis quelques jours et laisse chacun indiquer quand il est libre.',
     action: 'Organiser une sortie',
   },
-  emptyPast: 'Rien dans le rétro pour le moment.',
   errors: {
     event_not_found: 'Impossible de trouver cette sortie.',
     event_not_polling: "Cette sortie ne recueille plus d'horaires.",
@@ -171,6 +178,11 @@ export const events = {
     saveFailed: "Tes horaires n'ont pas été enregistrés. On continue d'essayer.",
     saveGaveUp:
       'Tes horaires ne sont toujours pas enregistrés. Touche Réessayer pour les renvoyer.',
+  },
+  edit: {
+    title: 'Modifier la sortie',
+    hint: "Les jours et les heures ne changent pas : c'est à eux que chacun répond.",
+    saved: 'Sortie mise à jour.',
   },
 } satisfies Translation<typeof en.events>
 
@@ -229,6 +241,12 @@ export const availability = {
   heatGridLabel: 'Les dispos de tout le monde pour {event}',
   mySlots_one: '{count} créneau colorié',
   mySlots_other: '{count} créneaux coloriés',
+  swipeHint: 'Fais glisser les dates pour voir plus de jours.',
+  heatLegendMine: {
+    yes: 'Toi',
+    maybe: 'Toi, peut-être',
+  },
+  offline: 'Tu es hors ligne. Tes horaires seront enregistrés à ton retour.',
 } satisfies Translation<typeof en.availability>
 
 export const bestTime = {
@@ -241,8 +259,11 @@ export const bestTime = {
   missingCount_one: '{count} ne peut pas venir',
   missingCount_other: '{count} ne peuvent pas venir',
   lockIn: 'Choisir celui-ci',
-  none: 'Aucun horaire ne convient encore à assez de monde. Relance les retardataires ou élargis la période.',
+  none: 'Aucun horaire ne convient encore à assez de monde. Une petite relance peut aider.',
   others: 'Les suivants',
+  noAnswers: 'Pas encore de réponse. Les meilleurs horaires apparaîtront ici au fil des réponses.',
+  noneAllIn:
+    "Tout le monde a répondu et aucun horaire ne convient à assez de monde. Essaie un nouveau sondage avec d'autres jours.",
 } satisfies Translation<typeof en.bestTime>
 
 export const rsvp = {
@@ -424,7 +445,7 @@ export const guests = {
     heatGridLabel: 'Les dispos de tout le monde pour {event}',
     gridLabel: 'Tes horaires pour {event}',
     cellCount: '{count} sur {total} dispo',
-    timezoneNote: 'Les horaires sont dans ton fuseau, {zone}.',
+    timezoneNote: 'Les horaires sont dans ton fuseau ({zone}).',
     pitchTitle: 'Tu organises quelque chose ?',
     pitchBody: "Potluck trouve la soirée et partage l'addition ensuite. Gratuit, sans pub.",
     pitchAction: 'Essayer Potluck',
@@ -451,6 +472,7 @@ export const guests = {
     signUp: "S'inscrire gratuitement",
     home: 'Retour à Potluck',
     action: 'Découvrir Potluck',
+    notFoundTitle: 'Pas de sortie ici',
   },
   scheduled: {
     kicker: '{name} a fixé une heure',

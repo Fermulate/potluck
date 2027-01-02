@@ -1,9 +1,10 @@
-import { createFileRoute, useCanGoBack, useNavigate, useRouter } from '@tanstack/react-router'
+import { createFileRoute, useCanGoBack, useNavigate } from '@tanstack/react-router'
 import { t } from '@potluck/i18n'
 import { ExpenseForm } from '@/features/expenses/form/expense-form'
 import { GroupPicker } from '@/features/expenses/group-picker'
 import { MoneyPageShell } from '@/features/expenses/money-page-shell'
 import { validateNewExpenseSearch } from '@/features/expenses/search-params'
+import { useGoBack } from '@/lib/back'
 import { prefetch } from '@/lib/prefetch'
 
 export const Route = createFileRoute('/_app/new/expense')({
@@ -17,11 +18,11 @@ export const Route = createFileRoute('/_app/new/expense')({
 function NewExpense() {
   const { groupId, eventId, preset } = Route.useSearch()
   const navigate = useNavigate()
-  const router = useRouter()
+  const goBack = useGoBack()
   // Only step back inside the app; a shared or typed link has nothing in-app to return to.
   const canGoBack = useCanGoBack()
   const close = () => {
-    if (canGoBack) router.history.back()
+    if (canGoBack) goBack()
     else if (groupId) void navigate({ to: '/groups/$groupId', params: { groupId } })
     else void navigate({ to: '/home' })
   }

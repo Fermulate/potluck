@@ -1,5 +1,7 @@
-import { moneyKeys } from '@potluck/api'
-import { screen } from '@testing-library/react'
+import { moneyKeys, moneyQueries } from '@potluck/api'
+import { t } from '@potluck/i18n'
+import { queryOptions } from '@tanstack/react-query'
+import { fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderInRouter } from '@/features/expenses/router-test-utils'
 import { BEN, GROUP_ID, ME, expense, seededClient } from '@/features/expenses/test-utils'
@@ -33,6 +35,22 @@ describe('PlanExpenses', () => {
     expect(screen.getByText('Wine')).toBeInTheDocument()
     expect(screen.queryByText('Unrelated taxi')).not.toBeInTheDocument()
     expect(screen.getByText('$75.00 so far')).toBeInTheDocument()
+  })
+
+  it('says so when the expenses do not load, and tries again', async () => {
+    const load = vi
+      .fn(async () => [expense({ id: 'e1', description: 'Groceries', event_id: EVENT })])
+      .mockRejectedValueOnce(new Error('offline'))
+    const spy = vi
+      .spyOn(moneyQueries, 'expenses')
+      .mockImplementation((_client, groupId) =>
+        queryOptions({ queryKey: moneyKeys.expenses(groupId), queryFn: load }),
+      )
+    renderInRouter(<PlanExpenses groupId={GROUP_ID} eventId={EVENT} />, seededClient())
+    expect(await screen.findByRole('alert')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: t('common.retry') }))
+    expect(await screen.findByText('Groceries')).toBeVisible()
+    spy.mockRestore()
   })
 
   it('stays out of the way when nothing is filed yet', async () => {

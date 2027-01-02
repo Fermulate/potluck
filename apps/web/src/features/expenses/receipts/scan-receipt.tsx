@@ -7,6 +7,7 @@ import {
   Sheet,
   SheetContent,
   cn,
+  focusUnread,
   usePrefersReducedMotion,
 } from '@potluck/ui'
 import { motion } from 'motion/react'
@@ -138,6 +139,7 @@ export function ScanReceipt({
   const attachDraft = (photo: File, attach: boolean) => (attach ? draftFromFile(photo) : null)
 
   const apply = () => {
+    if (focusUnread(document.querySelector('[role="dialog"]'))) return
     if (state.phase !== 'review') return
     onApply({
       fill: fillFromScan(state.scan, state.choice, { draft, currency, memberIds }),
@@ -195,18 +197,15 @@ export function ScanReceipt({
           if (file) void read(file)
         }}
       />
-      <span className="inline-flex items-center gap-1">
-        <Button
-          variant="secondary"
-          size="sm"
-          leadingIcon={<ScanLine />}
-          onClick={pickAgain}
-          className="bg-card"
-        >
-          {t('expenses.scan.button')}
-        </Button>
-        <Help topic="receiptScan" />
-      </span>
+      <Button
+        variant="secondary"
+        size="sm"
+        leadingIcon={<ScanLine />}
+        onClick={pickAgain}
+        className="bg-card"
+      >
+        {t('expenses.scan.button')}
+      </Button>
       <Sheet open={state.phase !== 'idle'} onOpenChange={(open) => !open && close()}>
         <SheetContent
           title={
@@ -219,6 +218,7 @@ export function ScanReceipt({
           size={state.phase === 'review' ? 'lg' : 'md'}
           footer={footer}
         >
+          <Help topic="receiptScan" showLabel className="mb-4" />
           {state.phase === 'reading' && url && (
             <Reading url={url} stage={state.stage} progress={state.progress} />
           )}
@@ -364,7 +364,10 @@ function Review({
     if (next.totalDerived && next.subtotalCents === null) next.totalCents = scanItemsTotal(next)
     onScan({ ...next, itemsMatch: receiptItemsMatch(next) })
   }
+  // Fields without an amount: empty, or text that is not one. They keep what was typed.
+  const [blank, setBlank] = useState<ReadonlySet<string>>(new Set())
   const price = (
+    key: string,
     label: string,
     cents: number | null,
     onChange: (cents: number) => void,
@@ -373,10 +376,19 @@ function Review({
     <CompactMoneyInput
       currency={currency}
       locale={locale}
-      value={cents}
-      onValueChange={(next) => onChange(next ?? 0)}
+      value={blank.has(key) ? null : cents}
+      onValueChange={(next, unread) => {
+        setBlank((keys) => {
+          const rest = new Set(keys)
+          if (next === null) rest.add(key)
+          else rest.delete(key)
+          return rest
+        })
+        if (!unread) onChange(next ?? 0)
+      }}
       aria-label={`${t('expenses.itemized.itemAmount')}, ${label}`}
-      className={cn('h-9 w-24 shrink-0 bg-card text-right', className)}
+      className="w-24 shrink-0"
+      inputClassName={cn('h-9 bg-card text-right', className)}
     />
   )
 
@@ -447,7 +459,7 @@ function Review({
                   return (
                     <li key={i} className="flex items-center justify-between gap-3">
                       <span className="min-w-0 wrap-anywhere">{name}</span>
-                      {price(name, item.amountCents, (cents) =>
+                      {price(`item-${i}`, name, item.amountCents, (cents) =>
                         edit({
                           items: scan.items.map((x, j) =>
                             j === i ? { ...x, amountCents: cents } : x,
@@ -460,7 +472,7 @@ function Review({
                 {extras.map(([label, key]) => (
                   <li key={key} className="flex items-center justify-between gap-3 text-mute">
                     <span>{t(`expenses.itemized.${label}`)}</span>
-                    {price(t(`expenses.itemized.${label}`), scan[key], (cents) =>
+                    {price(key, t(`expenses.itemized.${label}`), scan[key], (cents) =>
                       edit({ [key]: cents }),
                     )}
                   </li>
@@ -477,6 +489,7 @@ function Review({
                 'total',
                 t('expenses.scan.total'),
                 price(
+                  'total',
                   t('expenses.scan.total'),
                   scan.totalCents,
                   (cents) => edit({ totalCents: cents, totalDerived: false }),

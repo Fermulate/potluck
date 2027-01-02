@@ -116,8 +116,13 @@ sequenceDiagram
   alt not signed in
     W->>A: sign up or sign in, redirect back to /join/:code
   end
-  G->>W: Join
-  W->>DB: rpc accept_invite(code)
+  alt chose to sign up on this page, in this browser (end of /welcome)
+    W->>DB: rpc join_after_sign_up(code)
+    DB-->>W: group_id from accept_invite below, or null when a seat<br/>is saved in the group: then the invite page asks, as for anyone else
+  else
+    G->>W: Join
+    W->>DB: rpc accept_invite(code)
+  end
   DB->>DB: require_user(), lock invite row (for update)
   alt already a member
     DB-->>W: group_id (invite not used up)
@@ -509,7 +514,7 @@ For n people with a non-zero balance the result has at most n - 1 payments.
 
 ## Plan an event
 
-Creating a poll is a plain insert, checked by RLS (`events: members create` requires membership, `created_by = auth.uid()` and `status = 'polling'`). Everything that changes `status` goes through an RPC.
+`create_event` makes the poll and asks people for their times in one transaction, so each of them hears about it once. Everything that changes `status` goes through an RPC too; the title, place and details are plain updates (RLS: creator, owner and admins), and the days and hours never change.
 
 ```mermaid
 sequenceDiagram
@@ -523,10 +528,13 @@ sequenceDiagram
   O->>W: title, date window, day hours, slot size,<br/>duration, min attendees, time zone
   W->>C: eventCreateSchema.parse(input)
   Note over C: window at most 62 days, slot 15, 30 or 60 minutes
-  W->>DB: insert into events (PostgREST, RLS checked)
-  DB->>DB: check constraints and private.is_time_zone(timezone)
+  W->>DB: rpc create_event(payload with an id made once per draft, ask)
+  DB->>DB: require_member, require_group_open, everyone asked is in the group
+  DB->>DB: insert events: check constraints and private.is_time_zone(timezone)
+  Note over DB: the id exists already (a lost reply):<br/>return that plan, notify nobody
   DB->>DB: trigger: activity event.created
-  DB->>DB: trigger: notifications event.created to members
+  DB->>DB: trigger: notifications event.created to members not asked
+  DB->>DB: availability_requests and notifications<br/>availability.requested to people asked
   DB->>E: notify (push)
   DB-->>W: events row
 ```
@@ -656,6 +664,7 @@ sequenceDiagram
   DB->>DB: manageable_event: owner, admin or creator
   DB->>DB: status polling or scheduled (reschedule)
   DB->>DB: update events: scheduled, starts_at,<br/>ends_at = starts_at + duration, reminder_sent_at = null
+  DB->>DB: first time only: event_rsvps, the caller is going<br/>(unless they replied), also after the RSVP deadline
   DB->>DB: trigger: activity event.scheduled
   DB->>DB: trigger: notifications event.scheduled to members
   DB->>E: notify (push)

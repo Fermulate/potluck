@@ -214,7 +214,8 @@ export const settings = {
     copyFeed: 'Feed-Link kopieren',
     subscribe: 'Abonnieren',
     resetFeed: 'Link zurücksetzen',
-    resetFeedHint: 'Der alte Link funktioniert dann nicht mehr.',
+    resetFeedHint:
+      'Du bekommst einen neuen Link, und der alte funktioniert sofort nicht mehr. Kalender, die ihn nutzen, werden erst wieder aktualisiert, wenn du das alte Abo entfernst und den neuen Link hinzufügst.',
     connect: 'Kalender verbinden',
     connectHint: 'Wir lesen nur, wann du belegt bist, nie, was du machst.',
     connected: 'Verbunden',
@@ -226,6 +227,8 @@ export const settings = {
     blocked: 'Blockierte Personen',
     noneBlocked: 'Niemand blockiert. Herrlich.',
     unblock: 'Freigeben',
+    blockedCount_one: '{count} Person',
+    blockedCount_other: '{count} Personen',
   },
   about: {
     title: 'Über',
@@ -241,8 +244,6 @@ export const settings = {
     push: 'Push',
     email: 'E-Mail',
     channel: '{category}: {channel}',
-    emailSoon:
-      'E-Mail-Benachrichtigungen sind unterwegs. Bis dahin steht alles in deinem Posteingang.',
     failed: 'Die Einstellung wurde nicht gespeichert. Nochmal versuchen?',
     offline: 'Du bist offline. Deine Änderung wird gespeichert, sobald du wieder online bist.',
     summaryEmail: 'Per E-Mail',
@@ -292,6 +293,8 @@ export const settings = {
         about: 'der Monatsübersicht',
       },
     },
+    summary: 'Für {on} von {total} an',
+    hintPush: 'Dein Posteingang bekommt alles. Wähle, was zusätzlich auf deinen Geräten ankommt.',
   },
   paymentMethods: {
     title: 'Zahlungswege',

@@ -1,4 +1,4 @@
-import { CATEGORIES, subcategoriesOf, type CategoryId } from '@potluck/core'
+import { CATEGORIES, subcategoriesOf, type CategoryId, type TopCategoryId } from '@potluck/core'
 import { t } from '@potluck/i18n'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
@@ -6,12 +6,12 @@ import { describe, expect, it } from 'vitest'
 import { categoryLabel } from '../format'
 import { CategoryPicker } from './category-picker'
 
-function Harness({ start = null }: { start?: CategoryId | null }) {
+function Harness({ start = null, usual }: { start?: CategoryId | null; usual?: TopCategoryId[] }) {
   const [value, setValue] = useState<CategoryId | null>(start)
   return (
     <>
       <button type="button">Before</button>
-      <CategoryPicker value={value} onChange={setValue} />
+      <CategoryPicker value={value} onChange={setValue} usual={usual} />
       <button type="button">After</button>
       <output aria-label="picked">{value ?? 'none'}</output>
     </>
@@ -40,7 +40,7 @@ describe('CategoryPicker keyboard', () => {
     render(<Harness />)
     const first = CATEGORIES[0]!.id
     const second = CATEGORIES[1]!.id
-    const last = CATEGORIES[CATEGORIES.length - 1]!.id
+    const last = within(row()).getAllByRole('radio').at(-1)!
 
     chip(first).focus()
     fireEvent.keyDown(chip(first), { key: 'ArrowRight' })
@@ -51,13 +51,32 @@ describe('CategoryPicker keyboard', () => {
 
     fireEvent.keyDown(chip(second), { key: 'ArrowLeft' })
     fireEvent.keyDown(chip(first), { key: 'ArrowLeft' })
-    expect(picked()).toBe(last)
-    expect(chip(last)).toHaveFocus()
+    expect(last).toBeChecked()
+    expect(last).toHaveFocus()
 
-    fireEvent.keyDown(chip(last), { key: 'Home' })
+    fireEvent.keyDown(last, { key: 'Home' })
     expect(picked()).toBe(first)
     fireEvent.keyDown(chip(first), { key: 'End' })
-    expect(picked()).toBe(last)
+    expect(last).toBeChecked()
+  })
+
+  it('offers a few, the ones the group uses first, and the rest behind More', () => {
+    render(<Harness usual={['tickets', 'rent']} />)
+    const labels = () =>
+      within(row())
+        .getAllByRole('radio')
+        .map((c) => c.textContent)
+    expect(labels()).toHaveLength(5)
+    expect(labels()[0]).toContain(categoryLabel('tickets'))
+    expect(labels()[1]).toContain(categoryLabel('rent'))
+
+    fireEvent.click(screen.getByRole('button', { name: t('categories.more') }))
+    expect(labels()).toHaveLength(CATEGORIES.length)
+    // Picking one folds the rest away again, with the picked one in front.
+    fireEvent.click(chip('health'))
+    expect(picked()).toBe('health')
+    expect(labels()).toHaveLength(5)
+    expect(labels()[0]).toContain(categoryLabel('health'))
   })
 
   it('gives the subcategory row its own single Tab stop and arrow keys', () => {

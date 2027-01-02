@@ -11,7 +11,7 @@ export const auth = {
     createAccount: 'Créer un compte',
     usePassword: 'Utiliser plutôt un mot de passe',
     sessionEnded:
-      'Tu as été déconnecté ici parce que ton compte a été déconnecté partout ou que son mot de passe a changé. Reconnecte-toi pour reprendre où tu en étais.',
+      'Tu as été déconnecté ici parce que ton compte a été déconnecté partout, que son mot de passe a changé ou que la connexion en deux étapes a été activée. Reconnecte-toi pour reprendre où tu en étais.',
   },
   signUp: {
     title: 'Viens à table',

@@ -95,11 +95,14 @@ function logicFilter(term: string): (row: Row) => boolean {
       ? (row) => parts.every((p) => p(row))
       : (row) => parts.some((p) => p(row))
   }
+  const list = /^([^.]+)\.in\.\((.*)\)$/.exec(term)
+  if (list) return (row) => list[2]!.split(',').includes(String(row[list[1]!]))
   const match = /^([^.]+)\.(eq|neq|lt|lte|gt|gte)\.(.*)$/.exec(term)
   if (!match) throw new Error(`fake-supabase: cannot read the filter ${term}`)
   const [, column, op, raw] = match
   const value = raw!.replace(/^"(.*)"$/, '$1')
-  return (row) => COMPARE[op!]!(compare(row[column!], value))
+  // A comparison with null is never true in SQL.
+  return (row) => row[column!] != null && COMPARE[op!]!(compare(row[column!], value))
 }
 
 function runInMemory(rows: Row[], ops: Op[], maxRows: number): FakeResult {
@@ -137,17 +140,18 @@ function runInMemory(rows: Row[], ops: Op[], maxRows: number): FakeResult {
       case 'or':
         out = out.filter(logicFilter(`or(${column})`))
         break
+      // A comparison with null is never true in SQL.
       case 'lt':
-        out = out.filter((r) => compare(r[column], value) < 0)
+        out = out.filter((r) => r[column] != null && compare(r[column], value) < 0)
         break
       case 'lte':
-        out = out.filter((r) => compare(r[column], value) <= 0)
+        out = out.filter((r) => r[column] != null && compare(r[column], value) <= 0)
         break
       case 'gt':
-        out = out.filter((r) => compare(r[column], value) > 0)
+        out = out.filter((r) => r[column] != null && compare(r[column], value) > 0)
         break
       case 'gte':
-        out = out.filter((r) => compare(r[column], value) >= 0)
+        out = out.filter((r) => r[column] != null && compare(r[column], value) >= 0)
         break
       case 'order': {
         const opts = args[1] as { ascending?: boolean } | undefined
@@ -185,7 +189,13 @@ function runInMemory(rows: Row[], ops: Op[], maxRows: number): FakeResult {
   if (single === 'single') {
     return out.length === 1
       ? { data: out[0], error: null }
-      : { data: null, error: { message: 'JSON object requested, multiple (or no) rows returned' } }
+      : {
+          data: null,
+          error: {
+            code: 'PGRST116',
+            message: 'JSON object requested, multiple (or no) rows returned',
+          },
+        }
   }
   return { data: out, error: null, count: out.length }
 }

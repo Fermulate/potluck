@@ -54,6 +54,7 @@ export const transfer = {
     importHint:
       'Vindo do Splitwise? Abra o grupo do Potluck em que ele entra, depois Configurações, Importar despesas.',
     preparing: 'Empacotando',
+    summary: 'Cópias de segurança, planilhas e importação',
   },
   group: {
     title: 'Planilhas',

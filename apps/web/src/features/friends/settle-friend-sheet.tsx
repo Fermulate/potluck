@@ -1,18 +1,13 @@
 import { groupKeys, paymentKeys, settleWithFriend, type Friend } from '@potluck/api'
-import {
-  firstName,
-  parseAmount,
-  plainAmount,
-  type FriendBalanceRow,
-  type FriendTotal,
-} from '@potluck/core'
-import { formatMoney, t } from '@potluck/i18n'
+import { firstName, type FriendBalanceRow, type FriendTotal } from '@potluck/core'
+import { formatMoney, intlLocale, t } from '@potluck/i18n'
 import { Button, Checkbox, Field, Input, Sheet, SheetContent, cn, toast } from '@potluck/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckCheck } from 'lucide-react'
 import { useState } from 'react'
 import { GroupTile } from '@/features/groups/group-bits'
 import { useMyGroups } from '@/features/groups/use-groups'
+import { CompactMoneyInput } from '@/features/expenses/form/compact-inputs'
 import { Help } from '@/features/help/help'
 import { todayIn } from '@/features/expenses/format'
 import { invalidateMoney, moneyErrorMessage, useTimeZone } from '@/features/expenses/money-data'
@@ -20,35 +15,26 @@ import { supabase } from '@/lib/supabase'
 
 interface Pick {
   on: boolean
-  /** What was typed, in the group currency. */
-  text: string
+  /** What was typed, in the group currency; null when empty. */
+  cents: number | null
 }
 
-/** "$", "€", or the code when a currency has no short symbol ("CHF"). */
+/** "$", "CA$", "€", or the code for a currency without a symbol of its own ("IDR"). */
 function currencySymbol(currency: string): string {
-  try {
-    return (
-      new Intl.NumberFormat('en', {
-        style: 'currency',
-        currency,
-        currencyDisplay: 'narrowSymbol',
-      })
-        .formatToParts(0)
-        .find((p) => p.type === 'currency')?.value ?? currency
-    )
-  } catch {
-    return currency
-  }
+  return (
+    new Intl.NumberFormat(intlLocale(), { style: 'currency', currency })
+      .formatToParts(0)
+      .find((p) => p.type === 'currency')?.value ?? currency
+  )
 }
 
 /** A group's starting pick: its full amount. */
 function fullPick(row: FriendBalanceRow, on: boolean): Pick {
-  return { on, text: plainAmount(Math.abs(row.netCents), row.currency) }
+  return { on, cents: Math.abs(row.netCents) }
 }
 
 /** Minor units typed for a group, or null when it is not a usable amount for that debt. */
-function pickedCents(row: FriendBalanceRow, pick: Pick): number | null {
-  const cents = parseAmount(pick.text, row.currency)
+function pickedCents(row: FriendBalanceRow, { cents }: Pick): number | null {
   return cents !== null && cents > 0 && cents <= Math.abs(row.netCents) ? cents : null
 }
 
@@ -76,12 +62,14 @@ export function SettleFriendSheet({
   const [picks, setPicks] = useState<Record<string, Pick>>(() =>
     Object.fromEntries(total.settleable.map((row) => [row.groupId, fullPick(row, true)])),
   )
+  /** Why a typed amount is not read, per group. */
+  const [problems, setProblems] = useState<Record<string, string | null>>({})
   const pickOf = (row: FriendBalanceRow): Pick => picks[row.groupId] ?? fullPick(row, false)
   const name = firstName(friend.display_name)
   const groupOf = (id: string) => groups.find((g) => g.id === id)
   const groupName = (id: string) => {
     const g = groupOf(id)
-    return g?.is_direct ? friend.display_name : (g?.name ?? '')
+    return g?.is_direct ? t('people.friendPage.oneOnOne') : (g?.name ?? '')
   }
 
   const chosen = total.settleable.filter((row) => pickOf(row).on)
@@ -148,17 +136,19 @@ export function SettleFriendSheet({
               const label = groupName(row.groupId)
               const full = formatMoney(Math.abs(row.netCents), row.currency)
               const pick = pickOf(row)
+              const symbol = currencySymbol(row.currency)
               const bad = pick.on && pickedCents(row, pick) === null
               return (
                 <li key={row.groupId} className="flex flex-col gap-2 px-3 py-3">
-                  <div className="flex items-center gap-3">
+                  {/* A long amount moves to a line of its own rather than being cut off. */}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                     <Checkbox
                       checked={pick.on}
                       onCheckedChange={(on) => update(row, { on: on === true })}
                       aria-label={t('friends.settle.include', { group: label })}
                     />
                     <GroupTile emoji={g?.emoji ?? null} color={g?.color ?? null} size="sm" />
-                    <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="flex min-w-0 flex-[1_1_4.5rem] flex-col">
                       <span className="truncate font-semibold">{label}</span>
                       <span
                         className={cn(
@@ -171,31 +161,47 @@ export function SettleFriendSheet({
                           : t('friends.settle.youOwe', { amount: full })}
                       </span>
                     </span>
-                    <Input
-                      value={pick.text}
-                      onChange={(e) => update(row, { text: e.target.value })}
-                      disabled={!pick.on}
-                      inputMode="decimal"
-                      aria-label={t('friends.settle.amountFor', {
-                        group: label,
-                        currency: row.currency,
-                      })}
-                      aria-invalid={bad || undefined}
-                      // Groups in different currencies sit side by side: say which one this is.
-                      leading={
-                        <span aria-hidden className="text-sm font-semibold">
-                          {currencySymbol(row.currency)}
-                        </span>
-                      }
-                      className="h-10 w-28 text-right tabular"
-                      style={{
-                        paddingLeft: `${1.4 + currencySymbol(row.currency).length * 0.55}rem`,
-                      }}
-                    />
+                    {/* Groups in different currencies sit side by side: say which one this is. */}
+                    <label
+                      className={cn(
+                        'ml-auto flex h-11 items-center gap-1 rounded-input border border-line-strong bg-card pl-3 font-semibold focus-within:border-ink hover:border-ink/35',
+                        !pick.on && 'opacity-50',
+                        bad && 'border-tomato',
+                      )}
+                    >
+                      <span aria-hidden className="text-sm text-mute">
+                        {symbol}
+                      </span>
+                      <CompactMoneyInput
+                        value={pick.cents}
+                        onValueChange={(cents) => update(row, { cents })}
+                        currency={row.currency}
+                        locale={intlLocale()}
+                        disabled={!pick.on}
+                        aria-label={t('friends.settle.amountFor', {
+                          group: label,
+                          currency: row.currency,
+                        })}
+                        aria-invalid={bad || undefined}
+                        onProblem={(problem) =>
+                          setProblems((all) =>
+                            (all[row.groupId] ?? null) === problem
+                              ? all
+                              : { ...all, [row.groupId]: problem },
+                          )
+                        }
+                        className="h-full"
+                        inputClassName="h-full border-0 bg-transparent px-3 pl-1"
+                        // As wide as the debt itself, which is the most that can go in.
+                        style={{
+                          width: `${Math.max(6, String(Math.abs(row.netCents)).length + 3)}ch`,
+                        }}
+                      />
+                    </label>
                   </div>
                   {bad && (
                     <p role="alert" className="pl-9 text-sm font-medium text-tomato-ink">
-                      {t('friends.settle.upTo', { amount: full })}
+                      {problems[row.groupId] ?? t('friends.settle.upTo', { amount: full })}
                     </p>
                   )}
                 </li>

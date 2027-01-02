@@ -63,15 +63,16 @@ const PROGRESS_TOAST = 'savings-progress'
 
 /**
  * Saves one person's number, says how that went and offers to undo it. Answers whether it got
- * everyone together to the target. Throws when it did not save. `goal` is the one
- * on screen, so a number (or its undo) never lands where more people can see it than it said.
+ * everyone together to the target. Throws when it did not save. `told` is the goal as the person
+ * was shown it, which is what the server holds the save (and its undo) to: a number never lands
+ * where more people can see it than they were told.
  */
-export function useSaveProgress(groupId: string, goal: SavingsGoal) {
+export function useSaveProgress(groupId: string, goal: SavingsGoal, told: SavingsGoal) {
   const queryClient = useQueryClient()
   const refresh = useRefreshSavings(groupId)
   return useCallback(
     async (input: { saved: number; previous: number; userId?: string; message: string }) => {
-      await setSavingsProgress(supabase, goal, input.saved, input.userId)
+      await setSavingsProgress(supabase, told, input.saved, input.userId)
       await refresh()
       // Whether that got everyone there is for the goal itself to say: a percent goal's average
       // cannot be worked out from here when other people's numbers are hidden.
@@ -85,7 +86,7 @@ export function useSaveProgress(groupId: string, goal: SavingsGoal) {
         action: {
           label: t('common.undo'),
           onClick: () => {
-            setSavingsProgress(supabase, goal, input.previous, input.userId)
+            setSavingsProgress(supabase, told, input.previous, input.userId)
               .then(() => {
                 toast(t('savings.update.undone'), { id: PROGRESS_TOAST, action: undefined })
                 return refresh()
@@ -96,7 +97,7 @@ export function useSaveProgress(groupId: string, goal: SavingsGoal) {
       })
       return { together }
     },
-    [goal, groupId, queryClient, refresh],
+    [goal, told, groupId, queryClient, refresh],
   )
 }
 

@@ -60,13 +60,6 @@ describe('ExpensesTab', () => {
     expect(within(firewood).getByText('not involved')).toBeInTheDocument()
   })
 
-  it('links to the group activity from the toolbar', async () => {
-    setup()
-    await screen.findByText('Tacos')
-    const link = screen.getByRole('link', { name: t('insights.links.activity') })
-    expect(link.getAttribute('href')).toMatch(/^\/activity\?groupId=/)
-  })
-
   it('links each row to the expense', async () => {
     setup()
     const row = (await screen.findByText('Tacos')).closest('a')!

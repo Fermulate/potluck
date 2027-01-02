@@ -5,6 +5,7 @@ import {
   Button,
   ConfirmDialog,
   EmptyState,
+  HelpLink,
   IconButton,
   Skeleton,
   buttonClassName,
@@ -16,7 +17,9 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { ArrowRightLeft, ChevronLeft, PencilLine, Repeat, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useUserId } from '@/lib/auth'
+import { docsUrl } from '@/lib/docs'
 import { supabase } from '@/lib/supabase'
+import { HELP_PAGES } from '@/features/help/topics'
 import { ExpenseComments } from './comments'
 import { ExpenseHistory, ItemsCard, PayersLine, SplitCard } from './expense-detail-parts'
 import { CategoryTile } from './expense-row'
@@ -36,22 +39,33 @@ import { departedMembers } from './expense-math'
 import { useDeleteExpense } from './use-delete-expense'
 import { RepeatCard } from '@/features/recurring/repeat-card'
 import { canManageTemplate, openMemberIds } from '@/features/recurring/template'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
+import { isNotFoundError } from '@/lib/errors'
 
 export function ExpenseDetail({ expenseId }: { expenseId: string }) {
   const me = useUserId()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const timeZone = useTimeZone()
-  const nameOf = useNameOf()
   const people = usePeople()
   const deleteExpense = useDeleteExpense()
   const [confirming, setConfirming] = useState(false)
   const expense = useQuery(moneyQueries.expense(supabase, expenseId))
   const groupId = expense.data?.group_id
+  const nameOf = useNameOf(groupId)
   const group = useMoneyGroup(groupId ?? '')
   useGroupMoneyRealtime(groupId)
 
-  if (expense.isError) {
+  const problem = loadProblem(expense)
+  if (problem && !isNotFoundError(problem.error)) {
+    return (
+      <Page>
+        <LoadProblem query={problem} />
+      </Page>
+    )
+  }
+  if (problem) {
     return (
       <Page>
         <EmptyState
@@ -175,7 +189,7 @@ export function ExpenseDetail({ expenseId }: { expenseId: string }) {
         </div>
       )}
 
-      <div className="mt-4 grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-12">
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-12">
         <div className="flex flex-col gap-6">
           <header className={cn('flex flex-col gap-4', deleted && 'opacity-60')}>
             <div className="flex items-start gap-4">
@@ -198,7 +212,7 @@ export function ExpenseDetail({ expenseId }: { expenseId: string }) {
               </div>
             </div>
             <p className="text-[3.5rem] leading-none font-extrabold tracking-tight sm:text-[4.5rem]">
-              <Money cents={e.amount_cents} currency={e.currency} tone="neutral" split />
+              <Money cents={e.amount_cents} currency={e.currency} tone="neutral" split fit />
             </p>
             {foreign && (
               <p className="inline-flex items-center gap-1.5 text-sm text-mute">
@@ -236,6 +250,7 @@ export function ExpenseDetail({ expenseId }: { expenseId: string }) {
             nameOf={nameOf}
             memberOrder={group.data?.members.map((m) => m.id)}
           />
+          {!deleted && <BalancesHint groupId={e.group_id} />}
           <ExpenseHistory expense={e} me={me} timeZone={timeZone} nameOf={nameOf} />
         </div>
 
@@ -257,6 +272,7 @@ export function ExpenseDetail({ expenseId }: { expenseId: string }) {
             </section>
           )}
           <ExpenseComments
+            groupId={groupId}
             expenseId={e.id}
             canModerate={role === 'owner' || role === 'admin'}
             readOnly={archived}
@@ -276,6 +292,31 @@ export function ExpenseDetail({ expenseId }: { expenseId: string }) {
         onConfirm={onDelete}
       />
     </Page>
+  )
+}
+
+/** The shares are not who pays whom: that is worked out over everything in the group. */
+function BalancesHint({ groupId }: { groupId: string }) {
+  const [before, after] = t('expenses.detail.balancesHint', { link: '|' }).split('|')
+  return (
+    <p className="-mt-3 flex items-center justify-between gap-3 px-1 text-sm text-mute">
+      <span>
+        {before}
+        <Link
+          to="/groups/$groupId/balances"
+          params={{ groupId }}
+          className="font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:decoration-current"
+        >
+          {t('balances.title')}
+        </Link>
+        {after}
+      </span>
+      <HelpLink
+        href={docsUrl(HELP_PAGES.balances)}
+        label={t('help.balancesPage')}
+        newTabHint={t('help.newTab')}
+      />
+    </p>
   )
 }
 

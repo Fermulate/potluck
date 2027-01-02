@@ -3,6 +3,8 @@ import { Card } from '@potluck/ui'
 import { useMemo } from 'react'
 import { ExpenseRow } from '@/features/expenses/expense-row'
 import { useGroupExpenses, useMoneyGroup, useNameOf } from '@/features/expenses/money-data'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 import { useUserId } from '@/lib/auth'
 
 /**
@@ -11,12 +13,18 @@ import { useUserId } from '@/lib/auth'
  */
 export function PlanExpenses({ groupId, eventId }: { groupId: string; eventId: string }) {
   const me = useUserId()
-  const nameOf = useNameOf()
-  const { data } = useGroupExpenses(groupId)
+  const nameOf = useNameOf(groupId)
+  const expenses = useGroupExpenses(groupId)
   const group = useMoneyGroup(groupId)
-  const linked = useMemo(() => (data ?? []).filter((e) => e.event_id === eventId), [data, eventId])
+  const linked = useMemo(
+    () => expenses.data?.filter((e) => e.event_id === eventId),
+    [expenses.data, eventId],
+  )
+  if (!me || linked?.length === 0) return null
+  const problem = loadProblem(expenses, group)
+  if (problem) return <LoadProblem inline query={problem} />
   // Rows show what each expense means in the group currency, so they wait for the group.
-  if (!me || linked.length === 0 || !group.data) return null
+  if (!linked || !group.data) return null
 
   // Totals only make sense in one currency; mixed plans just list the rows.
   const currency = linked[0]!.currency

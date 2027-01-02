@@ -21,6 +21,11 @@ export interface PlanRowData {
   needsRsvp?: boolean
 }
 
+/** Order for plans that are over: by when they were (or would have been), newest first. */
+export function newestFirst(a: PlanRowData, b: PlanRowData): number {
+  return Date.parse(b.startsAt ?? b.windowStart) - Date.parse(a.startsAt ?? a.windowStart)
+}
+
 export function fromTimeline(item: PlanTimelineItem): PlanRowData {
   return {
     id: item.event_id,

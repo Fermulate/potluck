@@ -110,6 +110,10 @@ export const common = {
   nameAndOthers_one: '{name} and {count} other',
   nameAndOthers_other: '{name} and {count} others',
   comingSoon: 'Almost ready. Check back soon.',
+  moreOptions: 'More options',
+  discard: 'Discard',
+  keepEditing: 'Keep editing',
+  discardBody: 'What you typed will be lost.',
 } as const
 
 export const nav = {

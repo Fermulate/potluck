@@ -6,6 +6,7 @@ import { Toaster } from '@potluck/ui'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/render'
+import { takeInvite } from './invite-memory'
 import { JoinPage } from './join-page'
 
 const state = vi.hoisted(() => ({
@@ -91,6 +92,12 @@ describe('JoinPage', () => {
       'href',
       '/sign-in?redirect=%2Fjoin%2Fhikecrew-demo',
     )
+    // Choosing it here is what lets sign up finish by joining; seeing the page is not enough.
+    expect(takeInvite('hikecrew-demo')).toBe(false)
+    fireEvent.click(signUp)
+    expect(takeInvite('hikecrew-demo')).toBe(true)
+    // Once.
+    expect(takeInvite('hikecrew-demo')).toBe(false)
   })
 
   it('joins in one tap when signed in and opens the group', async () => {

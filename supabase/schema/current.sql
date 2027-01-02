@@ -242,6 +242,17 @@ $$;
 ALTER FUNCTION "private"."ascii_lower"("value" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "private"."asked_with_plan"() RETURNS "uuid"[]
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  select string_to_array(nullif(current_setting('potluck.asked_with_plan', true), ''), ',')::uuid[];
+$$;
+
+
+ALTER FUNCTION "private"."asked_with_plan"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "private"."attachment_item"("file_path" "text", "who" "uuid") RETURNS "jsonb"
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO ''
@@ -1456,7 +1467,8 @@ declare
 begin
   select array_agg(m.user_id) into recipients
   from public.group_members m
-  where m.group_id = new.group_id;
+  where m.group_id = new.group_id
+    and m.user_id <> all (coalesce(private.asked_with_plan(), '{}'));
 
   perform private.notify(
     recipients,
@@ -2427,7 +2439,11 @@ begin
 
   perform private.require_group_open(gid);
 
-  if deadline is not null and deadline <= now() then
+  if deadline is not null and deadline <= now() and not (
+    tg_op = 'INSERT'
+    and row ->> 'user_id' = auth.uid()::text
+    and row ->> 'event_id' = coalesce(current_setting('potluck.locking_in', true), '')
+  ) then
     raise exception using message = 'rsvp_closed', detail = 'RSVPs for this plan are closed', errcode = '23514';
   end if;
   return coalesce(new, old);
@@ -6481,6 +6497,70 @@ $$;
 ALTER FUNCTION "public"."close_quick_poll"("code" "text", "token" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."create_event"("payload" "jsonb", "ask" "uuid"[] DEFAULT NULL::"uuid"[]) RETURNS "public"."events"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+#variable_conflict use_column
+declare
+  uid uuid := private.require_user();
+  p public.events := jsonb_populate_record(null::public.events, payload);
+  ev public.events;
+  targets uuid[];
+begin
+  perform private.require_member(p.group_id);
+  perform private.require_group_open(p.group_id);
+
+  if exists (
+    select 1 from unnest(ask) as t (id)
+    where not exists (select 1 from public.group_members m where m.group_id = p.group_id and m.user_id = t.id)
+  ) then
+    raise exception using message = 'member_not_found', detail = 'Everyone asked must be in the group', errcode = 'PT404';
+  end if;
+  select coalesce(array_agg(x.id), '{}') into targets
+  from public.profiles x
+  where x.id = any (ask) and x.id <> uid and x.deleted_at is null and not x.is_placeholder;
+
+  perform set_config('potluck.asked_with_plan', array_to_string(targets, ','), true);
+  insert into public.events (
+    id, group_id, title, description, location, emoji, timezone, window_start, window_end,
+    day_start_minute, day_end_minute, slot_minutes, duration_minutes, min_attendees, rsvp_deadline,
+    created_by
+  )
+  values (
+    coalesce(p.id, gen_random_uuid()), p.group_id, p.title, p.description, p.location, p.emoji,
+    p.timezone, p.window_start, p.window_end, p.day_start_minute, p.day_end_minute, p.slot_minutes,
+    p.duration_minutes, p.min_attendees, p.rsvp_deadline, uid
+  )
+  on conflict (id) do nothing
+  returning * into ev;
+  perform set_config('potluck.asked_with_plan', '', true);
+
+  if ev.id is null then
+    select * into ev from public.events e
+    where e.id = p.id and e.group_id = p.group_id and e.created_by = uid;
+    if ev.id is null then
+      raise exception using message = 'event_not_found', detail = 'Event not found', errcode = 'PT404';
+    end if;
+    return ev;
+  end if;
+
+  insert into public.availability_requests (event_id, user_id, requested_by, requested_at)
+  select ev.id, t.id, uid, now() from unnest(targets) as t (id);
+  perform private.notify(targets, 'availability.requested', jsonb_build_object(
+    'event_id', ev.id,
+    'group_id', ev.group_id,
+    'event_title', ev.title
+  ), uid);
+
+  return ev;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."create_event"("payload" "jsonb", "ask" "uuid"[]) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."create_expense"("payload" "jsonb") RETURNS "public"."expenses"
     LANGUAGE "sql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -8670,6 +8750,41 @@ $$;
 ALTER FUNCTION "public"."invite_preview_v2"("code" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."join_after_sign_up"("code" "text") RETURNS "uuid"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+#variable_conflict use_column
+declare
+  uid uuid := private.require_user();
+  inv public.group_invites;
+begin
+  select * into inv from public.group_invites i where i.code = join_after_sign_up.code;
+  if inv.id is null then
+    raise exception using message = 'invite_not_found', detail = 'This invite link is not valid', errcode = 'PT404';
+  end if;
+
+  -- Already in: a seat saved for their email was taken over when they confirmed it.
+  if exists (select 1 from public.group_members m where m.group_id = inv.group_id and m.user_id = uid) then
+    return inv.group_id;
+  end if;
+
+  if inv.placeholder_id is not null or exists (
+    select 1 from public.group_members m
+    join public.profiles p on p.id = m.user_id
+    where m.group_id = inv.group_id and p.is_placeholder
+  ) then
+    return null;
+  end if;
+
+  return public.accept_invite(join_after_sign_up.code);
+end;
+$$;
+
+
+ALTER FUNCTION "public"."join_after_sign_up"("code" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."leave_group"("group_id" "uuid") RETURNS "void"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -9733,6 +9848,7 @@ CREATE OR REPLACE FUNCTION "public"."schedule_event"("event_id" "uuid", "starts_
 #variable_conflict use_column
 declare
   ev public.events := private.manageable_event(schedule_event.event_id);
+  was public.event_status := ev.status;
 begin
   if schedule_event.starts_at is null then
     raise exception using message = 'starts_at_required', detail = 'Pick a start time', errcode = '22023';
@@ -9751,6 +9867,14 @@ begin
     end
   where e.id = ev.id
   returning * into ev;
+
+  if was = 'polling' then
+    perform set_config('potluck.locking_in', ev.id::text, true);
+    insert into public.event_rsvps (event_id, user_id, status)
+    values (ev.id, (select auth.uid()), 'going')
+    on conflict (event_id, user_id) do nothing;
+    perform set_config('potluck.locking_in', '', true);
+  end if;
 
   return ev;
 end;
@@ -14751,31 +14875,31 @@ GRANT INSERT("emoji"),UPDATE("emoji") ON TABLE "public"."events" TO "authenticat
 
 
 
-GRANT INSERT("timezone"),UPDATE("timezone") ON TABLE "public"."events" TO "authenticated";
+GRANT INSERT("timezone") ON TABLE "public"."events" TO "authenticated";
 
 
 
-GRANT INSERT("window_start"),UPDATE("window_start") ON TABLE "public"."events" TO "authenticated";
+GRANT INSERT("window_start") ON TABLE "public"."events" TO "authenticated";
 
 
 
-GRANT INSERT("window_end"),UPDATE("window_end") ON TABLE "public"."events" TO "authenticated";
+GRANT INSERT("window_end") ON TABLE "public"."events" TO "authenticated";
 
 
 
-GRANT INSERT("day_start_minute"),UPDATE("day_start_minute") ON TABLE "public"."events" TO "authenticated";
+GRANT INSERT("day_start_minute") ON TABLE "public"."events" TO "authenticated";
 
 
 
-GRANT INSERT("day_end_minute"),UPDATE("day_end_minute") ON TABLE "public"."events" TO "authenticated";
+GRANT INSERT("day_end_minute") ON TABLE "public"."events" TO "authenticated";
 
 
 
-GRANT INSERT("slot_minutes"),UPDATE("slot_minutes") ON TABLE "public"."events" TO "authenticated";
+GRANT INSERT("slot_minutes") ON TABLE "public"."events" TO "authenticated";
 
 
 
-GRANT INSERT("duration_minutes"),UPDATE("duration_minutes") ON TABLE "public"."events" TO "authenticated";
+GRANT INSERT("duration_minutes") ON TABLE "public"."events" TO "authenticated";
 
 
 
@@ -15384,6 +15508,12 @@ GRANT ALL ON FUNCTION "public"."close_quick_poll"("code" "text", "token" "text")
 
 
 
+REVOKE ALL ON FUNCTION "public"."create_event"("payload" "jsonb", "ask" "uuid"[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."create_event"("payload" "jsonb", "ask" "uuid"[]) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."create_event"("payload" "jsonb", "ask" "uuid"[]) TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."create_expense"("payload" "jsonb") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."create_expense"("payload" "jsonb") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."create_expense"("payload" "jsonb") TO "service_role";
@@ -15686,6 +15816,12 @@ REVOKE ALL ON FUNCTION "public"."invite_preview_v2"("code" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."invite_preview_v2"("code" "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."invite_preview_v2"("code" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."invite_preview_v2"("code" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."join_after_sign_up"("code" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."join_after_sign_up"("code" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."join_after_sign_up"("code" "text") TO "service_role";
 
 
 

@@ -12,9 +12,9 @@ import { useMyGroups, useMyGroupsRealtime } from '@/features/groups/use-groups'
 import { Help } from '@/features/help/help'
 import { useUserId } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 import { TotalsSkeleton } from './group-totals'
-import { LoadProblem } from './load-problem'
-import { hasLoadProblem } from './load-state'
 import { SpendingView, type GroupInfo } from './spending-view'
 
 const LIVE_TABLES = [{ table: 'expenses' }, { table: 'settlements' }]
@@ -85,6 +85,8 @@ export function SpendingScreen() {
     [groups.data, me],
   )
 
+  const problem = loadProblem(native)
+  const convertedProblem = loadProblem(converted)
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pt-6 pb-32 lg:px-8 lg:pt-10 lg:pb-12">
       <PageHeader
@@ -94,8 +96,8 @@ export function SpendingScreen() {
         actions={<Help topic="totals" />}
       />
       <div className="mt-6">
-        {hasLoadProblem(native) ? (
-          <LoadProblem query={native} />
+        {problem ? (
+          <LoadProblem query={problem} />
         ) : native.isPending ? (
           <TotalsSkeleton />
         ) : !currency || currencies.length === 0 ? (
@@ -138,8 +140,8 @@ export function SpendingScreen() {
                 )}
               </div>
             )}
-            {converting && hasLoadProblem(converted) ? (
-              <LoadProblem query={converted} />
+            {converting && convertedProblem ? (
+              <LoadProblem query={convertedProblem} />
             ) : converting && converted.isPending ? (
               <TotalsSkeleton />
             ) : (

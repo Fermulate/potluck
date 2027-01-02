@@ -24,7 +24,9 @@ import {
   SheetContent,
   Skeleton,
   toast,
+  focusUnread,
 } from '@potluck/ui'
+import { amountProblem } from '@/features/expenses/form/amount-problem'
 import { useQuery } from '@tanstack/react-query'
 import { Check, X } from 'lucide-react'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
@@ -112,7 +114,7 @@ function GoalForm({
   notComing: string[]
 }) {
   const { userId, timeZone } = useViewer()
-  const nameOf = useNameOf()
+  const nameOf = useNameOf(groupId)
   const online = useOnline()
   const formId = useId()
   const refresh = useRefreshSavings(groupId)
@@ -203,6 +205,7 @@ function GoalForm({
   }
 
   const submit = async (confirmReveal = false) => {
+    if (focusUnread(document.getElementById(formId))) return
     const found = check()
     setProblem(found)
     setError(null)
@@ -349,6 +352,7 @@ function GoalForm({
                 value={target}
                 onValueChange={setTarget}
                 currency={currency}
+                problemText={(problem, max) => amountProblem(problem, currency, max)}
                 locale={intlLocale()}
                 // People's numbers are in this currency, so it stays once the goal exists.
                 onCurrencyPress={goal ? undefined : () => setPickingCurrency(true)}

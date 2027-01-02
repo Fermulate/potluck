@@ -17,6 +17,7 @@ import {
 import { renderInRouter } from '../router-test-utils'
 import { ExpenseForm } from './expense-form'
 
+vi.mock('@/features/shell/use-discard-guard', () => import('@/test/discard-guard'))
 vi.mock('@/lib/supabase', () => import('../fake-supabase'))
 vi.mock('@/lib/auth', () => ({ useUserId: () => 'aaaaaaaa-0000-4000-8000-000000000001' }))
 vi.mock('@potluck/api', async (importOriginal) => ({
@@ -276,6 +277,7 @@ describe('adjustment split', () => {
 describe('refunds', () => {
   it('saves a refund, renames the payer field and cannot repeat', async () => {
     setup()
+    fireEvent.click(screen.getByText(t('common.moreOptions')))
     expect(screen.getByRole('combobox', { name: t('expenses.fields.recurring') })).toBeVisible()
     fireEvent.click(screen.getByRole('switch', { name: t('expenses.refund.label') }))
     expect(screen.getByRole('button', { name: t('expenses.payers.receivedBy') })).toBeVisible()

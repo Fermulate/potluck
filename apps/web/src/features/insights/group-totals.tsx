@@ -9,8 +9,8 @@ import { useGroupMoneyRealtime, useMoneyGroup, useTimeZone } from '@/features/ex
 import { Help } from '@/features/help/help'
 import { useUserId } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
-import { LoadProblem } from './load-problem'
-import { hasLoadProblem } from './load-state'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 import { NavRow } from './nav-row'
 import { SpendingView } from './spending-view'
 
@@ -53,7 +53,8 @@ export function GroupTotals({ groupId }: { groupId: string }) {
     </div>
   )
 
-  if (hasLoadProblem(summary)) return <LoadProblem query={summary} />
+  const problem = loadProblem(summary, group)
+  if (problem) return <LoadProblem query={problem} />
   if (summary.isPending || group.isPending) return <TotalsSkeleton />
 
   if (!summary.data?.length || !group.data) {

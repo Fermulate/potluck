@@ -76,7 +76,7 @@ describe('NotificationPrefs', () => {
     expect(payments).toBeChecked()
     expect(screen.getByRole('switch', { name: label('plans', 'push') })).toBeChecked()
     expect(screen.queryByRole('switch', { name: label('payments', 'email') })).toBeNull()
-    expect(screen.getByText(t('settings.notificationPrefs.emailSoon'))).toBeInTheDocument()
+    expect(screen.getByText(t('settings.notificationPrefs.hintPush'))).toBeInTheDocument()
     // No push device given: nothing to say about this device.
     expect(screen.queryByText(t('settings.notificationPrefs.pushOffHere'))).toBeNull()
   })
@@ -161,7 +161,7 @@ describe('NotificationPrefs', () => {
     ).toBeInTheDocument()
     expect(screen.queryByRole('switch', { name: label('monthly_summary', 'push') })).toBeNull()
     expect(screen.getByRole('switch', { name: label('plans', 'email') })).not.toBeChecked()
-    expect(screen.queryByText(t('settings.notificationPrefs.emailSoon'))).toBeNull()
+    expect(screen.queryByText(t('settings.notificationPrefs.hintPush'))).toBeNull()
 
     fireEvent.click(screen.getByRole('switch', { name: label('plans', 'email') }))
     await waitFor(() =>
@@ -192,9 +192,14 @@ describe('NotificationPrefs', () => {
     await waitFor(() => expect(payments).toBeChecked())
   })
 
-  it('explains when the settings cannot load', async () => {
+  it('says in the closed row that the settings did not load, and stays closed', async () => {
     resetDb().respond('rpc:my_notification_prefs', { error: { message: 'not_authenticated' } })
     renderPrefs()
-    expect(await screen.findByText(t('errors.codes.not_authenticated'))).toBeInTheDocument()
+    const [line] = await screen.findAllByText(t('errors.codes.not_authenticated'))
+    expect(line).toBeVisible()
+    const retry = screen.getByText(t('common.retry'))
+    expect(retry).not.toBeVisible()
+    fireEvent.click(line!)
+    expect(retry).toBeVisible()
   })
 })

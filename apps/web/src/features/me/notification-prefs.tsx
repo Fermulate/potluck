@@ -6,14 +6,13 @@ import {
   type NotificationPref,
 } from '@potluck/api'
 import { t } from '@potluck/i18n'
-import { Button, cn, Skeleton, Switch, toast } from '@potluck/ui'
+import { Button, cn, MoreOptions, Skeleton, Switch, toast } from '@potluck/ui'
 import { onlineManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlarmClock,
   ArrowRightLeft,
   BellRing,
   CalendarHeart,
-  Mail,
   MessageCircle,
   PencilLine,
   Receipt,
@@ -22,7 +21,8 @@ import {
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useUserId } from '@/lib/auth'
-import { errorMessage } from '@/lib/errors'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem, loadProblemText } from '@/features/shell/load-state'
 import { useFlag } from '@/lib/queries'
 import { supabase } from '@/lib/supabase'
 import type { PushState } from './use-web-push'
@@ -157,23 +157,32 @@ export function NotificationPrefs({ push }: { push?: DevicePush }) {
   const change = (category: NotificationCategory, channel: Channel, on: boolean) =>
     save.mutate({ category, channel, on })
 
+  const problem = loadProblem(prefs)
+  const on = rows.filter((p) => channels.some((c) => p[`${c}_allowed`] && p[c])).length
+
   return (
-    <div className="grid gap-3 border-t border-line pt-5">
-      <div className="grid gap-0.5">
-        <h3 id="me-notification-prefs" className="font-semibold">
-          {t('settings.notificationPrefs.title')}
-        </h3>
-        <p className="text-sm text-mute">{t('settings.notificationPrefs.hint')}</p>
-      </div>
+    <MoreOptions
+      label={t('settings.notificationPrefs.title')}
+      summary={
+        problem
+          ? loadProblemText(problem)
+          : prefs.data
+            ? t('settings.notificationPrefs.summary', { on, total: rows.length })
+            : t('common.loading')
+      }
+    >
+      <p className="text-sm text-mute">
+        {emailOn ? t('settings.notificationPrefs.hint') : t('settings.notificationPrefs.hintPush')}
+      </p>
       {pushQuiet && <PushHere push={push} />}
-      {prefs.isPending ? (
+      {problem ? (
+        <LoadProblem inline query={problem} />
+      ) : prefs.isPending ? (
         <div className="grid gap-3" aria-hidden>
           {Array.from({ length: 4 }, (_, i) => (
             <Skeleton key={i} className="h-12" />
           ))}
         </div>
-      ) : prefs.isError ? (
-        <p className="text-sm text-mute">{errorMessage(prefs.error)}</p>
       ) : (
         <div>
           <div
@@ -190,7 +199,7 @@ export function NotificationPrefs({ push }: { push?: DevicePush }) {
               ))}
             </span>
           </div>
-          <ul aria-labelledby="me-notification-prefs" className="grid">
+          <ul aria-label={t('settings.notificationPrefs.title')} className="grid">
             {rows.map((pref) => {
               const label = t(`settings.notificationPrefs.categories.${pref.category}.label`)
               return (
@@ -259,12 +268,6 @@ export function NotificationPrefs({ push }: { push?: DevicePush }) {
           </ul>
         </div>
       )}
-      {!emailOn && (
-        <p className="flex items-start gap-2 text-sm text-mute">
-          <Mail aria-hidden className="mt-0.5 size-4 shrink-0" />
-          {t('settings.notificationPrefs.emailSoon')}
-        </p>
-      )}
-    </div>
+    </MoreOptions>
   )
 }

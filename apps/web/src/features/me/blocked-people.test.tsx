@@ -35,6 +35,21 @@ describe('BlockedPeopleSection', () => {
     expect(await screen.findByText(t('settings.privacy.noneBlocked'))).toBeInTheDocument()
   })
 
+  it('says in the closed row that the list did not load, and tries again inside', async () => {
+    db().respond('rpc:my_blocks', { error: { message: 'Server error' } }, { data: [] })
+    renderSection()
+    expect(await screen.findByText(t('common.loading'))).toBeVisible()
+    const [line] = await screen.findAllByText(t('errors.generic'))
+    expect(line).toBeVisible()
+    expect(screen.queryByText(t('settings.privacy.noneBlocked'))).toBeNull()
+    const retry = screen.getByText(t('common.retry'))
+    expect(retry).not.toBeVisible()
+    fireEvent.click(line!)
+    expect(retry).toBeVisible()
+    fireEvent.click(retry)
+    expect(await screen.findByText(t('settings.privacy.noneBlocked'))).toBeVisible()
+  })
+
   it('unblocks someone', async () => {
     db().respond(
       'rpc:my_blocks',

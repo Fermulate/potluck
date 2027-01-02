@@ -10,7 +10,7 @@ import {
   type PaymentUpdate,
   type Settlement,
 } from '@potluck/api'
-import { dayKey, firstName, paymentProblem } from '@potluck/core'
+import { dayKey, paymentProblem } from '@potluck/core'
 import { springs } from '@potluck/tokens'
 import { formatMoney, intlLocale, t } from '@potluck/i18n'
 import {
@@ -19,14 +19,19 @@ import {
   Card,
   Confetti,
   Field,
+  FitLine,
   IconButton,
   Input,
   MoneyInput,
   Select,
   Skeleton,
+  textWidth,
   toast,
   usePrefersReducedMotion,
+  focusUnread,
+  UnreadCount,
 } from '@potluck/ui'
+import { amountProblem } from '@/features/expenses/form/amount-problem'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftRight, Check, ChevronRight } from 'lucide-react'
 import { animate, motion } from 'motion/react'
@@ -41,6 +46,7 @@ import { useDebts } from '@/features/balances/use-debts'
 import { groupTitle, todayIn } from '@/features/expenses/format'
 import { ConversionPreview } from '@/features/expenses/form/conversion-preview'
 import { CurrencyPicker } from '@/features/expenses/form/currency-picker'
+import { Money } from '@/features/expenses/money'
 import { MoneyPageShell } from '@/features/expenses/money-page-shell'
 import { GoodToKnow } from '@/features/help/help'
 import {
@@ -50,6 +56,9 @@ import {
   usePeople,
   useTimeZone,
 } from '@/features/expenses/money-data'
+import { memberName } from '@/features/groups/people'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 import { PayWith } from './pay-with'
 
 export interface SettledPayment {
@@ -97,8 +106,17 @@ export function SettleFlow({
 }) {
   const me = useUserId()
   const group = useMoneyGroup(groupId)
-  const debts = useDebts(groupId, group.data)
+  const { debts, problem: debtsProblem } = useDebts(groupId, group.data)
   const [done, setDone] = useState<SettledPayment | null>(null)
+
+  const problem = loadProblem(group) ?? debtsProblem
+  if (problem) {
+    return (
+      <MoneyPageShell title={t('settle.title')} onClose={onClose}>
+        <LoadProblem query={problem} />
+      </MoneyPageShell>
+    )
+  }
 
   if (!group.data || !debts) {
     return (
@@ -118,6 +136,7 @@ export function SettleFlow({
         <SettledMoment
           done={done}
           viewerId={me}
+          members={group.data.members}
           groupCurrency={group.data.currency}
           groupName={groupTitle(group.data, me)}
           onFinish={onFinish}
@@ -220,7 +239,7 @@ function PersonPicker({
           row(
             m,
             t('settle.youOwe', {
-              name: firstName(m.display_name),
+              name: memberName(m, group.members, me),
               amount: formatMoney(iOwe(m.id), group.currency),
             }),
             { to: m.id, amount: iOwe(m.id) },
@@ -235,7 +254,7 @@ function PersonPicker({
           row(
             m,
             t('settle.owesYou', {
-              name: firstName(m.display_name),
+              name: memberName(m, group.members, me),
               amount: formatMoney(owesMe(m.id), group.currency),
             }),
             { from: m.id, amount: owesMe(m.id) },
@@ -286,11 +305,15 @@ export function PaymentForm({
   const [fromUser, setFromUser] = useState(initialFrom)
   const [toUser, setToUser] = useState(initialTo)
   const [amount, setAmount] = useState<number | null>(initialAmount)
+  const [unread, setUnread] = useState(0)
   const [currency, setCurrency] = useState(editing?.currency ?? group.currency)
   const [day, setDay] = useState(savedDay)
   const [note, setNote] = useState(editing?.note ?? '')
   const [pickingCurrency, setPickingCurrency] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+
+  // The pictures and the heading say who pays whom; the two menus only open to change that.
+  const [changing, setChanging] = useState(false)
 
   const memberIds = group.members.map((m) => m.id)
   const role = group.members.find((m) => m.id === me)?.role
@@ -305,6 +328,7 @@ export function PaymentForm({
     }
   const locked =
     !!editing && (!memberIds.includes(editing.from_user) || !memberIds.includes(editing.to_user))
+  const canChange = !locked && group.members.length > 2
   const payer = person(fromUser)
   const payee = person(toUser)
   const owed = owedBetween(debts, fromUser, toUser)
@@ -389,12 +413,13 @@ export function PaymentForm({
 
   // Offline, recording waits with the form filled in, as in the expense form.
   const online = useOnline()
-  useWarnBeforeUnload(unreached || (!online && amount !== null))
+  useWarnBeforeUnload(unreached || (!online && (amount !== null || unread > 0)))
 
   const submit = (e?: FormEvent) => {
     e?.preventDefault()
     if (!online) return
     setSubmitted(true)
+    if (focusUnread(formRef.current)) return
     if (problem || !amount) return
     if (!unreached) {
       owedWhenSent.current = owed
@@ -412,29 +437,33 @@ export function PaymentForm({
     setFromUser(toUser)
     setToUser(fromUser)
     const back = owedBetween(debts, toUser, fromUser)
-    if (!editing && back > 0 && (amount === null || amount === owed)) setAmount(back)
+    const untouched = amount === null ? unread === 0 : amount === owed
+    if (!editing && back > 0 && untouched) setAmount(back)
   }
 
-  const nameOf = (m: MoneyMember) => (m.id === me ? t('common.you') : firstName(m.display_name))
+  const nameOf = (m: MoneyMember) => memberName(m, group.members, me)
   const heading =
     fromUser === me
-      ? t('settle.paying', { name: firstName(payee.display_name) })
+      ? t('settle.paying', { name: nameOf(payee) })
       : toUser === me
-        ? t('settle.receiving', { name: firstName(payer.display_name) })
+        ? t('settle.receiving', { name: nameOf(payer) })
         : t('settle.between', { from: nameOf(payer), to: nameOf(payee) })
   const fmt = (cents: number) => formatMoney(cents, group.currency)
-  const debtLine =
+  // Only in the group's own currency: what another one is worth is the server's to say.
+  const over = currency === group.currency && shownOwed > 0 ? (amount ?? 0) - shownOwed : 0
+  const debt =
     shownOwed > 0
       ? fromUser === me
-        ? t('settle.youOwe', { name: firstName(payee.display_name), amount: fmt(shownOwed) })
+        ? t('settle.youOwe', { name: nameOf(payee), amount: fmt(shownOwed) })
         : toUser === me
-          ? t('settle.owesYou', { name: firstName(payer.display_name), amount: fmt(shownOwed) })
+          ? t('settle.owesYou', { name: nameOf(payer), amount: fmt(shownOwed) })
           : t('settle.owes', { from: nameOf(payer), to: nameOf(payee), amount: fmt(shownOwed) })
       : fromUser === me
-        ? t('settle.noDebt', { name: firstName(payee.display_name) })
+        ? t('settle.noDebt', { name: nameOf(payee) })
         : toUser === me
-          ? t('settle.noDebtFrom', { name: firstName(payer.display_name) })
+          ? t('settle.noDebtFrom', { name: nameOf(payer) })
           : t('settle.noDebtBetween', { from: nameOf(payer), to: nameOf(payee) })
+  const debtLine = over > 0 && !editing ? t('settle.over', { debt, amount: fmt(over) }) : debt
 
   const options = [...group.members, ...(locked ? [payer, payee] : [])]
     .filter((m, i, all) => all.findIndex((x) => x.id === m.id) === i)
@@ -515,8 +544,36 @@ export function PaymentForm({
               </span>
             </div>
             <h2 className="font-display text-3xl leading-tight">{heading}</h2>
-            <p className="text-sm text-mute">{debtLine}</p>
+            <p aria-live="polite" className="text-sm text-mute">
+              {debtLine}
+            </p>
+            {canChange && !changing && (
+              <Button size="sm" variant="ghost" className="-mt-2" onClick={() => setChanging(true)}>
+                {t('settle.change')}
+              </Button>
+            )}
           </div>
+
+          {canChange && changing && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label={t('settle.paidBy')} className="min-w-0">
+                <Select
+                  value={fromUser}
+                  onValueChange={setFromUser}
+                  options={options}
+                  className={TRUNCATE}
+                />
+              </Field>
+              <Field label={t('settle.paidTo')} className="min-w-0">
+                <Select
+                  value={toUser}
+                  onValueChange={setToUser}
+                  options={options}
+                  className={TRUNCATE}
+                />
+              </Field>
+            </div>
+          )}
 
           {locked && (
             <p role="note" className="text-sm font-medium text-saffron-ink">
@@ -532,22 +589,23 @@ export function PaymentForm({
               className="w-full items-center"
             >
               {locked ? (
-                <span className="text-[3rem] leading-none font-extrabold tracking-tight">
-                  {formatMoney(amount ?? 0, currency, { locale: intlLocale() })}
+                <span className="w-full text-center text-[3rem] leading-none font-extrabold tracking-tight">
+                  <Money cents={amount ?? 0} currency={currency} tone="neutral" fit />
                 </span>
               ) : (
-                <MoneyInput
-                  // Swapping who paid can fill in the other direction's amount.
-                  key={`${fromUser}-${toUser}`}
-                  value={amount}
-                  onValueChange={setAmount}
-                  currency={currency}
-                  locale={intlLocale()}
-                  onCurrencyPress={() => setPickingCurrency(true)}
-                  currencyButtonLabel={`${t('settle.currency')}, ${currency}`}
-                  autoFocus={!initialAmount}
-                  className="w-full"
-                />
+                <UnreadCount value={setUnread}>
+                  <MoneyInput
+                    value={amount}
+                    onValueChange={setAmount}
+                    currency={currency}
+                    problemText={(problem, max) => amountProblem(problem, currency, max)}
+                    locale={intlLocale()}
+                    onCurrencyPress={() => setPickingCurrency(true)}
+                    currencyButtonLabel={`${t('settle.currency')}, ${currency}`}
+                    autoFocus={!initialAmount}
+                    className="w-full"
+                  />
+                </UnreadCount>
               )}
             </Field>
             {!!amount && amount > 0 && (
@@ -565,25 +623,17 @@ export function PaymentForm({
             )}
           </div>
 
+          {!editing && fromUser === me && toUser !== me && (
+            <PayWith
+              recipient={payee}
+              amountCents={amount}
+              currency={currency}
+              note={note.trim() || undefined}
+              onConfirmed={() => formRef.current?.requestSubmit()}
+            />
+          )}
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label={t('settle.paidBy')} className="min-w-0">
-              <Select
-                value={fromUser}
-                onValueChange={setFromUser}
-                options={options}
-                disabled={locked}
-                className={TRUNCATE}
-              />
-            </Field>
-            <Field label={t('settle.paidTo')} className="min-w-0">
-              <Select
-                value={toUser}
-                onValueChange={setToUser}
-                options={options}
-                disabled={locked}
-                className={TRUNCATE}
-              />
-            </Field>
             <Field label={t('settle.date')}>
               <Input
                 type="date"
@@ -601,16 +651,6 @@ export function PaymentForm({
               />
             </Field>
           </div>
-
-          {!editing && fromUser === me && toUser !== me && (
-            <PayWith
-              recipient={payee}
-              amountCents={amount}
-              currency={currency}
-              note={note.trim() || undefined}
-              onConfirmed={() => formRef.current?.requestSubmit()}
-            />
-          )}
         </fieldset>
       </form>
       <CurrencyPicker
@@ -635,12 +675,15 @@ export function PaymentForm({
 export function SettledMoment({
   done,
   viewerId,
+  members = [],
   groupCurrency,
   groupName,
   onFinish,
 }: {
   done: SettledPayment
   viewerId: string
+  /** The group's members, to tell apart people with the same first name. */
+  members?: readonly MoneyMember[]
   groupCurrency: string
   groupName: string
   onFinish: () => void
@@ -654,8 +697,8 @@ export function SettledMoment({
   const counts = settled && !reduced
   const [shown, setShown] = useState(counts ? start : remaining)
   const [fire, setFire] = useState(reduced && settled ? 1 : 0)
-  const from = firstName(done.from.display_name)
-  const to = firstName(done.to.display_name)
+  const from = memberName(done.from, members, viewerId)
+  const to = memberName(done.to, members, viewerId)
   const youPaid = done.from.id === viewerId
   const youGot = done.to.id === viewerId
 
@@ -706,17 +749,25 @@ export function SettledMoment({
       >
         <Check className="size-10" strokeWidth={3} />
       </motion.div>
-      <div role="status" aria-live="polite" className="flex flex-col items-center gap-2">
+      <div role="status" aria-live="polite" className="flex w-full flex-col items-center gap-2">
         <p
           aria-hidden
           className={
-            'tabular text-[4rem] leading-none font-extrabold tracking-tight transition-colors duration-500 ' +
+            'w-full tabular text-[4rem] leading-none font-extrabold tracking-tight transition-colors duration-500 ' +
             (settled && shown !== 0 ? 'text-tomato-ink' : 'text-olive-ink')
           }
         >
-          {settled
-            ? formatMoney(shown, groupCurrency, { locale: intlLocale() })
-            : formatMoney(done.paid, done.currency, { locale: intlLocale() })}
+          <FitLine
+            width={textWidth(
+              settled
+                ? formatMoney(start, groupCurrency, { locale: intlLocale() })
+                : formatMoney(done.paid, done.currency, { locale: intlLocale() }),
+            )}
+          >
+            {settled
+              ? formatMoney(shown, groupCurrency, { locale: intlLocale() })
+              : formatMoney(done.paid, done.currency, { locale: intlLocale() })}
+          </FitLine>
         </p>
         <h2 className="font-display text-3xl leading-tight">{title}</h2>
         <p className="text-[0.9375rem] text-mute">{line}</p>

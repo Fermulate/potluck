@@ -128,6 +128,25 @@ describe('ImportScreen', () => {
     expect(screen.getByRole('heading', { name: t('transfer.import.preview') })).toHaveFocus()
   })
 
+  it('shows no balances when the ones now fail to load, and says so', async () => {
+    const real = moneyQueries.balances
+    vi.spyOn(moneyQueries, 'balances').mockImplementation(
+      (client, groupId) =>
+        ({
+          ...real(client, groupId),
+          queryFn: async () => Promise.reject(new Error('offline')),
+        }) as never,
+    )
+    const { client } = renderScreen()
+    client.removeQueries({ queryKey: moneyKeys.balances(GROUP_ID) })
+    await upload(SPLITWISE)
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByRole('button', { name: t('common.retry') })).toBeVisible()
+    expect(
+      screen.queryByText(t('transfer.import.now', { amount: formatMoney(0, 'USD') })),
+    ).toBeNull()
+  })
+
   it('imports every row in one go and goes back to the expenses', async () => {
     const { client } = renderScreen()
     const invalidate = vi.spyOn(client, 'invalidateQueries')

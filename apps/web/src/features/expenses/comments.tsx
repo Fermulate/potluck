@@ -17,6 +17,8 @@ import { useState, type FormEvent } from 'react'
 import { useUserId } from '@/lib/auth'
 import { isSendEnter } from '@/lib/keyboard'
 import { supabase } from '@/lib/supabase'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 import { moneyErrorMessage, useNameOf, usePeople, useTimeZone } from './money-data'
 
 type ThreadComment = Pick<ExpenseComment, 'id' | 'author_id' | 'body' | 'created_at'>
@@ -51,24 +53,36 @@ function threadSource(subject: CommentSubject): ThreadSource {
 
 /** Comment thread on an expense. */
 export function ExpenseComments({
+  groupId,
   expenseId,
   canModerate,
   readOnly = false,
 }: {
+  groupId?: string
   expenseId: string
   canModerate: boolean
   /** Archived groups: comments can be read but not added or removed. */
   readOnly?: boolean
 }) {
-  return <CommentThread subject={{ expenseId }} canModerate={canModerate} readOnly={readOnly} />
+  return (
+    <CommentThread
+      groupId={groupId}
+      subject={{ expenseId }}
+      canModerate={canModerate}
+      readOnly={readOnly}
+    />
+  )
 }
 
 /** Comment thread on an expense or a payment. New comments show up instantly and for everyone. */
 export function CommentThread({
+  groupId,
   subject,
   canModerate,
   readOnly = false,
 }: {
+  /** The group it is in, for the names. */
+  groupId?: string
   subject: CommentSubject
   canModerate: boolean
   /** Archived groups: comments can be read but not added or removed. */
@@ -76,12 +90,14 @@ export function CommentThread({
 }) {
   const me = useUserId()
   const people = usePeople()
-  const nameOf = useNameOf()
+  const nameOf = useNameOf(groupId)
   const timeZone = useTimeZone()
   const queryClient = useQueryClient()
   const source = threadSource(subject)
   const key = source.queryKey
-  const { data: comments, isPending } = useQuery({ queryKey: key, queryFn: source.fetch })
+  const thread = useQuery({ queryKey: key, queryFn: source.fetch })
+  const { data: comments, isPending } = thread
+  const problem = loadProblem(thread)
   const [body, setBody] = useState('')
 
   const send = useMutation({
@@ -130,7 +146,7 @@ export function CommentThread({
 
   const count = comments?.length ?? 0
   // Read only with nothing to read: no empty "Comments" heading.
-  if (readOnly && !isPending && count === 0) return null
+  if (readOnly && !isPending && !problem && count === 0) return null
   return (
     <section aria-labelledby="comments-title" className="flex flex-col gap-4">
       <h2 id="comments-title" className="font-display text-2xl">
@@ -139,7 +155,9 @@ export function CommentThread({
           <span className="ml-2 font-sans tabular text-sm font-semibold text-mute">{count}</span>
         )}
       </h2>
-      {isPending ? (
+      {problem ? (
+        <LoadProblem inline query={problem} />
+      ) : isPending ? (
         <div aria-busy="true" className="flex flex-col gap-3">
           <Skeleton className="h-14" />
           <Skeleton className="h-14 w-4/5" />

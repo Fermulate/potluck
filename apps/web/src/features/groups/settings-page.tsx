@@ -1,5 +1,6 @@
 import {
   deleteGroup,
+  groupHasMoneyQueryOptions,
   groupKeys,
   restoreGroup,
   updateGroup,
@@ -9,7 +10,7 @@ import {
 import { can, checkTripDates, typeHasDates, type GroupType } from '@potluck/core'
 import { t } from '@potluck/i18n'
 import { Button, Card, ConfirmDialog, Field, Input, Skeleton, Switch, toast } from '@potluck/ui'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Archive, ArchiveRestore, LogOut, Trash2 } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
@@ -72,6 +73,7 @@ function DetailsForm({ group }: { group: GroupDetail }) {
   const [emoji, setEmoji] = useState(group.emoji ?? '')
   const [color, setColor] = useState(group.color ?? 'saffron')
   const [currency, setCurrency] = useState(group.currency)
+  const hasMoney = useQuery(groupHasMoneyQueryOptions(supabase, group.id))
   const [type, setType] = useState<GroupType>(group.type)
   const [dates, setDates] = useState({
     startsOn: group.starts_on ?? '',
@@ -125,9 +127,15 @@ function DetailsForm({ group }: { group: GroupDetail }) {
       <ColorPicker value={color} onChange={setColor} />
       <CurrencyField
         label={t('groups.create.currencyLabel')}
-        hint={t('groups.settings.currencyLocked')}
+        hint={
+          hasMoney.data
+            ? t('groups.settings.currencyLockedNow')
+            : t('groups.settings.currencyLocked')
+        }
         value={currency}
         onChange={setCurrency}
+        // Until that is known it stays closed, rather than open and then refused on save.
+        disabled={hasMoney.isPending || hasMoney.data === true}
       />
       <Button
         type="submit"
@@ -164,7 +172,7 @@ function SettingsBody({ group }: { group: GroupDetail }) {
   const [pending, setPending] = useState<Pending>(null)
   const editable = can(group.my_role, 'group.edit')
   const deletable = can(group.my_role, 'group.delete')
-  const debts = useDebts(group.id, group)
+  const { debts } = useDebts(group.id, group)
   const netsSquare = group.members.every((m) => m.net_cents === 0)
   const allSquare = netsSquare && debts?.length === 0
   const deleteBlocked = !netsSquare || (debts !== undefined && debts.length > 0)
@@ -301,7 +309,7 @@ function SettingsBody({ group }: { group: GroupDetail }) {
               <p className="max-w-sm text-sm wrap-anywhere text-mute">
                 {deleteBlocked
                   ? t('groups.settings.deleteBlocked')
-                  : t('groups.settings.deleteConfirm', { group: group.name })}
+                  : t('groups.settings.deleteHint')}
               </p>
               <Button
                 variant="danger"

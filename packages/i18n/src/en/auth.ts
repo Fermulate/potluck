@@ -7,9 +7,10 @@ export const auth = {
     noAccount: 'New here?',
     createAccount: 'Create an account',
     usePassword: 'Use a password instead',
-    /** After this device's session ended elsewhere ("Sign out everywhere", a new password). */
+    /** After this device's session ended elsewhere ("Sign out everywhere", a new password, two-step sign in turned on).
+     * The server only says the session is gone, never which of these it was. */
     sessionEnded:
-      'You were signed out here because your account was signed out everywhere or its password changed. Sign in again to pick up where you left off.',
+      'You were signed out here because your account was signed out everywhere, its password changed or two-step sign in was turned on. Sign in again to pick up where you left off.',
   },
   signUp: {
     title: 'Join the table',

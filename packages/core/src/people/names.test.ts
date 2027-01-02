@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanGuestName, firstName } from '../index'
+import { cleanGuestName, firstName, shortName } from '../index'
 
 // Same cases as private.clean_guest_name in supabase/tests/22_guest_links.test.sql.
 describe('cleanGuestName', () => {
@@ -24,5 +24,25 @@ describe('firstName', () => {
     expect(firstName('  Ben   Ortiz ')).toBe('Ben')
     expect(firstName('Cleo')).toBe('Cleo')
     expect(firstName('')).toBe('')
+  })
+})
+
+describe('shortName', () => {
+  const label = (names: string[]) => {
+    const people = names.map((name, i) => ({ id: `p${i}`, name }))
+    return people.map((p) => shortName(p, people))
+  }
+
+  it('is the first name when nobody else has it', () => {
+    expect(label(['Ava Chen', 'Ben Ortiz', 'Cleo'])).toEqual(['Ava', 'Ben', 'Cleo'])
+  })
+
+  it('adds the initial of the last name for people who share a first name', () => {
+    expect(label(['Uncle Bob', 'uncle  Jim', 'Ava Chen'])).toEqual(['Uncle B.', 'uncle J.', 'Ava'])
+    expect(label(['Sam', 'Sam Lee'])).toEqual(['Sam', 'Sam L.'])
+  })
+
+  it('gives the whole name when the initial is the same too', () => {
+    expect(label(['Sam Lee', 'Sam Lopez', 'Sam Reyes'])).toEqual(['Sam Lee', 'Sam Lopez', 'Sam R.'])
   })
 })

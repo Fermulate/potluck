@@ -79,6 +79,7 @@ export const groupKeys = {
   whiteboard: (groupId: string) => ['potluck', 'groups', 'whiteboard', groupId] as const,
   whiteboardHistory: (groupId: string) =>
     ['potluck', 'groups', 'whiteboard', groupId, 'history'] as const,
+  hasMoney: (groupId: string) => ['potluck', 'groups', 'has-money', groupId] as const,
   categoryHistory: (groupId: string) => ['potluck', 'groups', 'category-history', groupId] as const,
 }
 
@@ -410,6 +411,24 @@ export const categoryHistoryQueryOptions = (client: PotluckClient, groupId: stri
     staleTime: 5 * 60 * 1000,
   })
 
+/**
+ * Whether the group ever had an expense or a payment, deleted ones too: from then on its currency
+ * is fixed (the same rule as `private.guard_group_currency`).
+ */
+export const groupHasMoneyQueryOptions = (client: PotluckClient, groupId: string) =>
+  queryOptions({
+    queryKey: groupKeys.hasMoney(groupId),
+    queryFn: async () => {
+      const [expenses, payments] = await Promise.all([
+        client.from('expenses').select('id').eq('group_id', groupId).limit(1),
+        client.from('settlements').select('id').eq('group_id', groupId).limit(1),
+      ])
+      if (expenses.error) throw expenses.error
+      if (payments.error) throw payments.error
+      return expenses.data.length > 0 || payments.data.length > 0
+    },
+  })
+
 export async function setMemberRole(
   client: PotluckClient,
   groupId: string,
@@ -535,6 +554,17 @@ export const invitePreviewQueryOptions = (
 /** Joins the group behind `code` and returns its id. */
 export async function acceptInvite(client: PotluckClient, code: string): Promise<string> {
   const { data, error } = await client.rpc('accept_invite', { code })
+  if (error) throw error
+  return data
+}
+
+/**
+ * The same for an account that just signed up from the invite, so it needs no further tap. Null
+ * when it did not join: a seat is saved for someone in that group, and it may be theirs, which
+ * they can only take before joining.
+ */
+export async function joinAfterSignUp(client: PotluckClient, code: string): Promise<string | null> {
+  const { data, error } = await client.rpc('join_after_sign_up', { code })
   if (error) throw error
   return data
 }

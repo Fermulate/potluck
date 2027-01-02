@@ -43,6 +43,23 @@ export function detectTimezone(): string {
   }
 }
 
+/**
+ * A zone by its city ("New York"), which reads the same in every language. The few without one
+ * ("Etc/GMT+5", whose sign is the wrong way round) go by their offset from UTC.
+ */
+export function timeZoneCity(zone: string): string {
+  const [region, ...rest] = zone.split('/')
+  if (rest.length > 0 && region !== 'Etc') return rest.at(-1)!.replaceAll('_', ' ')
+  try {
+    const offset = new Intl.DateTimeFormat('en', { timeZone: zone, timeZoneName: 'shortOffset' })
+      .formatToParts(new Date())
+      .find((part) => part.type === 'timeZoneName')?.value
+    return !offset || offset === 'GMT' ? 'UTC' : offset.replace('GMT', 'UTC')
+  } catch {
+    return zone
+  }
+}
+
 let cachedZones: string[] | null = null
 
 export function timezones(): string[] {

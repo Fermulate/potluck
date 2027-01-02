@@ -57,7 +57,7 @@ export function AvailabilityHeatmap({
   viewerId,
   label,
   avatarUrl,
-  nameOf = personName,
+  nameOf: givenName,
 }: AvailabilityHeatmapProps) {
   const reduced = usePrefersReducedMotion()
   const gridRef = useRef<HTMLDivElement>(null)
@@ -68,6 +68,7 @@ export function AvailabilityHeatmap({
   })
 
   const people = useMemo(() => members.filter((m) => !m.deleted), [members])
+  const nameOf = givenName ?? ((person: PlanMember | undefined) => personName(person, people))
   const byId = useMemo(() => new Map(people.map((m) => [m.userId, m])), [people])
 
   const info = useMemo(() => {
@@ -180,7 +181,10 @@ export function AvailabilityHeatmap({
           )
         }}
       />
-      <HeatLegend showBusy={!!busy && busy.size > 0} />
+      <HeatLegend
+        showMine={rows.some((r) => r.userId === viewerId)}
+        showBusy={!!busy && busy.size > 0}
+      />
     </div>
   )
 }
@@ -208,12 +212,12 @@ function Inspector({
   return (
     <div
       aria-live="polite"
-      className="flex min-h-[3.75rem] items-center gap-3 rounded-[0.875rem] border border-line bg-card px-3.5 py-2.5 [--avatar-ring:var(--pl-card)]"
+      className="flex min-h-[3.75rem] items-center gap-3 rounded-[0.875rem] border border-line bg-card px-3.5 py-2.5 [--avatar-ring:var(--pl-card)] max-sm:min-h-[4.75rem]"
     >
       {slotName ? (
         <>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold">{slotName}</p>
+            <p className="text-sm font-bold text-pretty">{slotName}</p>
             <p className="truncate text-xs text-mute">
               {free === 0
                 ? t('availability.nobodyYet')
@@ -241,24 +245,49 @@ function Inspector({
   )
 }
 
-/** The heat scale, plus the hatched busy swatch when there is busy time on the grid to explain. */
-export function HeatLegend({ showBusy = false }: { showBusy?: boolean }) {
+/**
+ * The heat scale, plus what else the grid can show: the dot and the ring on the viewer's own
+ * times, and the hatching of their busy time.
+ */
+export function HeatLegend({
+  showMine = false,
+  showBusy = false,
+}: {
+  showMine?: boolean
+  showBusy?: boolean
+}) {
   return (
-    <div className="flex items-center gap-2 text-xs text-mute">
-      <span>{t('availability.heatLegendNobody')}</span>
-      <span className="flex gap-0.5" aria-hidden>
-        {([0, 1, 2, 3, 4] as const).map((l) => (
-          <HeatCell key={l} level={l} className="size-3.5 min-h-0 rounded-[3px]" />
-        ))}
-      </span>
-      <span>{t('availability.heatLegendAll')}</span>
-      {showBusy && (
-        <span className="ml-auto flex items-center gap-1.5">
-          <HeatCell level={0} busy className="size-3.5 min-h-0 rounded-[3px]" aria-hidden />
-          {t('availability.busy')}
+    <div className="flex items-start gap-2 text-xs text-mute">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1.5">
+        <span className="flex items-center gap-2">
+          <span>{t('availability.heatLegendNobody')}</span>
+          <span className="flex gap-0.5" aria-hidden>
+            {([0, 1, 2, 3, 4] as const).map((l) => (
+              <HeatCell key={l} level={l} className="size-3.5 min-h-0 rounded-[3px]" />
+            ))}
+          </span>
+          <span>{t('availability.heatLegendAll')}</span>
         </span>
-      )}
-      <Help topic="heatmap" className={showBusy ? undefined : 'ml-auto'} />
+        {showMine &&
+          (['yes', 'maybe'] as const).map((level) => (
+            <span key={level} className="flex items-center gap-1.5">
+              <HeatCell
+                level={2}
+                mine={level}
+                className="size-3.5 min-h-0 rounded-[3px]"
+                aria-hidden
+              />
+              {t(`availability.heatLegendMine.${level}`)}
+            </span>
+          ))}
+        {showBusy && (
+          <span className="flex items-center gap-1.5">
+            <HeatCell level={0} busy className="size-3.5 min-h-0 rounded-[3px]" aria-hidden />
+            {t('availability.busy')}
+          </span>
+        )}
+      </div>
+      <Help topic="heatmap" />
     </div>
   )
 }

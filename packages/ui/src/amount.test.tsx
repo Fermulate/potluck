@@ -79,4 +79,27 @@ describe('Amount', () => {
     render(<Amount cents={99900} currency="USD" locale="en-US" countUp />)
     expect(screen.getByText('$999.00')).toHaveClass('sr-only')
   })
+
+  describe('set to fit its container', () => {
+    /** Largest font size allowed, in percent of the container's width. */
+    function largestSize(cents: number, countUp = false) {
+      const { container, unmount } = render(
+        <Amount cents={cents} currency="USD" locale="en-US" fit countUp={countUp} />,
+      )
+      const line = container.querySelector<HTMLElement>('[style*="font-size"]')!
+      const [, share] = /([\d.]+)cqi/.exec(line.style.fontSize)!
+      unmount()
+      return Number(share)
+    }
+
+    it('gets smaller as the amount gets longer, with every digit still there', () => {
+      expect(largestSize(123456789)).toBeLessThan(largestSize(12345))
+      const { container } = render(<Amount cents={123456789} currency="USD" locale="en-US" fit />)
+      expect(container.querySelector('[aria-hidden]')).toHaveTextContent('$1,234,567.89')
+    })
+
+    it('holds its size while counting up', () => {
+      expect(largestSize(123456789, true)).toBe(largestSize(123456789))
+    })
+  })
 })

@@ -60,8 +60,8 @@ We used Potluck the way real people would, with fresh accounts on a local stack,
 ## Seen, not changed
 
 - **Avatar colors on the invite page** do not match the rest of the app for the same person. `invite_preview` only returns first names (on purpose, the page is public), so the page seeds colors from names. Matching would need an RPC change.
-- **The organizer is "No reply" right after locking in.** Auto-RSVPing them would change behavior around RSVP notifications; left as is.
-- **A new person who signs up from an invite still taps Join after the profile step.** That tap is the "one-tap join" moment and makes the choice explicit.
+- **The organizer is "No reply" right after locking in.** Auto-RSVPing them would change behavior around RSVP notifications; left as is then. Since changed: [locking in marks them as going](../sequences.md#best-slots-and-scheduling).
+- **A new person who signs up from an invite still taps Join after the profile step.** That tap is the "one-tap join" moment and makes the choice explicit. Since changed: [choosing to sign up on the invite page](../sequences.md#join-through-an-invite-link) is that choice, unless a seat is saved in the group.
 - **Expense rows in another currency** show the expense currency (EUR) while the group header shows the converted USD total. The detail page explains the conversion.
 - **Location shows twice** on a scheduled plan on phones (hero and details card).
 - **The painter does not auto-scroll** while you drag past the bottom of the screen on a long day.

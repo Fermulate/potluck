@@ -1,4 +1,7 @@
 import { t } from '@potluck/i18n'
+import { createInvite } from '@potluck/api'
+import type { Locator } from '@playwright/test'
+import { groupWith } from './support/api'
 import { expect, test, unique } from './support/fixtures'
 
 test('create a group, share an invite, and a signed out friend joins', async ({
@@ -72,4 +75,83 @@ test('create a group, share an invite, and a signed out friend joins', async ({
   const later = await openAs(null)
   await later.goto(`/join/${code}`)
   await expect(later.getByRole('link', { name: t('invites.join.signInToJoin') })).toBeVisible()
+})
+
+test('someone who signs up from an invite is in the group without another tap', async ({
+  newUser,
+  openAs,
+}) => {
+  const owner = await newUser()
+  const group = await groupWith(owner, [])
+  const { code } = await createInvite(owner.client, { groupId: group.id })
+
+  const page = await openAs(null)
+  await page.goto(`/join/${code}`)
+  await page.getByRole('link', { name: t('invites.join.signUpToJoin') }).click()
+  const name = unique('Nia')
+  await page.getByLabel(t('auth.fields.name')).fill(name)
+  await page.getByLabel(t('auth.fields.email')).fill(`${name.toLowerCase()}@potluck.test`)
+  await page.getByLabel(t('auth.fields.password'), { exact: true }).fill('potluck-e2e-pass')
+  await page.getByRole('button', { name: t('auth.signUp.submit') }).click()
+  await page.getByRole('button', { name: t('onboarding.profile.save') }).click()
+
+  await expect(page).toHaveURL(new RegExp(`/groups/${group.id}$`))
+  await expect(page.getByText(t('invites.join.welcome', { group: group.name }))).toBeVisible()
+})
+
+test('a sign-up link made up to look like an invite joins nothing by itself', async ({
+  newUser,
+  openAs,
+}) => {
+  const owner = await newUser()
+  const group = await groupWith(owner, [])
+  const { code } = await createInvite(owner.client, { groupId: group.id })
+
+  const page = await openAs(null)
+  await page.goto(`/sign-up?redirect=${encodeURIComponent(`/join/${code}`)}`)
+  const name = unique('Nia')
+  await page.getByLabel(t('auth.fields.name')).fill(name)
+  await page.getByLabel(t('auth.fields.email')).fill(`${name.toLowerCase()}@potluck.test`)
+  await page.getByLabel(t('auth.fields.password'), { exact: true }).fill('potluck-e2e-pass')
+  await page.getByRole('button', { name: t('auth.signUp.submit') }).click()
+  await page.getByRole('button', { name: t('onboarding.profile.save') }).click()
+
+  // The invite itself, and the choice.
+  await expect(page).toHaveURL(new RegExp(`/join/${code}$`))
+  await expect(
+    page.getByRole('button', { name: t('invites.join.accept', { group: group.name }) }),
+  ).toBeVisible()
+})
+
+test('a one-word group name stays on a phone screen on its invite page', async ({
+  newUser,
+  openAs,
+}) => {
+  const [owner, friend] = await Promise.all([newUser(), newUser()])
+  // No hyphen: a browser may break a line there.
+  const name = `${unique('Supercalifragilistic')}Weekendawaywitheveryonewelike`.replace('-', '')
+  const group = await groupWith(owner, [], { name })
+  const { code } = await createInvite(owner.client, { groupId: group.id })
+  const fits = (shown: Locator) => shown.evaluate((el) => el.scrollWidth <= el.clientWidth)
+
+  const page = await openAs(friend)
+  await page.goto(`/join/${code}`)
+  const heading = page.getByRole('heading', { level: 1, name })
+  const join = page.getByRole('button', { name: t('invites.join.accept', { group: name }) })
+  await expect(join).toBeVisible()
+  for (const shown of [heading, join]) {
+    expect.soft(await fits(shown)).toBe(true)
+    const box = (await shown.boundingBox())!
+    expect.soft(box.x).toBeGreaterThanOrEqual(0)
+    expect.soft(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+  }
+
+  // Once in, the same link says so, with the name in the sentence.
+  const member = await openAs(owner)
+  await member.goto(`/join/${code}`)
+  const already = member.getByText(t('invites.join.alreadyMember', { group: name }))
+  await expect(already).toBeVisible()
+  const width = (await already.boundingBox())!.width
+  expect(await fits(already)).toBe(true)
+  expect(width).toBeLessThanOrEqual(member.viewportSize()!.width)
 })

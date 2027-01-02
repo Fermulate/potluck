@@ -59,7 +59,7 @@ function summary(
  */
 export function DefaultSplitSection({ groupId }: { groupId: string }) {
   const me = useUserId()
-  const nameOf = useNameOf()
+  const nameOf = useNameOf(groupId)
   const queryClient = useQueryClient()
   const group = useMoneyGroup(groupId)
   const [open, setOpen] = useState(false)

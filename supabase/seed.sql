@@ -292,7 +292,9 @@ $$;
 
 insert into public.event_rsvps (event_id, user_id, status, updated_at)
 select '20000000-0000-4000-8000-000000000002', pg_temp.uid(r.who), r.status::public.rsvp_status, now() - interval '1 day'
-from (values ('ava', 'going'), ('ben', 'going'), ('cleo', 'going'), ('dev', 'maybe'), ('eli', 'declined')) as r (who, status);
+from (values ('ava', 'going'), ('ben', 'going'), ('cleo', 'going'), ('dev', 'maybe'), ('eli', 'declined')) as r (who, status)
+-- Ben is going from the moment he locked in the time.
+on conflict (event_id, user_id) do nothing;
 
 -- Comments -------------------------------------------------------------------
 

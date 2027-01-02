@@ -8,7 +8,6 @@ export const groups = {
   yours: 'Tus grupos',
   showArchived: 'Ver archivados ({count})',
   hideArchived: 'Ocultar archivados',
-  loadError: 'Tus grupos no cargaron.',
   colors: {
     tomato: 'Tomate',
     saffron: 'Azafrán',
@@ -182,6 +181,9 @@ export const groups = {
       saved: 'Guardado. Los gastos nuevos empiezan con este reparto.',
       cleared: 'Los gastos nuevos vuelven a dividirse a partes iguales.',
     },
+    currencyLockedNow: 'Bloqueada, porque este grupo ya tiene movimientos.',
+    deleteHint:
+      'Desaparece para todos. Cualquiera del grupo puede recuperarlo desde Grupos durante 30 días.',
   },
 } satisfies Translation<typeof en.groups>
 
@@ -212,6 +214,7 @@ export const members = {
   balanceOwes: 'debe {amount}',
   settled: 'a mano',
   formerMember: 'Exmiembro',
+  makeOwnerHint: 'Desde ese momento lleva el grupo y puede eliminarlo. Tú te quedas como admin.',
 } satisfies Translation<typeof en.members>
 
 export const roles = {

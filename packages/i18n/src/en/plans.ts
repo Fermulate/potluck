@@ -37,13 +37,22 @@ export const events = {
     everyone: 'Everyone',
     nobody: 'Nobody',
     selectedCount: '{count} of {total} picked',
-    timezoneNote: 'Times are in {zone}.',
+    timezoneNote: 'Times are in {zone} time.',
     sectionWhat: 'The plan',
     sectionWhen: 'When',
     sectionWho: 'Who',
     submit: 'Start the poll',
     created: 'Poll is open. Now we wait for the group chat.',
     noGroups: 'Join or create a group first, then plan something with them.',
+    discardTitle: 'Discard this plan?',
+    /** Whose plan this will be, when there is no other group to pick. */
+    forGroup: 'With {group}',
+    /** What "More options" is set to. */
+    options: '{count} minute grid, {people}, {deadline}',
+    deadlineNone: 'no RSVP deadline',
+    deadlineBy: 'RSVP by {date}',
+    fixedNote:
+      'Days and hours are final once the poll opens. The title, place and details can still change.',
   },
   durationMinutes_one: '{count} minute',
   durationMinutes_other: '{count} minutes',
@@ -63,21 +72,21 @@ export const events = {
   nudge: 'Nudge',
   nudged: 'Nudged {when}',
   nudgeAgain: 'Nudge again',
-  allResponded: 'Everyone has added their times.',
+  allResponded: 'Everyone has added their times',
   requestSent_one: 'Nudged {count} person.',
   requestSent_other: 'Nudged {count} people.',
   awaiting: 'Waiting on {names}',
   lock: 'Lock it in',
   lockTitle: 'Lock in this time?',
-  lockConfirm: 'Lock in {date}? Everyone will get a heads up.',
+  lockConfirm:
+    'Lock in {date}? Everyone gets a heads up and you are marked as going. The time cannot be changed after this.',
   locked: 'Locked in. See you there.',
   cancel: 'Call it off',
   cancelTitle: 'Call off this plan?',
-  cancelConfirm: 'Call off {event}? Everyone will be told.',
+  cancelConfirm: 'Call off {event}? Everyone will be told, and it cannot be reopened.',
   cancelled: 'Plan called off.',
   cancelledBanner: 'This plan was called off.',
   doneBanner: 'This one already happened. Hope it was a good one.',
-  reopen: 'Reopen the poll',
   addToCalendar: 'Add to calendar',
   googleCalendar: 'Google Calendar',
   subscribeCalendar: 'Subscribe in your calendar app',
@@ -96,7 +105,7 @@ export const events = {
   durationShort: '{duration} long',
   minPeople_one: 'Needs at least {count} person',
   minPeople_other: 'Needs at least {count} people',
-  timezoneNote: 'Times shown in {zone}.',
+  timezoneNote: 'Times shown in {zone} time.',
   back: 'Back to plans',
   notFound: {
     title: 'That plan wandered off',
@@ -138,7 +147,6 @@ export const events = {
     body: 'Pick a few days and let everyone paint when they are free.',
     action: 'Plan something',
   },
-  emptyPast: 'Nothing in the rear view mirror yet.',
   errors: {
     event_not_found: 'That plan could not be found.',
     event_not_polling: 'This plan is no longer collecting times.',
@@ -167,6 +175,12 @@ export const events = {
     invalid_guest_limit: 'A link takes 1 to 100 guests.',
     saveFailed: 'Your times did not save. We will keep trying.',
     saveGaveUp: 'Your times still did not save. Tap Try again to resend.',
+  },
+  edit: {
+    /** The pencil by the title, and the sheet it opens. */
+    title: 'Edit plan',
+    hint: 'Days and hours stay as they are: they are what people answer for.',
+    saved: 'Plan updated.',
   },
 } as const
 
@@ -248,7 +262,7 @@ export const guests = {
     heatGridLabel: 'How everyone looks for {event}',
     gridLabel: 'Your times for {event}',
     cellCount: '{count} of {total} free',
-    timezoneNote: 'Times are in your time zone, {zone}.',
+    timezoneNote: 'Times are in your time zone ({zone}).',
     pitchTitle: 'Planning something yourself?',
     pitchBody: 'Potluck finds the night and splits the bill after. Free, no ads.',
     pitchAction: 'Try Potluck',
@@ -272,6 +286,7 @@ export const guests = {
     signUp: 'Sign up free',
     home: 'Back to Potluck',
     action: 'See what Potluck is',
+    notFoundTitle: 'No plan here',
   },
   scheduled: {
     kicker: '{name} locked in a time',
@@ -335,6 +350,15 @@ export const availability = {
   heatGridLabel: "Everyone's availability for {event}",
   mySlots_one: '{count} slot painted',
   mySlots_other: '{count} slots painted',
+  swipeHint: 'Swipe the dates to see more days.',
+  heatLegendMine: {
+    /** The dot on the cells the viewer painted. */
+    yes: 'You',
+    /** The ring. */
+    maybe: 'You, maybe',
+  },
+  /** The offline banner while times wait to be saved. */
+  offline: 'You are offline. Your times save once you are back.',
 } as const
 
 export const bestTime = {
@@ -347,8 +371,11 @@ export const bestTime = {
   missingCount_one: '{count} cannot make it',
   missingCount_other: '{count} cannot make it',
   lockIn: 'Pick this one',
-  none: 'No time works for enough people yet. Nudge the stragglers or widen the window.',
+  none: 'No time works for enough people yet. A nudge might help.',
   others: 'Runners up',
+  noAnswers: 'No answers yet. Best times show up here as people paint.',
+  noneAllIn:
+    'Everyone has answered, and no time works for enough people. A new poll with other days might.',
 } as const
 
 export const rsvp = {

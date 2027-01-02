@@ -10,7 +10,6 @@ export const quickPolls = {
       'Erstell eine Umfrage, schick den Link und sieh, wann alle Zeit haben. Niemand braucht ein Konto.',
     titleLabel: 'Worum geht es?',
     when: 'Wann könnte es sein?',
-    more: 'Mehr Optionen',
     summary: '{names}, bis zu {max} Personen, offen für {expiry}',
     namesOn: 'Mit Namen',
     namesOff: 'Anonym',
@@ -31,7 +30,7 @@ export const quickPolls = {
   page: {
     closes: 'Offen bis {date}.',
     resultsUntil: 'Die Ergebnisse bleiben bis {date} sichtbar.',
-    timezoneNote: 'Die Zeiten sind in deiner Zeitzone, {zone}.',
+    timezoneNote: 'Die Zeiten sind in deiner Zeitzone ({zone}).',
     answered_one: '{count} von {max} hat geantwortet',
     answered_other: '{count} von {max} haben geantwortet',
     anonymousNote: 'Die Antworten sind anonym.',

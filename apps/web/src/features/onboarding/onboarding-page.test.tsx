@@ -3,7 +3,8 @@ import { Toaster } from '@potluck/ui'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/render'
-import { authCallsTo, resetDb, respondAuth, rowsOf } from '@/test/supabase'
+import { authCallsTo, db, resetDb, respondAuth, rowsOf } from '@/test/supabase'
+import { rememberInvite } from '@/features/invites/invite-memory'
 import { OnboardingPage } from './onboarding-page'
 
 vi.mock('@/lib/supabase', () => import('@/test/supabase'))
@@ -47,7 +48,10 @@ async function saveProfile(name = '  Ava Chen ') {
 }
 
 describe('OnboardingPage', () => {
-  beforeEach(seed)
+  beforeEach(() => {
+    window.localStorage.clear()
+    seed()
+  })
 
   it('saves the profile, marks the account onboarded and moves to step two', async () => {
     renderPage()
@@ -88,6 +92,31 @@ describe('OnboardingPage', () => {
     const { router } = renderPage('/join/hikecrew-demo')
     await screen.findByRole('textbox', { name: t('onboarding.profile.nameLabel') })
     expect(screen.queryByText(t('onboarding.step', { step: 1, total: 2 }))).not.toBeInTheDocument()
+    await saveProfile()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/join/hikecrew-demo'))
+  })
+
+  it('joins the group of the invite they signed up from', async () => {
+    rememberInvite('hikecrew-demo')
+    db().respond('rpc:join_after_sign_up', { data: 'g-hike' })
+    db().respond('rpc:invite_preview_v2', { data: [{ name: 'Hike crew', status: 'valid' }] })
+    const { router } = renderPage('/join/hikecrew-demo')
+    await saveProfile()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/groups/g-hike'))
+    expect(db().rpcArgs('join_after_sign_up')).toEqual([{ code: 'hikecrew-demo' }])
+  })
+
+  it('asks on the invite page when the sign-up link was not reached from it', async () => {
+    const { router } = renderPage('/join/hikecrew-demo')
+    await saveProfile()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/join/hikecrew-demo'))
+    expect(db().rpcArgs('join_after_sign_up')).toEqual([])
+  })
+
+  it('leaves joining to them when a seat is saved in that group', async () => {
+    rememberInvite('hikecrew-demo')
+    db().respond('rpc:join_after_sign_up', { data: null })
+    const { router } = renderPage('/join/hikecrew-demo')
     await saveProfile()
     await waitFor(() => expect(router.state.location.pathname).toBe('/join/hikecrew-demo'))
   })

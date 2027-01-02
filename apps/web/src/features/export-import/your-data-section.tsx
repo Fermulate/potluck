@@ -1,10 +1,12 @@
 import { friendsQueryOptions } from '@potluck/api'
 import { t } from '@potluck/i18n'
-import { Button, Card, Field, Select } from '@potluck/ui'
+import { Button, Field, MoreOptions, Select } from '@potluck/ui'
 import { useQuery } from '@tanstack/react-query'
 import { Archive, FileSpreadsheet, Users } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Help } from '@/features/help/help'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem, loadProblemText } from '@/features/shell/load-state'
 import { useUserId } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
 import { useAccountExports } from './use-exports'
@@ -49,17 +51,18 @@ export function YourDataSection() {
   const friends = useQuery(friendsQueryOptions(supabase, viewerId))
   const [friendId, setFriendId] = useState('')
   const friend = friends.data?.find((f) => f.id === friendId)
+  const problem = loadProblem(friends)
 
   return (
-    <section aria-labelledby="me-data" className="grid gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="me-data" className="text-sm font-bold text-mute">
-          {t('transfer.yourData.title')}
-        </h2>
-        <Help topic="yourData" />
-      </div>
-      <Card padding="roomy" className="grid grid-cols-[minmax(0,1fr)] gap-5">
-        <p className="text-sm text-mute">{t('transfer.yourData.intro')}</p>
+    <section aria-label={t('transfer.yourData.title')}>
+      <MoreOptions
+        label={t('transfer.yourData.title')}
+        summary={problem ? loadProblemText(problem) : t('transfer.yourData.summary')}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-sm text-mute">{t('transfer.yourData.intro')}</p>
+          <Help topic="yourData" />
+        </div>
         <Row
           icon={<Archive />}
           title={t('transfer.yourData.backupTitle')}
@@ -99,6 +102,7 @@ export function YourDataSection() {
               : t('transfer.yourData.friendHint')
           }
         >
+          {problem && <LoadProblem inline query={problem} />}
           {(friends.data?.length ?? 0) > 0 && (
             <>
               <Field
@@ -132,7 +136,7 @@ export function YourDataSection() {
         <p className="border-t border-line pt-5 text-sm text-mute">
           {t('transfer.yourData.importHint')}
         </p>
-      </Card>
+      </MoreOptions>
     </section>
   )
 }

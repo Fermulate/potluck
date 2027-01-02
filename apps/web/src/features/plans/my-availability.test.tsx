@@ -1,8 +1,9 @@
 import type * as Api from '@potluck/api'
 import type * as Auth from '@/lib/auth'
 import { PlanError, plansKeys, type PlanAvailabilityRow } from '@potluck/api'
+import { toast } from '@potluck/ui'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, renderHook } from '@testing-library/react'
+import { act, cleanup, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PaintLevel } from '@/features/availability/grid'
@@ -20,14 +21,16 @@ vi.mock('@potluck/api', async (importOriginal) => ({
   setAvailability: (...args: unknown[]) =>
     setAvailability(...(args as Parameters<typeof setAvailability>)),
 }))
+let signedIn: string | null = 'me'
 vi.mock('@potluck/ui', () => ({ toast: { error: vi.fn() } }))
 vi.mock('@/lib/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof Auth>()),
   accessToken: () => 'session-token',
+  signedInAs: () => signedIn,
 }))
 vi.mock('@/lib/supabase', () => import('@/test/supabase'))
 
-const { useMyAvailability } = await import('./use-event')
+const { useMyAvailability } = await import('./my-availability')
 
 const EVENT = 'e1'
 const slotA = '2026-06-12T18:00:00.000Z'
@@ -55,13 +58,20 @@ describe('useMyAvailability', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     calls.length = 0
+    signedIn = 'me'
     setAvailability.mockClear()
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     client.setQueryData<PlanAvailabilityRow[]>(plansKeys.availability(EVENT), [
       { event_id: EVENT, user_id: 'ben', slot_start: slotA, level: 'yes' },
     ])
   })
-  afterEach(() => {
+  afterEach(async () => {
+    // Unsent times outlive the screen on purpose, so let go of this test's before the next one.
+    cleanup()
+    signedIn = 'somebody else'
+    for (const call of calls) call.deferred.resolve()
+    await flush()
+    window.dispatchEvent(new Event('online'))
     vi.useRealTimers()
     vi.unstubAllGlobals()
   })
@@ -204,6 +214,109 @@ describe('useMyAvailability', () => {
     act(() => vi.advanceTimersByTime(1_000))
     await flush()
     expect(calls).toHaveLength(2)
+  })
+
+  it.each(['on screen', 'after leaving the plan'])(
+    'waits for the connection without a word of failure, %s',
+    async (where) => {
+      const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      const failed = vi.mocked(toast.error).mockClear()
+      const { result, unmount } = renderHook(() => useMyAvailability(EVENT, 'me', map()), {
+        wrapper,
+      })
+      act(() => result.current.change(map([slotA, 'yes'])))
+      act(() => vi.advanceTimersByTime(60_000))
+      await flush()
+      expect(result.current.state).toBe('offline')
+      expect(calls).toHaveLength(0)
+      if (where !== 'on screen') unmount()
+
+      online.mockReturnValue(true)
+      act(() => {
+        window.dispatchEvent(new Event('online'))
+      })
+      await flush()
+      expect(calls.map((c) => c.slots)).toEqual([[{ slot_start: slotA, level: 'yes' }]])
+      expect(failed).not.toHaveBeenCalled()
+      online.mockRestore()
+    },
+  )
+
+  describe('left offline with times unsent', () => {
+    let online: ReturnType<typeof vi.spyOn>
+    const comeBack = () => {
+      online.mockReturnValue(true)
+      act(() => {
+        window.dispatchEvent(new Event('online'))
+      })
+      return flush()
+    }
+    const open = (userId = 'me') =>
+      renderHook(() => useMyAvailability(EVENT, userId, map()), { wrapper })
+
+    beforeEach(async () => {
+      online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      const { result, unmount } = open()
+      act(() => result.current.change(map([slotA, 'yes'])))
+      unmount()
+      await flush()
+    })
+    afterEach(() => online.mockRestore())
+
+    it('shows them on coming back, and only ever sends the newest', async () => {
+      const { result } = open()
+      expect([...result.current.value.keys()]).toEqual([slotA])
+      expect(result.current.state).toBe('offline')
+      act(() => result.current.change(map([slotA, 'yes'], [slotB, 'maybe'])))
+      await comeBack()
+      expect(calls.map((c) => c.slots.map((s) => s.slot_start))).toEqual([[slotA, slotB]])
+      calls[0]!.deferred.resolve()
+      await flush()
+      act(() => vi.advanceTimersByTime(60_000))
+      await flush()
+      expect(calls).toHaveLength(1)
+      expect(result.current.state).toBe('saved')
+      expect(cached()).toEqual([slotA, slotB])
+    })
+
+    it('leaves the next visit to load everyone when the plan is no longer cached', async () => {
+      const queryKey = plansKeys.availability(EVENT)
+      client.removeQueries({ queryKey })
+      await comeBack()
+      calls[0]!.deferred.resolve()
+      await flush()
+      const everyone: PlanAvailabilityRow[] = [
+        { event_id: EVENT, user_id: 'ben', slot_start: slotA, level: 'yes' },
+        { event_id: EVENT, user_id: 'me', slot_start: slotA, level: 'yes' },
+      ]
+      const visit = client.fetchQuery({
+        queryKey,
+        queryFn: async () => everyone,
+        staleTime: 30_000,
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(await visit).toEqual(everyone)
+    })
+
+    it('never sends them for somebody else who signs in', async () => {
+      signedIn = 'ben'
+      await comeBack()
+      expect(calls).toHaveLength(0)
+      // Nor later, and they are gone rather than waiting.
+      signedIn = 'me'
+      expect([...open().result.current.value.keys()]).toEqual([])
+      await comeBack()
+      expect(calls).toHaveLength(0)
+    })
+
+    it('holds them while nobody is signed in', async () => {
+      signedIn = null
+      await comeBack()
+      expect(calls).toHaveLength(0)
+      signedIn = 'me'
+      await comeBack()
+      expect(calls.map((c) => c.slots.map((s) => s.slot_start))).toEqual([[slotA]])
+    })
   })
 
   it('sends a paint still waiting on the pause when the painter unmounts', async () => {

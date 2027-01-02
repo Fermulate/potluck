@@ -18,6 +18,8 @@ export interface RsvpPanelProps {
   members: PlanMember[]
   viewerId: string
   deadline: string | null
+  /** An archived group's plan: the answers stay as they are. */
+  readOnly?: boolean
   timeZone: string
   avatarUrl?: (path: string | null) => string | null
 }
@@ -28,6 +30,7 @@ export function RsvpPanel({
   members,
   viewerId,
   deadline,
+  readOnly = false,
   timeZone,
   avatarUrl,
 }: RsvpPanelProps) {
@@ -57,6 +60,7 @@ export function RsvpPanel({
     { label: t('rsvp.noReply'), people: people.filter((m) => !byStatus.has(m.userId)) },
   ]
   const deadlinePassed = deadline ? Date.parse(deadline) < now : false
+  const closed = deadlinePassed || readOnly
 
   return (
     <Card padding="roomy" className="flex flex-col gap-4 [--avatar-ring:var(--pl-card)]">
@@ -76,7 +80,7 @@ export function RsvpPanel({
       <div
         role="radiogroup"
         aria-label={t('rsvp.title')}
-        aria-disabled={deadlinePassed || undefined}
+        aria-disabled={closed || undefined}
         className="grid grid-cols-3 gap-2"
       >
         {OPTIONS.map(({ value, icon: Icon, tone }) => {
@@ -88,12 +92,12 @@ export function RsvpPanel({
               role="radio"
               aria-checked={selected}
               // Answers close at the deadline; the chosen one stays lit so you can see it.
-              disabled={deadlinePassed}
+              disabled={closed}
               onClick={() => !selected && rsvp.mutate(value)}
               className={cn(
                 'flex h-14 flex-col items-center justify-center gap-0.5 rounded-[0.875rem] border text-sm font-bold transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] disabled:pointer-events-none',
                 selected ? tone : 'border-line-strong bg-card text-ink hover:border-ink/40',
-                deadlinePassed && !selected && 'opacity-45',
+                closed && !selected && 'opacity-45',
               )}
             >
               <Icon aria-hidden className="size-4" />

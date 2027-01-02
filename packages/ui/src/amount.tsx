@@ -3,6 +3,7 @@ import { durations } from '@potluck/tokens'
 import { animate } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { cn } from './cn'
+import { FitLine, textWidth } from './fit-line'
 import { usePrefersReducedMotion } from './hooks'
 
 export type AmountSign = 'auto' | 'always' | 'exceptZero' | 'never'
@@ -72,6 +73,8 @@ export interface AmountProps {
   surface?: AmountSurface
   /** Shrinks the currency symbol and cents so the whole number leads. */
   split?: boolean
+  /** A headline that fills its container: shrinks to fit rather than being cut off. */
+  fit?: boolean
   /** Tick up from 0 (or from the previous value) when the value changes. */
   countUp?: boolean
   /** Overrides the screen reader text, e.g. "You are owed $42.00". */
@@ -114,6 +117,7 @@ export function Amount({
   tone = 'auto',
   surface = 'default',
   split = false,
+  fit = false,
   countUp = false,
   srLabel,
   className,
@@ -136,7 +140,7 @@ export function Amount({
           : tone
   const label = srLabel ?? formatMoney(cents, currency, { locale, sign })
 
-  return (
+  const figure = (
     <span
       className={cn(
         'inline-flex items-baseline whitespace-nowrap tabular',
@@ -169,4 +173,10 @@ export function Amount({
       </span>
     </span>
   )
+  if (!fit) return figure
+  const width = f.formatToParts((cents || 0) / 10 ** minorUnits(currency)).reduce((sum, part) => {
+    const small = split && ['currency', 'decimal', 'fraction'].includes(part.type)
+    return sum + textWidth(part.value) * (small ? 0.5 : 1)
+  }, 0)
+  return <FitLine width={width}>{figure}</FitLine>
 }

@@ -3,6 +3,7 @@ import { formatMoney, LOCALES, setLocale, t } from '@potluck/i18n'
 import type { Page } from '@playwright/test'
 import { stackEnv } from './support/env'
 import { expect, test, unique, type TestUser } from './support/fixtures'
+import { groupWith } from './support/api'
 import { inbox, landingFor, verifyLink } from './support/mail'
 import { totp } from './support/totp'
 
@@ -156,6 +157,11 @@ test('two-step sign in: set up, asked at sign in, wrong code refused, off with a
   openAs,
 }) => {
   const user = await newUser()
+  // A phone that has been signed in all along, and a copy of this session with its old token.
+  const phone = await openAs(null)
+  await signIn(phone, user.email, user.password)
+  await expect(phone).toHaveURL(/\/home$/)
+  const old = await openAs(user)
   const page = await openAs(user)
   await page.goto('/me')
 
@@ -177,6 +183,23 @@ test('two-step sign in: set up, asked at sign in, wrong code refused, off with a
   await expect(codes).toBeVisible()
   await page.getByRole('button', { name: t('security.twoFactor.recovery.done') }).click()
   await expect(security(page).getByText(t('security.twoFactor.on'), { exact: true })).toBeVisible()
+
+  // The old token is refused once, then replaced: the page loads instead of staying grey.
+  await old.goto('/plans')
+  await expect(old.getByText(t('empty.plans.title'))).toBeVisible()
+
+  // Supabase ends every other session with the switch. The phone says so, and asks for the code
+  // after the password.
+  await phone.goto('/plans')
+  await expect(phone).toHaveURL(/\/sign-in/)
+  await expect(phone.getByText(t('auth.signIn.sessionEnded'))).toBeVisible()
+  await phone.getByLabel(t('auth.fields.email')).fill(user.email)
+  await phone.getByLabel(t('auth.fields.password'), { exact: true }).fill(user.password)
+  await phone.keyboard.press('Enter')
+  await expect(phone).toHaveURL(/\/two-factor/)
+  await phone.getByLabel(t('security.twoFactor.code')).fill(totp(secret))
+  await phone.getByRole('button', { name: t('security.challenge.submit') }).click()
+  await expect(phone).toHaveURL(/\/home$/)
 
   // A password alone gets nowhere, in the app or through the API.
   const elsewhere = await openAs(null)
@@ -332,6 +355,8 @@ test('the language switches every screen at once and follows the account', async
   await setLocale('en')
 
   const user = await newUser()
+  // A balance to show on Home.
+  await groupWith(user)
   const page = await openAs(user)
   await page.goto('/me')
 

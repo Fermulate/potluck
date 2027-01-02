@@ -1,4 +1,5 @@
 import { PlanError } from '@potluck/api'
+import { QueryObserver } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { authCallsTo, resetDb, respondAuth } from '@/test/supabase'
 import { isNotFoundError } from './errors'
@@ -15,6 +16,12 @@ describe('isNotFoundError', () => {
     expect(isNotFoundError(Object.assign(new Error('invite_not_found'), { code: 'PT404' }))).toBe(
       true,
     )
+  })
+
+  it('takes an address that holds no id at all for a missing thing', () => {
+    const message = 'invalid input syntax for type uuid: "xyz"'
+    expect(isNotFoundError({ code: '22P02', message })).toBe(true)
+    expect(isNotFoundError(new PlanError(message))).toBe(true)
   })
 
   it('leaves other failures alone', () => {
@@ -42,6 +49,33 @@ describe('query retries', () => {
 
   it('never retries a session that was signed out elsewhere', () => {
     expect(shouldRetry(0, { code: '42501', message: 'session_ended' })).toBe(false)
+  })
+})
+
+describe('two-step sign in turned on from another device', () => {
+  const refused = { code: '42501', message: 'mfa_required' }
+
+  beforeEach(() => resetDb())
+
+  it('asks once for a session that knows about it, without retrying', async () => {
+    const read = (key: string) =>
+      queryClient.fetchQuery({ queryKey: [key], queryFn: () => Promise.reject(refused) })
+    await Promise.allSettled([read('mfa-a'), read('mfa-b')])
+    expect(shouldRetry(0, refused)).toBe(false)
+    await vi.waitFor(() => expect(authCallsTo('refreshSession')).toHaveLength(1))
+  })
+
+  it('reads again when this session gave the code itself and only its token was old', async () => {
+    const access_token = `x.${btoa(JSON.stringify({ aal: 'aal2' }))}.x`
+    respondAuth('refreshSession', { data: { session: { access_token } } })
+    let asked = 0
+    const options = {
+      queryKey: ['mfa-own'],
+      queryFn: () => (++asked === 1 ? Promise.reject(refused) : Promise.resolve('read')),
+    }
+    const stop = new QueryObserver(queryClient, options).subscribe(() => undefined)
+    await vi.waitFor(() => expect(queryClient.getQueryData(['mfa-own'])).toBe('read'))
+    stop()
   })
 })
 

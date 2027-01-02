@@ -12,6 +12,8 @@ import { SendHorizontal } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { isSendEnter } from '@/lib/keyboard'
 import { supabase } from '@/lib/supabase'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 import { planErrorMessage } from './format'
 
 export interface CommentsThreadProps {
@@ -20,6 +22,8 @@ export interface CommentsThreadProps {
   viewerId: string
   timeZone: string
   avatarUrl?: (path: string | null) => string | null
+  /** An archived group: what was said stays, nothing can be added. */
+  readOnly?: boolean
 }
 
 /** The event's comment thread. New comments arrive live (see `useEventRealtime`). */
@@ -29,9 +33,12 @@ export function CommentsThread({
   viewerId,
   timeZone,
   avatarUrl,
+  readOnly = false,
 }: CommentsThreadProps) {
   const queryClient = useQueryClient()
-  const { data: comments } = useQuery(planQueries.comments(supabase, eventId))
+  const thread = useQuery(planQueries.comments(supabase, eventId))
+  const comments = thread.data
+  const problem = loadProblem(thread)
   const [body, setBody] = useState('')
   const byId = new Map(members.map((m) => [m.userId, m]))
   const key = plansKeys.comments(eventId)
@@ -67,12 +74,15 @@ export function CommentsThread({
     send.mutate(text)
   }
 
+  if (readOnly && comments?.length === 0) return null
   return (
     <section aria-labelledby="comments" className="flex flex-col gap-3">
       <h2 id="comments" className="text-xl font-bold tracking-tight">
         {t('events.comments.title')}
       </h2>
-      {!comments ? (
+      {problem ? (
+        <LoadProblem inline query={problem} />
+      ) : !comments ? (
         <div className="flex flex-col gap-3" aria-busy>
           <Skeleton className="h-14" />
           <Skeleton className="h-14" />
@@ -106,7 +116,7 @@ export function CommentsThread({
                   </p>
                   <p
                     className={cn(
-                      'mt-1 inline-block rounded-[1rem] rounded-tl-[0.25rem] px-3.5 py-2 text-[0.9375rem] leading-snug break-words whitespace-pre-wrap',
+                      'mt-1 inline-block rounded-[1rem] rounded-tl-[0.25rem] px-3.5 py-2 text-[0.9375rem] leading-snug wrap-anywhere whitespace-pre-wrap',
                       mine ? 'bg-ink text-paper' : 'bg-sunken text-ink',
                     )}
                   >
@@ -118,30 +128,32 @@ export function CommentsThread({
           })}
         </ol>
       )}
-      <form onSubmit={submit} className="flex items-end gap-2">
-        <label className="sr-only" htmlFor={`comment-${eventId}`}>
-          {t('events.comments.label')}
-        </label>
-        <textarea
-          id={`comment-${eventId}`}
-          value={body}
-          rows={1}
-          maxLength={2000}
-          onChange={(e) => setBody(e.target.value)}
-          onKeyDown={(e) => {
-            if (isSendEnter(e)) submit(e)
-          }}
-          placeholder={t('events.comments.placeholder')}
-          className="field-sizing-content max-h-40 min-h-11 flex-1 resize-none rounded-[1.375rem] border border-line-strong bg-card px-4 py-2.5 text-[0.9375rem] text-ink placeholder:text-mute focus-visible:border-ink focus-visible:outline-none"
-        />
-        <IconButton
-          type="submit"
-          label={t('events.comments.send')}
-          icon={<SendHorizontal />}
-          variant="ink"
-          disabled={!body.trim()}
-        />
-      </form>
+      {!readOnly && (
+        <form onSubmit={submit} className="flex items-end gap-2">
+          <label className="sr-only" htmlFor={`comment-${eventId}`}>
+            {t('events.comments.label')}
+          </label>
+          <textarea
+            id={`comment-${eventId}`}
+            value={body}
+            rows={1}
+            maxLength={2000}
+            onChange={(e) => setBody(e.target.value)}
+            onKeyDown={(e) => {
+              if (isSendEnter(e)) submit(e)
+            }}
+            placeholder={t('events.comments.placeholder')}
+            className="field-sizing-content max-h-40 min-h-11 flex-1 resize-none rounded-[1.375rem] border border-line-strong bg-card px-4 py-2.5 text-[0.9375rem] text-ink placeholder:text-mute focus-visible:border-ink focus-visible:outline-none"
+          />
+          <IconButton
+            type="submit"
+            label={t('events.comments.send')}
+            icon={<SendHorizontal />}
+            variant="ink"
+            disabled={!body.trim()}
+          />
+        </form>
+      )}
     </section>
   )
 }

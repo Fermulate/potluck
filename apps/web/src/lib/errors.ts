@@ -20,15 +20,19 @@ export function errorCode(error: unknown): string | null {
   return null
 }
 
+const BAD_UUID = /^invalid input syntax for type uuid/
+
 /**
  * True when the thing asked for does not exist (or is hidden from the viewer): RPCs raise
  * `*_not_found` with SQLSTATE PT404, which PostgREST answers with HTTP 404, and `.single()`
- * on zero rows fails with PGRST116. Retrying never changes the answer.
+ * on zero rows fails with PGRST116. An address whose id is not an id at all ("/plans/xyz") is
+ * refused by Postgres as bad uuid text. Retrying never changes the answer.
  */
 export function isNotFoundError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false
-  const e = error as { code?: unknown; status?: unknown }
+  const e = error as { code?: unknown; status?: unknown; message?: unknown }
   if (e.code === 'PT404' || e.code === 'PGRST116' || e.status === 404) return true
+  if (typeof e.message === 'string' && BAD_UUID.test(e.message)) return true
   return errorCode(error)?.endsWith('_not_found') ?? false
 }
 

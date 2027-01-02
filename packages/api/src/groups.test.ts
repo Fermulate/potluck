@@ -13,6 +13,7 @@ import {
   fetchGroup,
   fetchGroupInvites,
   fetchInvitePreview,
+  groupHasMoneyQueryOptions,
   fetchMyGroups,
   friendsQueryOptions,
   getOrCreateDirectGroup,
@@ -20,6 +21,7 @@ import {
   groupInvitesQueryOptions,
   groupKeys,
   invitePreviewQueryOptions,
+  joinAfterSignUp,
   leaveGroup,
   myGroupsQueryOptions,
   removeCoverFile,
@@ -367,6 +369,35 @@ describe('invites', () => {
     const fake = fakeSupabase().respond('rpc:accept_invite', { data: 'g1' })
     expect(await acceptInvite(fake.client, 'abc')).toBe('g1')
     expect(fake.rpcArgs('accept_invite')).toEqual([{ code: 'abc' }])
+  })
+
+  it('joins after sign up, or says it did not when a seat is saved there', async () => {
+    const fake = fakeSupabase().respond('rpc:join_after_sign_up', { data: 'g1' })
+    expect(await joinAfterSignUp(fake.client, 'abc')).toBe('g1')
+    expect(fake.rpcArgs('join_after_sign_up')).toEqual([{ code: 'abc' }])
+    const seat = fakeSupabase().respond('rpc:join_after_sign_up', { data: null })
+    expect(await joinAfterSignUp(seat.client, 'abc')).toBeNull()
+    const failing = fakeSupabase().respond('rpc:join_after_sign_up', { error: boom })
+    await expect(joinAfterSignUp(failing.client, 'abc')).rejects.toBe(boom)
+  })
+})
+
+describe('groupHasMoneyQueryOptions', () => {
+  const ask = (fake: ReturnType<typeof fakeSupabase>) =>
+    (groupHasMoneyQueryOptions(fake.client, 'g1').queryFn as unknown as () => Promise<boolean>)()
+
+  it('counts any expense or payment', async () => {
+    expect(await ask(fakeSupabase({ tables: { expenses: [], settlements: [] } }))).toBe(false)
+    const row = { id: 'x', group_id: 'g1' }
+    expect(await ask(fakeSupabase({ tables: { expenses: [row], settlements: [] } }))).toBe(true)
+    expect(await ask(fakeSupabase({ tables: { expenses: [], settlements: [row] } }))).toBe(true)
+  })
+
+  it('throws when it cannot tell', async () => {
+    await expect(ask(fakeSupabase().respond('from:expenses', { error: boom }))).rejects.toBe(boom)
+    await expect(ask(fakeSupabase().respond('from:settlements', { error: boom }))).rejects.toBe(
+      boom,
+    )
   })
 })
 

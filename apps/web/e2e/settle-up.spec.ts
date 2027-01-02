@@ -65,7 +65,7 @@ test('a payment can be commented on, deleted and restored from its page', async 
   await page.goto(`/groups/${group.id}`)
   await page
     .getByRole('link', {
-      name: new RegExp(t('settle.youPaid', { name: ben.name, amount: '' }).trim()),
+      name: new RegExp(t('settle.toPerson', { name: ben.name })),
     })
     .click()
   await expect(page).toHaveURL(/\/payments\//)

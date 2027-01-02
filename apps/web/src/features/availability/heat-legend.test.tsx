@@ -15,6 +15,14 @@ describe('HeatLegend', () => {
     expect(screen.getByText(t('availability.busy'))).toBeInTheDocument()
   })
 
+  it('explains the dot and the ring where the viewer has times of their own', () => {
+    const { rerender } = render(<HeatLegend />)
+    expect(screen.queryByText(t('availability.heatLegendMine.yes'))).not.toBeInTheDocument()
+    rerender(<HeatLegend showMine />)
+    expect(screen.getByText(t('availability.heatLegendMine.yes'))).toBeInTheDocument()
+    expect(screen.getByText(t('availability.heatLegendMine.maybe'))).toBeInTheDocument()
+  })
+
   it('links to the heatmap section of the guide', () => {
     render(<HeatLegend />)
     expect(

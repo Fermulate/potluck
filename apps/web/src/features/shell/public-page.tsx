@@ -108,13 +108,10 @@ export function Notice({ children }: { children: ReactNode }) {
 export function Pitch({
   title,
   body,
-  help,
   className,
 }: {
   title: string
   body: string
-  /** A "?" beside the action. */
-  help?: ReactNode
   className?: string
 }) {
   return (
@@ -126,12 +123,9 @@ export function Pitch({
     >
       <p className="font-semibold">{title}</p>
       <p className="text-sm text-mute">{body}</p>
-      <div className="flex items-center justify-between gap-2">
-        <Button asChild size="sm" variant="ghost" className="-ml-2 self-start">
-          <Link to="/sign-up">{t('guests.page.pitchAction')}</Link>
-        </Button>
-        {help}
-      </div>
+      <Button asChild size="sm" variant="ghost" className="-ml-2 self-start">
+        <Link to="/sign-up">{t('guests.page.pitchAction')}</Link>
+      </Button>
     </div>
   )
 }

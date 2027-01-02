@@ -1,6 +1,5 @@
 import { avatarSrc } from '@/lib/queries'
 import type { MoneyMember } from '@potluck/api'
-import { firstName } from '@potluck/core'
 import { formatMoney, t } from '@potluck/i18n'
 import {
   Avatar,
@@ -15,6 +14,7 @@ import {
 } from '@potluck/ui'
 import { Check, ChevronDown } from 'lucide-react'
 import { useState } from 'react'
+import { memberName } from '@/features/groups/people'
 import { Help } from '@/features/help/help'
 import { joinNames } from '@/features/plans/format'
 import { CompactMoneyInput } from './compact-inputs'
@@ -32,13 +32,6 @@ interface PayersFieldProps {
   refund: boolean
   disabled?: boolean
 }
-
-const nameOf = (member: MoneyMember | undefined, viewerId: string) =>
-  !member
-    ? t('expenses.form.formerMember')
-    : member.id === viewerId
-      ? t('common.you')
-      : firstName(member.display_name)
 
 /**
  * "Paid by": one tap for the usual single payer, or several people with what each paid. Opens
@@ -59,6 +52,8 @@ export function PayersField({
   const field = useField()
   const [open, setOpen] = useState(false)
   const byId = new Map(members.map((m) => [m.id, m]))
+  const nameOf = (member: MoneyMember | undefined) =>
+    member ? memberName(member, members, viewerId) : t('expenses.form.formerMember')
   // The viewer first, so it reads "You and Ben".
   const ids = [
     ...payerIds(value).filter((id) => id === viewerId),
@@ -69,7 +64,7 @@ export function PayersField({
   const left = payersLeft(value, totalCents)
   const money = (cents: number) => formatMoney(cents, currency, { locale })
   const summary = joinNames(
-    ids.map((id) => nameOf(byId.get(id), viewerId)),
+    ids.map((id) => nameOf(byId.get(id))),
     2,
   )
 
@@ -147,6 +142,7 @@ function PayersSheet({
   refund,
 }: Omit<PayersFieldProps, 'disabled'> & { open: boolean; onOpenChange: (open: boolean) => void }) {
   const money = (cents: number) => formatMoney(cents, currency, { locale })
+  const nameOf = (member: MoneyMember) => memberName(member, members, viewerId)
   const left = payersLeft(value, totalCents)
   const close = () => onOpenChange(false)
   // One tap to give what is still unpaid to the first person with nothing typed yet.
@@ -180,7 +176,7 @@ function PayersSheet({
                     variant="ghost"
                     aria-label={t('expenses.payers.fillRestLabel', {
                       amount: money(left),
-                      name: nameOf(restTo, viewerId),
+                      name: nameOf(restTo),
                     })}
                     onClick={() =>
                       onChange({
@@ -189,7 +185,7 @@ function PayersSheet({
                       })
                     }
                   >
-                    {t('expenses.payers.fillRest', { name: nameOf(restTo, viewerId) })}
+                    {t('expenses.payers.fillRest', { name: nameOf(restTo) })}
                   </Button>
                 )}
                 <Button onClick={close}>{t('expenses.payers.done')}</Button>
@@ -249,9 +245,7 @@ function PayersSheet({
                         src={avatarSrc(m.avatar_path)}
                         size="sm"
                       />
-                      <span className="min-w-0 flex-1 truncate font-semibold">
-                        {nameOf(m, viewerId)}
-                      </span>
+                      <span className="min-w-0 flex-1 truncate font-semibold">{nameOf(m)}</span>
                       {selected && (
                         <Check aria-hidden className="size-5 text-olive-ink" strokeWidth={3} />
                       )}
@@ -263,7 +257,7 @@ function PayersSheet({
           ) : (
             <ul className="flex flex-col divide-y divide-line">
               {members.map((m) => {
-                const name = nameOf(m, viewerId)
+                const name = nameOf(m)
                 return (
                   <li key={m.id} className="flex items-center gap-3 py-1.5">
                     <Avatar

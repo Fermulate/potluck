@@ -8,6 +8,7 @@ import { t } from '@potluck/i18n'
 import {
   AvatarStack,
   Button,
+  cn,
   Confetti,
   Skeleton,
   toast,
@@ -18,6 +19,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { motion } from 'motion/react'
 import { useState, type ReactNode } from 'react'
 import { GroupCover, GroupTile } from '@/features/groups/group-bits'
+import { rememberInvite } from './invite-memory'
 import { Wordmark } from '@/features/shell/brand'
 import { needsOnboarding, signOut, useSession } from '@/lib/auth'
 import { errorMessage, isNotFoundError } from '@/lib/errors'
@@ -158,8 +160,11 @@ export function JoinPage({ code }: { code: string }) {
   const faces = Array.from(
     { length: Math.max(group.member_count, group.first_names.length) },
     (_, i) => {
-      const name = group.first_names[i] ?? '?'
-      return { id: `${group.group_id}-${i}`, name }
+      const name = group.first_names[i]
+      const id = `${group.group_id}-${i}`
+      // Nobody's id is public. The name picks the color, as on a friend link, so the same person
+      // looks the same on both.
+      return name ? { id, name, seed: name } : { id, name: '?' }
     },
   )
   const line = namesLine(group)
@@ -200,7 +205,7 @@ export function JoinPage({ code }: { code: string }) {
           />
         )}
       </motion.div>
-      <div className={group.cover_path ? 'mt-4 grid gap-3' : 'grid gap-3'}>
+      <div className={cn('grid gap-3 wrap-anywhere', group.cover_path && 'mt-4')}>
         <p className="flourish text-2xl text-mute">
           {seat ? t('people.claim.title') : t('invites.join.title')}
         </p>
@@ -225,7 +230,7 @@ export function JoinPage({ code }: { code: string }) {
         {line && <p className="max-w-xs text-sm text-mute">{line}</p>}
       </div>
 
-      <div className="mt-2 grid w-full gap-3">
+      <div className="mt-2 grid w-full grid-cols-[minmax(0,1fr)] gap-3">
         {group.is_member ? (
           <>
             <p className="font-semibold">
@@ -255,7 +260,9 @@ export function JoinPage({ code }: { code: string }) {
           </>
         ) : session && !needsOnboarding(session) ? (
           <Button size="lg" block loading={joining} onClick={join}>
-            {seat ? t('people.claim.accept') : t('invites.join.accept', { group: group.name })}
+            <span className="min-w-0 truncate">
+              {seat ? t('people.claim.accept') : t('invites.join.accept', { group: group.name })}
+            </span>
           </Button>
         ) : session ? (
           <Button asChild size="lg" block>
@@ -266,7 +273,7 @@ export function JoinPage({ code }: { code: string }) {
         ) : (
           <>
             <Button asChild size="lg" block>
-              <Link to="/sign-up" search={{ redirect: here }}>
+              <Link to="/sign-up" search={{ redirect: here }} onClick={() => rememberInvite(code)}>
                 {seat ? t('people.claim.signUp') : t('invites.join.signUpToJoin')}
               </Link>
             </Button>

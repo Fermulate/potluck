@@ -118,6 +118,7 @@ export function BalanceHero({ summary }: { summary: BalanceSummary }) {
             surface="hero"
             tone={net > 0 ? 'owed' : 'owe'}
             split
+            fit
             countUp
             srLabel={label}
           />
@@ -125,8 +126,9 @@ export function BalanceHero({ summary }: { summary: BalanceSummary }) {
       )}
       {net === 0 && <p className="mt-2 text-sm text-hero-mute">{t('home.balance.settledHint')}</p>}
       <div aria-hidden className="my-5 border-t border-dashed border-current opacity-25" />
-      <div className="grid grid-cols-2 gap-5">
-        <div className="min-w-0">
+      {/* Side by side, or one under the other when an amount needs the whole line. */}
+      <div className="flex flex-wrap gap-x-5 gap-y-3 [&>*]:flex-[1_0_calc(50%-1.25rem)]">
+        <div>
           <p className="text-sm text-hero-mute">{t('home.balance.youOwe')}</p>
           <p className="mt-0.5 text-lg font-bold">
             <Amount
@@ -138,7 +140,7 @@ export function BalanceHero({ summary }: { summary: BalanceSummary }) {
             />
           </p>
         </div>
-        <div className="min-w-0">
+        <div>
           <p className="text-sm text-hero-mute">{t('home.balance.owedToYou')}</p>
           <p className="mt-0.5 text-lg font-bold">
             <Amount

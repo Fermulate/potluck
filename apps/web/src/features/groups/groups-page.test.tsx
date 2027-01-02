@@ -2,8 +2,9 @@ import type * as ApiModule from '@potluck/api'
 import type * as AuthModule from '@/lib/auth'
 import type { DeletedGroup, GroupDetail } from '@potluck/api'
 import { t } from '@potluck/i18n'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { onlineManager } from '@tanstack/react-query'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { group, VIEWER } from '@/test/fixtures'
 import { renderWithProviders } from '@/test/render'
 import { Toaster } from '@potluck/ui'
@@ -56,6 +57,7 @@ vi.mock('@/lib/realtime', () => ({
 }))
 
 describe('GroupsPage', () => {
+  afterEach(() => onlineManager.setOnline(true))
   beforeEach(() => {
     api.groups = []
     api.deleted = []
@@ -75,6 +77,18 @@ describe('GroupsPage', () => {
     expect(screen.getByText('you owe $60.51')).toBeInTheDocument()
     expect(screen.getByText('you are owed $25.00')).toBeInTheDocument()
     expect(screen.queryByText('Direct')).not.toBeInTheDocument()
+  })
+
+  it('says it is offline instead of loading forever, and loads once back', async () => {
+    api.groups = [group()]
+    onlineManager.setOnline(false)
+    renderWithProviders(<GroupsPage createOpen={false} onCreateOpenChange={() => {}} />, {
+      path: '/groups',
+    })
+    expect(await screen.findByText(t('errors.network'))).toBeVisible()
+    expect(screen.getByRole('button', { name: t('common.retry') })).toBeVisible()
+    act(() => onlineManager.setOnline(true))
+    expect(await screen.findByRole('heading', { name: 'Hike crew' })).toBeInTheDocument()
   })
 
   it('tucks archived groups behind a toggle', async () => {

@@ -17,6 +17,7 @@ import {
 } from '@/features/expenses/test-utils'
 import { template } from './test-utils'
 
+vi.mock('@/features/shell/use-discard-guard', () => import('@/test/discard-guard'))
 vi.mock('@/lib/supabase', () => import('@/features/expenses/fake-supabase'))
 vi.mock('@/lib/auth', () => ({ useUserId: () => 'aaaaaaaa-0000-4000-8000-000000000001' }))
 vi.mock('@potluck/api', async (importOriginal) => ({

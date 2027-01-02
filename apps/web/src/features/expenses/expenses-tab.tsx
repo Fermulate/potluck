@@ -13,27 +13,25 @@ import {
   Chip,
   cn,
   EmptyState,
-  IconButton,
   Input,
   Skeleton,
-  useMediaQuery,
   usePrefersReducedMotion,
 } from '@potluck/ui'
 import { Link } from '@tanstack/react-router'
-import { Download, Plus, Search, X } from 'lucide-react'
+import { Plus, Search, X } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useDeferredValue, useMemo, useState } from 'react'
 import { useUserId } from '@/lib/auth'
 import { FADE_RIGHT, useMoreToTheRight } from '@/lib/overflow'
 import { GoodToKnow } from '@/features/help/help'
-import { ActivityIconLink } from '@/features/activity/activity-link'
 import { ActiveFilterChips, FilterButton, FilterSheet } from '@/features/insights/filter-sheet'
 import { activeFilters, withoutFilter, type MoneyFilters } from '@/features/insights/filter-state'
-import { useGroupExport } from '@/features/export-import/use-exports'
 import { useBlockedInTab, useTabSplitNote } from '@/features/friends/split-note'
 import { HomeStarters } from '@/features/groups/home-starters'
 import { RecurringSection } from '@/features/recurring/recurring-section'
 import { SettlementActions } from '@/features/settle/settlement-actions'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 import { payersOf, settlementText } from './expense-math'
 import { ExpenseRow, SettlementRow } from './expense-row'
 import { categoryEmoji, categoryLabel, dayLabel, groupByDay, groupTitle, todayIn } from './format'
@@ -63,9 +61,8 @@ export function ExpensesTab({
   useGroupMoneyRealtime(groupId)
   const me = useUserId()
   const timeZone = useTimeZone()
-  const nameOf = useNameOf()
+  const nameOf = useNameOf(groupId)
   const reduced = usePrefersReducedMotion()
-  const wide = useMediaQuery('(min-width: 40rem)')
   const [chipsRef, moreChips] = useMoreToTheRight<HTMLDivElement>()
   const group = useMoneyGroup(groupId)
   const expenses = useGroupExpenses(groupId)
@@ -138,8 +135,12 @@ export function ExpensesTab({
   const splitNote = useTabSplitNote(groupId)
   // Payments count too: wait for them before calling the tab empty.
   const loading = expenses.isPending || group.isPending || settlements.isPending
+  const problem = loadProblem(expenses, group, settlements)
   const empty =
-    !loading && (expenses.data?.length ?? 0) === 0 && (settlements.data?.length ?? 0) === 0
+    !loading &&
+    !problem &&
+    (expenses.data?.length ?? 0) === 0 &&
+    (settlements.data?.length ?? 0) === 0
   const filtering = query.trim() !== '' || !noFilters(filters) || Boolean(filters.kind)
   const currency = group.data?.currency
   // What the filtered list adds up to, in the group currency: the whole of it and the viewer's
@@ -175,7 +176,8 @@ export function ExpensesTab({
     () =>
       (group.data?.members ?? []).map((m) => ({
         id: m.id,
-        name: m.id === me ? t('common.you') : m.display_name,
+        name: m.display_name,
+        label: m.id === me ? t('common.you') : undefined,
         avatarPath: m.avatar_path,
       })),
     [group.data, me],
@@ -190,8 +192,6 @@ export function ExpensesTab({
       categories:
         c === null || (filters.categories?.length === 1 && filters.categories[0] === c) ? [] : [c],
     })
-
-  const { exportGroup, busy: exporting } = useGroupExport(groupId)
 
   if (empty) {
     return (
@@ -230,8 +230,7 @@ export function ExpensesTab({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            // The whole label does not fit beside three buttons on a phone: the short word does.
-            placeholder={wide ? t('expenses.search') : t('search.title')}
+            placeholder={t('expenses.search')}
             aria-label={t('expenses.search')}
             leading={<Search />}
             className="h-11 rounded-pill"
@@ -239,14 +238,6 @@ export function ExpensesTab({
           />
         </div>
         <FilterButton filters={filters} onClick={() => setSheetOpen(true)} />
-        <IconButton
-          label={t('expenses.exportCsv')}
-          icon={<Download />}
-          variant="secondary"
-          onClick={exportGroup}
-          disabled={loading || exporting || !expenses.data?.length}
-        />
-        <ActivityIconLink groupId={groupId} />
         {!archived &&
           (splitNote ? (
             <Button
@@ -327,7 +318,9 @@ export function ExpensesTab({
 
       {!filtering && <RecurringSection groupId={groupId} />}
 
-      {loading ? (
+      {problem ? (
+        <LoadProblem query={problem} />
+      ) : loading ? (
         <ExpenseListSkeleton />
       ) : sections.length === 0 && filtering ? (
         <EmptyState

@@ -36,10 +36,12 @@ import { Help } from '@/features/help/help'
 import { errorMessage } from '@/lib/errors'
 import { avatarSrc } from '@/lib/queries'
 import { supabase } from '@/lib/supabase'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 
 /**
  * What the two of you owe each other across every shared group, per currency. Falls back to the
- * 1:1 tab while the totals load.
+ * 1:1 tab for a friend without totals.
  */
 function FriendBalance({ friend, total }: { friend: Friend; total: FriendTotal | undefined }) {
   const lines = total
@@ -79,7 +81,10 @@ function FriendBalance({ friend, total }: { friend: Friend; total: FriendTotal |
   return (
     <span className="flex flex-col items-end gap-0.5 text-right leading-tight">
       {directions.map((d) => (
-        <span key={String(d.owedToYou)} className="flex items-baseline gap-1.5">
+        <span
+          key={String(d.owedToYou)}
+          className="flex flex-wrap items-baseline justify-end gap-x-1.5"
+        >
           <span className="text-xs text-mute">{label(d.owedToYou)}</span>
           <span className={`tabular text-[0.9375rem] font-bold ${tone(d.owedToYou)}`}>
             {amounts(d.items)}
@@ -133,9 +138,10 @@ function AddFriendSheet({
 }) {
   const userId = useUserId()
   const queryClient = useQueryClient()
-  const { data: groups = [] } = useMyGroups()
+  const groupsQ = useMyGroups()
+  const problem = loadProblem(groupsQ)
   const [busy, setBusy] = useState<string | null>(null)
-  const invitable = groups.filter(
+  const invitable = groupsQ.data?.filter(
     (g) =>
       !g.is_direct &&
       !g.archived_at &&
@@ -183,6 +189,7 @@ function AddFriendSheet({
         size="sm"
       >
         <div className="grid grid-cols-[minmax(0,1fr)] gap-6 pt-2">
+          <Help topic="friends" showLabel className="-mt-2 justify-self-start" />
           <FriendLinkCard />
           <FriendEmailInvite />
 
@@ -219,7 +226,11 @@ function AddFriendSheet({
             </section>
           )}
 
-          {invitable.length === 0 ? (
+          {problem ? (
+            <LoadProblem inline query={problem} />
+          ) : !invitable ? (
+            <Skeleton className="h-12" />
+          ) : invitable.length === 0 ? (
             <div className="grid justify-items-start gap-3">
               <p className="text-sm text-mute">{t('friends.noGroups')}</p>
               <Button asChild variant="secondary">
@@ -262,11 +273,14 @@ const FRIEND_TABLES = [{ table: 'expenses' }, { table: 'settlements' }, { table:
 
 export function FriendsPage() {
   const userId = useUserId()
-  const { data: friends, isPending } = useQuery(friendsQueryOptions(supabase, userId))
+  const friendsQ = useQuery(friendsQueryOptions(supabase, userId))
+  const friends = friendsQ.data
   const [addOpen, setAddOpen] = useState(false)
   const suggestions = useSuggestions(friends)
   const [settling, setSettling] = useState<Friend | null>(null)
   const balances = useQuery(paymentQueries.friendBalances(supabase))
+  const isPending = friendsQ.isPending || (!!friends?.length && balances.isPending)
+  const problem = loadProblem(friendsQ, balances)
   const totals = useMemo(
     () => (balances.data ? friendTotals(balances.data) : undefined),
     [balances.data],
@@ -287,7 +301,6 @@ export function FriendsPage() {
       </Link>
       <PageHeader
         title={t('friends.title')}
-        subtitle={t('friends.subtitle')}
         actions={
           <div className="flex items-center gap-3">
             <Help topic="friendTotals" />
@@ -305,9 +318,12 @@ export function FriendsPage() {
           </div>
         }
       />
+      <p className="mt-2 text-[0.9375rem] text-mute">{t('friends.subtitle')}</p>
 
       <div className="mt-6">
-        {isPending ? (
+        {problem ? (
+          <LoadProblem query={problem} />
+        ) : isPending ? (
           <ul className="grid gap-2" aria-hidden>
             {Array.from({ length: 4 }, (_, i) => (
               <li key={i} className="flex items-center gap-3 rounded-card bg-card p-3">
@@ -347,11 +363,16 @@ export function FriendsPage() {
                       seed={friend.id}
                       src={avatarSrc(friend.avatar_path)}
                     />
-                    <span className="min-w-0 flex-1 truncate font-semibold">
-                      {friend.display_name}
+                    {/* Long totals go under the name instead of squeezing it out. */}
+                    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="min-w-0 flex-[1_1_7.5rem] truncate font-semibold">
+                        {friend.display_name}
+                      </span>
+                      <span className="ml-auto max-w-full">
+                        <FriendBalance friend={friend} total={total} />
+                      </span>
                     </span>
-                    <FriendBalance friend={friend} total={totals ? total : undefined} />
-                    <ChevronRight aria-hidden className="size-4 text-mute" />
+                    <ChevronRight aria-hidden className="size-4 shrink-0 text-mute" />
                   </Link>
                   {total && total.settleable.length > 0 && (
                     <div className="flex items-center gap-3 border-t border-dashed border-line bg-sunken/50 py-2 pr-2 pl-[3.75rem]">

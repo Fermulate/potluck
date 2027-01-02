@@ -199,7 +199,8 @@ export const settings = {
     copyFeed: 'Copiar link do feed',
     subscribe: 'Assinar',
     resetFeed: 'Redefinir link',
-    resetFeedHint: 'O link antigo para de funcionar.',
+    resetFeedHint:
+      'Você recebe um link novo, e o antigo para de funcionar na hora. Os calendários que o usam só voltam a atualizar quando você remover a assinatura antiga e adicionar o link novo.',
     connect: 'Conectar uma agenda',
     connectHint: 'Só vemos quando você está ocupado, nunca o que você está fazendo.',
     connected: 'Conectada',
@@ -211,6 +212,8 @@ export const settings = {
     blocked: 'Pessoas bloqueadas',
     noneBlocked: 'Ninguém bloqueado. Que beleza.',
     unblock: 'Desbloquear',
+    blockedCount_one: '{count} pessoa',
+    blockedCount_other: '{count} pessoas',
   },
   about: {
     title: 'Sobre',
@@ -226,7 +229,6 @@ export const settings = {
     push: 'Push',
     email: 'E-mail',
     channel: '{category}: {channel}',
-    emailSoon: 'As notificações por e-mail estão chegando. Até lá, sua caixa de entrada tem tudo.',
     failed: 'Essa configuração não foi salva. Tentar de novo?',
     offline: 'Você está sem conexão. Sua alteração será salva quando você voltar.',
     summaryEmail: 'Por e-mail',
@@ -276,6 +278,8 @@ export const settings = {
         about: 'o resumo mensal',
       },
     },
+    summary: 'Ativado em {on} de {total}',
+    hintPush: 'Sua caixa de entrada recebe tudo. Escolha o que também chega aos seus dispositivos.',
   },
   paymentMethods: {
     title: 'Formas de receber',

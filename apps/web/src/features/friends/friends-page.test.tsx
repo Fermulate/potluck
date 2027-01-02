@@ -95,6 +95,24 @@ describe('FriendsPage', () => {
     expect(within(await openTab('Ben Ortiz')).getByText(t('friends.settled'))).toBeInTheDocument()
   })
 
+  it('says so when balances fail, instead of calling everyone settled', async () => {
+    db().respond('rpc:friend_balances', { error: { message: 'Server error' } }, { data: [] })
+    renderPage()
+    const alert = await screen.findByRole('alert')
+    expect(screen.queryByText(t('friends.noTab'))).toBeNull()
+    fireEvent.click(within(alert).getByRole('button', { name: t('common.retry') }))
+    expect(await openTab('Ben Ortiz')).toBeVisible()
+  })
+
+  it('says so when groups fail, instead of asking to start one', async () => {
+    db().respond('from:groups', { error: { message: 'Server error' } })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: t('friends.add') }))
+    const sheet = await screen.findByRole('dialog', { name: t('friends.addTitle') })
+    expect(await within(sheet).findByRole('alert')).toBeVisible()
+    expect(within(sheet).queryByText(t('friends.noGroups'))).toBeNull()
+  })
+
   it('opens the friend page', async () => {
     renderPage()
     expect(await openTab('Ben Ortiz')).toHaveAttribute('href', '/friends/u-ben')
@@ -317,14 +335,14 @@ describe('FriendsPage', () => {
     })
     fireEvent.click(
       within(sheet).getByRole('checkbox', {
-        name: t('friends.settle.include', { group: 'Ben Ortiz' }),
+        name: t('friends.settle.include', { group: t('people.friendPage.oneOnOne') }),
       }),
     )
     const amount = within(sheet).getByRole('textbox', {
       name: t('friends.settle.amountFor', { group: 'Hike crew', currency: 'USD' }),
     })
     // The box says which currency it is in.
-    expect(amount.parentElement).toHaveTextContent('$')
+    expect(amount.closest('label')).toHaveTextContent('$')
     fireEvent.change(amount, { target: { value: '9' } })
     expect(within(sheet).getByRole('alert')).toHaveTextContent(
       t('friends.settle.upTo', { amount: '$5.00' }),

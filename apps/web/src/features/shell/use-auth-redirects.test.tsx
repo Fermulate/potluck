@@ -65,6 +65,19 @@ describe('useAuthRedirects', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/reset-password'))
   })
 
+  it('asks the guard again once the session knows it owes a code', async () => {
+    const { router } = await renderAt('/home')
+    const invalidate = vi.spyOn(router, 'invalidate')
+    const claims = btoa(JSON.stringify({ aal: 'aal1' }))
+    act(() =>
+      emitAuth('TOKEN_REFRESHED', {
+        access_token: `x.${claims}.x`,
+        user: { id: 'u-1', factors: [{ status: 'verified' }] },
+      }),
+    )
+    await waitFor(() => expect(invalidate).toHaveBeenCalled())
+  })
+
   it('ignores other auth events and stops listening on unmount', async () => {
     const { router, unmount } = await renderAt('/home')
     act(() => emitAuth('TOKEN_REFRESHED'))

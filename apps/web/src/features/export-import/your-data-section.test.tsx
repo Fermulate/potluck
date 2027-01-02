@@ -199,10 +199,26 @@ describe('YourDataSection', () => {
     const error = vi.spyOn(toast, 'error')
     vi.mocked(exportMyData).mockRejectedValueOnce(new Error('offline'))
     renderSection([])
+    fireEvent.click(await screen.findByText(t('transfer.yourData.summary')))
     expect(await screen.findByText(t('transfer.yourData.noFriends'))).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: t('transfer.yourData.backup') }))
     await waitFor(() => expect(error).toHaveBeenCalled())
     expect(save).not.toHaveBeenCalled()
+  })
+})
+
+describe('YourDataSection without friends loaded', () => {
+  it('says in the closed row that they did not load, and tries again inside', async () => {
+    renderInRouter(
+      <YourDataSection />,
+      seededClient((c) => c.removeQueries({ queryKey: groupKeys.friends(ME) })),
+    )
+    const [line] = await screen.findAllByText(t('errors.generic'))
+    expect(line).toBeVisible()
+    const retry = screen.getByText(t('common.retry'))
+    expect(retry).not.toBeVisible()
+    fireEvent.click(line!)
+    expect(retry).toBeVisible()
   })
 })
 

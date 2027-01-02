@@ -65,7 +65,7 @@ Heat scale for availability (0 to max): `#f1e9db`, `#f9dccf`, `#f4ab95`, `#ee7a5
 1. Settle-up: amount ticks to $0.00, confetti burst in palette colors, short haptic (`navigator.vibrate`) on mobile.
 2. Live heatmap: cells warm up in real time as friends paint availability (Supabase Realtime).
 3. Availability painter: press and drag to paint, works with touch, mouse, and keyboard (arrow keys + space).
-4. Split slider: drag a handle to move share between two neighbours; avatars nudge as shares change. Typed percents stay as typed and the status says how much is left or too much.
+4. Split slider: drag a handle to move share between two neighbours; avatars nudge as shares change (number fields alone with more than six people). Typed percents stay as typed and the status says how much is left or too much.
 5. Lock-in: the chosen slot "stamps" onto the timeline with a scale-and-settle animation.
 6. Invite page: big group emoji, stacked member faces, one-tap join.
 7. Skeletons and optimistic updates everywhere; no spinner visible longer than 300ms.
@@ -79,6 +79,14 @@ Heat scale for availability (0 to max): `#f1e9db`, `#f9dccf`, `#f4ab95`, `#ee7a5
   needs explaining, and opens a short note or the guide heading.
 - At `lg` the tab bar becomes a left rail and detail views open as a second pane.
 - The add button opens a quick sheet: Add expense, Plan something, Settle up.
+- A long form shows what every entry needs and folds the rest under one "More options" row
+  (`MoreOptions` in `@potluck/ui`): folded it says in a line what is set inside, and it opens by
+  itself when something in there is not the default.
+- An amount is never cut off: a missing digit reads as another number. Headline amounts shrink to
+  fit (`Amount fit`, `FitLine`); in a row, the amount moves to a line of its own before it is squeezed.
+- Below `lg` a toast sits under the top bar, over the page's title, so it covers neither the back or
+  close button nor anything to press further down; with a sheet open it sits above the sheet. On
+  wide screens it is in the bottom right corner. An error toast goes once something succeeds or the page changes.
 - Lists people scan (the Groups page) are one compact row per item on phones (tile, name, balance, 12px padding) so five or more fit; from `sm` up they become cards.
 - Titles that can be any length (a group's name in its header) stop at two lines, with the whole name in `title` and a tap to open it out.
 

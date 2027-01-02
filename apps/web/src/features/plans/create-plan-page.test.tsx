@@ -1,9 +1,10 @@
 import type * as Api from '@potluck/api'
 import type { PlanMember } from '@potluck/api'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { t } from '@potluck/i18n'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Radix measures controls with ResizeObserver, which jsdom lacks.
 globalThis.ResizeObserver ??= class {
@@ -13,6 +14,7 @@ globalThis.ResizeObserver ??= class {
 } as unknown as typeof ResizeObserver
 
 const navigate = vi.fn()
+vi.mock('@/features/shell/use-discard-guard', () => import('@/test/discard-guard'))
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigate,
   Link: ({ children }: { children: ReactNode }) => <a href="#">{children}</a>,
@@ -25,14 +27,12 @@ const members: PlanMember[] = [
 ]
 
 const createPlanEvent = vi.fn()
-const requestAvailability = vi.fn()
 let loadMembers: () => Promise<PlanMember[]> = async () => members
 vi.mock('@potluck/api', async (importOriginal) => {
   const actual = await importOriginal<typeof Api>()
   return {
     ...actual,
     createPlanEvent: (...args: unknown[]) => createPlanEvent(...args),
-    requestAvailability: (...args: unknown[]) => requestAvailability(...args),
     planQueries: {
       ...actual.planQueries,
       members: (_client: unknown, groupId: string) => ({
@@ -63,9 +63,9 @@ function renderForm() {
 }
 
 describe('PlanForm', () => {
+  afterEach(() => onlineManager.setOnline(true))
   beforeEach(() => {
     createPlanEvent.mockReset().mockResolvedValue({ id: 'new-event' })
-    requestAvailability.mockReset().mockResolvedValue(2)
     navigate.mockReset()
     loadMembers = async () => members
   })
@@ -79,7 +79,7 @@ describe('PlanForm', () => {
     expect(createPlanEvent).not.toHaveBeenCalled()
   })
 
-  it('creates the poll in the viewer zone, nudges the picked members, then opens it', async () => {
+  it('creates the poll in the viewer zone, asking the picked members, then opens it', async () => {
     renderForm()
     fireEvent.change(screen.getByLabelText("What's the plan?"), {
       target: { value: 'Taco night' },
@@ -101,13 +101,47 @@ describe('PlanForm', () => {
       min_attendees: 2,
       location: null,
     })
-    await waitFor(() =>
-      expect(requestAvailability).toHaveBeenCalledWith(expect.anything(), 'new-event', ['ben']),
-    )
+    expect(createPlanEvent.mock.calls[0]![2]).toEqual(['ben'])
+    await waitFor(() => expect(navigate).toHaveBeenCalled())
     expect(navigate).toHaveBeenCalledWith({
       to: '/plans/$eventId',
       params: { eventId: 'new-event' },
     })
+  })
+
+  it('sends the same plan under the same id when the first try got lost', async () => {
+    createPlanEvent.mockRejectedValueOnce(new Error('Failed to fetch'))
+    renderForm()
+    await screen.findByText('Ben Ortiz')
+    const title = screen.getByLabelText("What's the plan?")
+    fireEvent.change(title, { target: { value: 'Taco night' } })
+    const submit = screen.getByRole('button', { name: 'Start the poll' })
+    fireEvent.click(submit)
+    await screen.findByRole('alert')
+    fireEvent.click(submit)
+    await waitFor(() => expect(createPlanEvent).toHaveBeenCalledTimes(2))
+    const ids = createPlanEvent.mock.calls.map((call) => (call[1] as { id: string }).id)
+    expect(ids[0]).toBeTruthy()
+    expect(ids[1]).toBe(ids[0])
+  })
+
+  it('folds the rarer settings away under a line that says what they are', async () => {
+    renderForm()
+    await screen.findByText('Ben Ortiz')
+    const more = screen.getByText('More options').closest('details')!
+    expect(more).not.toHaveAttribute('open')
+    expect(more).toHaveTextContent('30 minute grid, needs at least 2 people, no RSVP deadline')
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    expect(more).toHaveAttribute('open')
+    expect(more).toHaveTextContent('at least 3 people')
+    fireEvent.click(screen.getByRole('button', { name: 'Fewer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fewer' }))
+    expect(more).toHaveTextContent('at least 1 person')
+  })
+
+  it('names the group even when there is only one', async () => {
+    renderForm()
+    expect(await screen.findByText('With Hike crew')).toBeInTheDocument()
   })
 
   it('keeps a multi code point emoji whole and only the last one typed', async () => {
@@ -143,6 +177,25 @@ describe('PlanForm', () => {
       expect(screen.getByRole('button', { name: 'Start the poll' })).toBeDisabled(),
     )
     expect(createPlanEvent).not.toHaveBeenCalled()
+  })
+
+  it('loads the members again on request and keeps what was typed', async () => {
+    loadMembers = vi.fn(async () => members).mockRejectedValueOnce(new Error('offline'))
+    renderForm()
+    fireEvent.change(screen.getByLabelText("What's the plan?"), {
+      target: { value: 'Taco night' },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Ben Ortiz')).toBeInTheDocument()
+    expect(screen.getByLabelText("What's the plan?")).toHaveValue('Taco night')
+    fireEvent.click(screen.getByRole('button', { name: 'Start the poll' }))
+    await waitFor(() => expect(createPlanEvent).toHaveBeenCalledTimes(1))
+  })
+
+  it('says it is offline instead of loading the members forever', async () => {
+    onlineManager.setOnline(false)
+    renderForm()
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('errors.network'))
   })
 
   it('shows the error and blocks the poll when members fail to load', async () => {

@@ -208,7 +208,7 @@ function MemberActions({
         <ActionRow
           icon={<Crown />}
           label={t('members.makeOwner')}
-          hint={t('groups.settings.transferConfirm', { name })}
+          hint={t('members.makeOwnerHint')}
           onClick={() => onPick({ kind: 'transfer', member })}
         />
       )}

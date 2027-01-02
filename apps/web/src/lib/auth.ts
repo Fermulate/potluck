@@ -111,6 +111,11 @@ export function useSession(): Session | null {
   return useSyncExternalStore(subscribe, () => current)
 }
 
+/** Who is signed in right now, or null. For work that outlives a screen; screens use `useUserId`. */
+export function signedInAs(): string | null {
+  return current?.user.id ?? null
+}
+
 /** The session's access token, for the one request sent outside the client (`rpc-keepalive`). */
 export function accessToken(): string | null {
   return current?.access_token ?? null
@@ -187,7 +192,7 @@ export function onSessionEnded(listener: () => void): () => void {
 
 /**
  * Whether this device was signed out because its session ended elsewhere ("Sign out
- * everywhere", a new password), so the sign-in page can say why. Read it once, then
+ * everywhere", a new password, two-step sign in turned on: the server does not say which), so the sign-in page can say why. Read it once, then
  * `clearSessionEnded()`.
  */
 export function sessionEndedHere(): boolean {
@@ -276,6 +281,24 @@ export function needsSecondFactor(session: Session | null): boolean {
   if (!session) return false
   const verified = session.user.factors?.some((f) => f.status === 'verified') ?? false
   return verified && assuranceLevel(session) !== 'aal2'
+}
+
+let asking: Promise<boolean> | null = null
+
+/**
+ * The server wants a code this session never gave: two-step sign in was turned on from another
+ * device, which the stored session does not know yet. Refreshing it brings the new factor in,
+ * and the `TOKEN_REFRESHED` event then leads to the code screen (`useAuthRedirects`). Answers
+ * true when no code is owed after all: this very session was the one that gave it.
+ */
+export function askForSecondFactor(): Promise<boolean> {
+  asking ??= loadSupabase()
+    .then((supabase) => supabase.auth.refreshSession())
+    .then(({ data }) => !!data.session && assuranceLevel(data.session) === 'aal2')
+    .finally(() => {
+      asking = null
+    })
+  return asking
 }
 
 /**

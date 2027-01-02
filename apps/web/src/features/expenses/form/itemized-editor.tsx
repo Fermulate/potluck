@@ -1,9 +1,9 @@
 import { avatarSrc } from '@/lib/queries'
-import { firstName } from '@potluck/core'
 import type { MoneyMember } from '@potluck/api'
 import type { Shares } from '@potluck/core'
 import { t } from '@potluck/i18n'
 import { Avatar, Button, IconButton, cn } from '@potluck/ui'
+import { memberName } from '@/features/groups/people'
 import { Money } from '../money'
 import { Plus, X } from 'lucide-react'
 import { CompactMoneyInput } from './compact-inputs'
@@ -39,7 +39,7 @@ export function ItemizedEditor({
   locale: string
   shares: Shares | null
 }) {
-  const name = (m: MoneyMember) => (m.id === viewerId ? t('common.you') : firstName(m.display_name))
+  const name = (m: MoneyMember) => memberName(m, members, viewerId)
   const change = (next: SplitDraft) => onChange(withTip(next))
   const update = (id: string, patch: Partial<ItemDraft>) =>
     change({
@@ -56,6 +56,7 @@ export function ItemizedEditor({
         {draft.items.map((item, index) => {
           const label =
             item.name.trim() || t('expenses.itemizedEditor.untitled', { number: index + 1 })
+          const everyone = chips.every((m) => item.userIds.includes(m.id))
           return (
             <li key={item.id} className="rounded-card border border-line bg-paper/60 p-3">
               <div className="flex items-center gap-2">
@@ -125,6 +126,25 @@ export function ItemizedEditor({
                     </button>
                   )
                 })}
+                {chips.length > 2 && (
+                  <button
+                    type="button"
+                    aria-label={t(
+                      everyone
+                        ? 'expenses.itemizedEditor.noneLabel'
+                        : 'expenses.itemizedEditor.allLabel',
+                      { item: label },
+                    )}
+                    onClick={() =>
+                      update(item.id, { userIds: everyone ? [] : members.map((m) => m.id) })
+                    }
+                    className="inline-flex h-9 items-center rounded-pill px-2.5 text-xs font-semibold text-mute underline decoration-line-strong underline-offset-4 hover:text-ink"
+                  >
+                    {everyone
+                      ? t('expenses.itemizedEditor.none')
+                      : t('expenses.itemizedEditor.all')}
+                  </button>
+                )}
               </div>
             </li>
           )
@@ -159,7 +179,8 @@ export function ItemizedEditor({
             locale={locale}
             value={draft.taxCents}
             onValueChange={(taxCents) => onChange({ ...draft, taxCents })}
-            className="h-10 w-28"
+            className="w-28"
+            inputClassName="h-10"
           />
         </dd>
         <dt className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -200,7 +221,8 @@ export function ItemizedEditor({
             locale={locale}
             value={draft.tipCents}
             onValueChange={(tipCents) => onChange({ ...draft, tipCents, tipPercent: null })}
-            className="h-10 w-28"
+            className="w-28"
+            inputClassName="h-10"
           />
         </dd>
         <dt>
@@ -215,7 +237,8 @@ export function ItemizedEditor({
             locale={locale}
             value={draft.discountCents}
             onValueChange={(discountCents) => onChange({ ...draft, discountCents })}
-            className="h-10 w-28"
+            className="w-28"
+            inputClassName="h-10"
           />
         </dd>
         <dt className="border-t border-line-strong pt-2 font-bold">

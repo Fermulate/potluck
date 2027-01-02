@@ -3,6 +3,34 @@ export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name
 }
 
+const sameName = (a: string, b: string) => a.toLocaleLowerCase() === b.toLocaleLowerCase()
+
+/** "Uncle B." for "Uncle Bob", or the name itself when it is one word. */
+function withInitial(name: string): string {
+  const words = name.trim().split(/\s+/)
+  const last = words.length > 1 ? [...words.at(-1)!][0] : undefined
+  return last ? `${words[0]} ${last.toLocaleUpperCase()}.` : firstName(name)
+}
+
+/**
+ * What to call someone among the people they are shown with: their first name, unless somebody
+ * else there has the same one. Then "Uncle B.", or the whole name when that is not enough.
+ */
+export function shortName(
+  person: { id: string; name: string },
+  among: Iterable<{ id: string; name: string }>,
+): string {
+  const first = firstName(person.name)
+  const sameFirst = [...among].filter(
+    (other) => other.id !== person.id && sameName(firstName(other.name), first),
+  )
+  if (sameFirst.length === 0) return first
+  const label = withInitial(person.name)
+  return sameFirst.some((other) => sameName(withInitial(other.name), label))
+    ? person.name.trim()
+    : label
+}
+
 // Invisible and zero width characters: soft hyphen, combining grapheme joiner, Arabic letter mark,
 // Hangul fillers, Khmer and Mongolian invisibles, zero width space and joiners, direction marks
 // and embeddings, word joiner and invisible operators, variation selectors, the BOM, musical

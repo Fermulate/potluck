@@ -1,6 +1,52 @@
-import { Toaster as SonnerToaster, toast, type ToasterProps as SonnerToasterProps } from 'sonner'
+import {
+  Toaster as SonnerToaster,
+  toast as sonner,
+  type ToasterProps as SonnerToasterProps,
+} from 'sonner'
 
-export { toast }
+/** An error this recent still belongs to what is happening now ("Saved, but the files..."). */
+const FRESH_MS = 1000
+const errorsShown = new Map<string | number, number>()
+
+/**
+ * Takes away error messages that no longer hold: the next thing went through, or the page they
+ * were about is gone. An error shown in the same moment stays.
+ */
+export function dismissStaleErrors() {
+  for (const [id, shownAt] of errorsShown) {
+    if (Date.now() - shownAt < FRESH_MS) continue
+    errorsShown.delete(id)
+    sonner.dismiss(id)
+  }
+}
+
+/** Sonner's `toast`, where a success clears the errors before it. */
+export const toast: typeof sonner = Object.assign(
+  ((...args: Parameters<typeof sonner>) => sonner(...args)) as typeof sonner,
+  sonner,
+  {
+    error: (...args: Parameters<typeof sonner.error>) => {
+      const id = sonner.error(...args)
+      errorsShown.set(id, Date.now())
+      return id
+    },
+    success: (...args: Parameters<typeof sonner.success>) => {
+      dismissStaleErrors()
+      return sonner.success(...args)
+    },
+  },
+)
+
+/**
+ * One rule below `lg`: under the top bar, over the page's title. The back and close buttons are
+ * above it, and what there is to do on a page comes further down or at the bottom edge. With a
+ * sheet open, whose title and close button are about there, it goes above the sheet instead.
+ */
+const BELOW_TOP_BAR = {
+  left: 12,
+  right: 12,
+  top: 'calc(var(--toast-top, 4rem) + env(safe-area-inset-top))',
+}
 
 export interface ToasterProps extends Omit<SonnerToasterProps, 'containerAriaLabel'> {
   /** Accessible name of the notifications region, e.g. "Notifications". */
@@ -18,8 +64,8 @@ export function Toaster({ label, theme = 'light', ...props }: ToasterProps) {
       theme={theme}
       position="top-center"
       gap={8}
-      offset={16}
-      mobileOffset={12}
+      offset={BELOW_TOP_BAR}
+      mobileOffset={BELOW_TOP_BAR}
       toastOptions={{
         unstyled: true,
         classNames: {

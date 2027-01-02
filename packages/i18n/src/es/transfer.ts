@@ -54,6 +54,7 @@ export const transfer = {
     importHint:
       '¿Vienes de Splitwise? Abre el grupo de Potluck donde va, luego Ajustes, Importar gastos.',
     preparing: 'Empaquetando',
+    summary: 'Copias de seguridad, hojas de cálculo e importación',
   },
   group: {
     title: 'Hojas de cálculo',

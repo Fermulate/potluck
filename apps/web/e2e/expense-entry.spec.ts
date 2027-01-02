@@ -40,9 +40,11 @@ test.describe('expense entry', () => {
 
     // 90 paid 60 by me and 30 by Ben, split equally between three.
     await startExpense(page, group, '90', description)
-    // Escape closes the sheet and puts focus back on "Paid by".
+    // Escape closes the sheet and puts focus back on "Paid by". Opened from the keyboard, as
+    // someone who needs that would: Safari never focuses a button that was clicked or tapped.
     const paidByButton = page.getByRole('button', { name: t('expenses.fields.paidBy') })
-    await paidByButton.click()
+    await paidByButton.focus()
+    await page.keyboard.press('Enter')
     await page.getByRole('dialog', { name: t('expenses.payers.title') }).waitFor()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -102,10 +104,10 @@ test.describe('expense entry', () => {
     await expect(everyone.getByRole('listitem').filter({ hasText: ben.name })).toContainText(
       t('balances.settledShort'),
     )
-    // The CSV.
-    await page.goto(`/groups/${group.id}`)
+    // The CSV, from the group's settings.
+    await page.goto(`/groups/${group.id}/settings`)
     const download = page.waitForEvent('download')
-    await page.getByRole('button', { name: t('expenses.exportCsv') }).click()
+    await page.getByRole('button', { name: t('transfer.group.export') }).click()
     const file = await download
     const csv = await (await file.createReadStream()).toArray()
     const text = Buffer.concat(csv).toString('utf8')
@@ -169,6 +171,7 @@ test.describe('expense entry', () => {
 
     // A 40 refund I received, split between us.
     await startExpense(page, group, '40', description)
+    await page.getByText(t('common.moreOptions')).click()
     await page.getByRole('switch', { name: t('expenses.refund.label') }).click()
     await expect(page.getByRole('button', { name: t('expenses.payers.receivedBy') })).toBeVisible()
     await expect(

@@ -77,7 +77,6 @@ export const expenses = {
   allCategories: 'All',
   listLabel: 'Expenses and payments',
   loading: 'Loading expenses',
-  exportCsv: 'Export CSV',
   exported: 'Saved {file}.',
   csv: {
     date: 'Date',
@@ -119,6 +118,16 @@ export const expenses = {
     archivedTitle: 'This group is archived',
     archived: '{group} is archived, so its expenses can be read but not added or changed.',
     backToGroup: 'Back to the group',
+    discardTitle: 'Discard this expense?',
+    discardChangesTitle: 'Discard your changes?',
+    itemsRequired: 'Put a price on at least one item.',
+    options: {
+      refund: 'refund',
+      noNotes: 'no notes',
+      notes: 'has notes',
+      once: 'does not repeat',
+      noRefund: 'not a refund',
+    },
   },
   currencyPicker: {
     title: 'Pick a currency',
@@ -152,6 +161,10 @@ export const expenses = {
     untitled: 'Item {number}',
     tipPercent: '{percent}%',
     tipPercentLabel: 'Tip {percent}% of the subtotal',
+    all: 'All',
+    none: 'None',
+    allLabel: 'Everyone had {item}',
+    noneLabel: 'Nobody had {item} yet',
   },
   receiptUpload: {
     uploading: 'Uploading receipt...',
@@ -262,6 +275,7 @@ export const expenses = {
     splitRefund: 'Refund split {type}',
     items: 'Items',
     itemPeople: 'Shared by {names}',
+    balancesHint: 'Who pays back whom is on {link}.',
   },
   errors: {
     not_allowed: 'Only the person who added or paid this, or an admin, can change it.',
@@ -484,6 +498,13 @@ export const expenses = {
     checkPrices: 'Check the prices against the photo, or untick the items to use the total only.',
     photoAlt: 'The receipt you scanned',
   },
+  amount: {
+    /** Why a typed amount is not read. One short line under the field. */
+    noDecimals: '{currency} has no decimals.',
+    tooManyDecimals: 'At most {digits} decimals.',
+    unclear: 'Not clear which amount. Type it like {example}.',
+    tooBig: 'The most is {amount}.',
+  },
 } as const
 
 export const categories = {
@@ -556,6 +577,7 @@ export const categories = {
     insurance: 'Insurance',
     taxes: 'Taxes',
   },
+  more: 'More',
 } as const
 
 export const splitTypes = {
@@ -566,6 +588,8 @@ export const splitTypes = {
     label: 'Percentages',
     short: 'Percent',
     hint: 'Slide until it feels fair. Must add up to 100%.',
+    /** With too many people for the slider. */
+    hintMany: 'Type a percent for each person. Must add up to 100%.',
   },
   shares: { label: 'Shares', short: 'Shares', hint: 'Couples count as 2, the kid counts as half.' },
   adjustment: {
@@ -727,7 +751,12 @@ export const settle = {
     archived: '{group} is archived, so its payments can be read but not changed.',
     note: 'Note',
     actions: 'Payment actions',
+    recordedByYou: 'You recorded this {when}',
   },
+  /** A payment in a list, where the amount stands on its own beside it. */
+  toPerson: 'You paid {name}',
+  /** "You owe Ava $20.00. This is $5.00 more.", when a payment is bigger than the debt. */
+  over: '{debt}. This is {amount} more.',
 } as const
 
 export const activity = {

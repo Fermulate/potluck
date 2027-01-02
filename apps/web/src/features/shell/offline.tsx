@@ -2,15 +2,18 @@ import { t } from '@potluck/i18n'
 import { cn } from '@potluck/ui'
 import { WifiOff } from 'lucide-react'
 import { useOnline } from '@/lib/online'
+import { useCurrentOfflineNote } from './offline-note'
 
 /**
  * A small pill while the browser is offline, on every screen: above the tab bar on a phone, at
  * the top on a desktop (toasts take the bottom right there). The live region is always in the
  * page so a screen reader hears it appear. Full-screen forms cover it and say it themselves
- * next to their save button (`OfflineSaveNote`).
+ * next to their save button (`OfflineSaveNote`). A screen with something of its own waiting for
+ * the connection puts its words here (`useOfflineNote`) rather than adding a second notice.
  */
 export function OfflineBanner() {
   const online = useOnline()
+  const note = useCurrentOfflineNote()
   return (
     <div
       role="status"
@@ -20,9 +23,9 @@ export function OfflineBanner() {
       )}
     >
       {!online && (
-        <p className="inline-flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-pill bg-ink px-4 py-2 text-sm font-semibold text-paper shadow-pop">
+        <p className="inline-flex w-max max-w-[calc(100vw-2rem)] items-center gap-2 rounded-pill bg-ink px-4 py-2 text-sm font-semibold text-paper shadow-pop">
           <WifiOff aria-hidden className="size-4 shrink-0" />
-          {t('app.offline.banner')}
+          {note ?? t('app.offline.banner')}
         </p>
       )}
     </div>

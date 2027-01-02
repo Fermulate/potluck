@@ -12,7 +12,7 @@ import {
   usePrefersReducedMotion,
 } from '@potluck/ui'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { AvailabilityPainter } from '@/features/availability/availability-painter'
 import { buildGridModel, slotKey, type PaintLevel } from '@/features/availability/grid'
 import { SentCard } from '@/features/availability/sent-card'
@@ -21,7 +21,7 @@ import { Help } from '@/features/help/help'
 import { planErrorCode, planErrorMessage } from '@/features/plans/format'
 import { DeadEnd, NextSteps, Notice, Pitch, PublicFrame } from '@/features/shell/public-page'
 import { isNotFoundError } from '@/lib/errors'
-import { detectTimezone } from '@/lib/locale'
+import { detectTimezone, timeZoneCity } from '@/lib/locale'
 import { supabase } from '@/lib/supabase'
 import { GuestHeatmap } from './guest-heatmap'
 import { guestMemory, type GuestMemory } from './guest-token'
@@ -131,7 +131,7 @@ export function GuestPage({ code }: { code: string }) {
     return (
       <DeadEnd
         emoji="🔒"
-        title={t('guests.closed.title')}
+        title={data ? t('guests.closed.title') : t('guests.closed.notFoundTitle')}
         body={closedBody(data?.status ?? 'not_found')}
         notice={unsaved ? t('guests.closed.unsaved') : undefined}
       />
@@ -172,7 +172,9 @@ function ScheduledPlan({ plan, unsaved }: { plan: Scheduled; unsaved: boolean })
           <p className="tabular text-lg font-semibold">
             {formatTime(plan.startsAt, { timeZone })} - {formatTime(plan.endsAt, { timeZone })}
           </p>
-          <p className="text-sm text-mute">{t('guests.page.timezoneNote', { zone: timeZone })}</p>
+          <p className="text-sm text-mute">
+            {t('guests.page.timezoneNote', { zone: timeZoneCity(timeZone) })}
+          </p>
         </div>
         {unsaved && <Notice>{t('guests.closed.unsaved')}</Notice>}
         <p className="max-w-xs text-pretty">
@@ -309,12 +311,12 @@ function GuestPoll({
   const closes = t('guests.page.closes', {
     date: `${formatDate(plan.expiresAt, { timeZone, style: 'weekday' })}, ${formatTime(plan.expiresAt, { timeZone })}`,
   })
-  const zoneNote = t('guests.page.timezoneNote', { zone: timeZone })
+  const zoneNote = t('guests.page.timezoneNote', { zone: timeZoneCity(timeZone) })
   const respondents = preview.respondents ?? 0
 
   return (
     <PublicFrame wide>
-      <div className="mt-5 grid gap-5 lg:mt-12 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:items-start lg:gap-12">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 lg:mt-12 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:items-start lg:gap-12">
         <header className="flex flex-col gap-3 lg:sticky lg:top-8 lg:gap-5">
           <div className="flex items-center gap-4 lg:flex-col lg:items-start lg:gap-5">
             <PlanTile emoji={plan.emoji} groupEmoji={plan.groupEmoji} />
@@ -326,9 +328,9 @@ function GuestPoll({
             {plan.title}
           </h1>
           <WindowFacts grid={plan} durationMinutes={plan.duration_minutes} timeZone={timeZone} />
-          <p className="hidden text-sm text-mute lg:block">
+          <LinkNote className="hidden lg:flex">
             {closes} {zoneNote}
-          </p>
+          </LinkNote>
           <GuestPitch className="hidden lg:flex" />
         </header>
 
@@ -443,13 +445,23 @@ function GuestPoll({
             )}
           </form>
 
-          <p className="text-sm text-mute lg:hidden">
+          <LinkNote className="flex lg:hidden">
             {closes} {zoneNote}
-          </p>
+          </LinkNote>
           <GuestPitch className="flex lg:hidden" />
         </section>
       </div>
     </PublicFrame>
+  )
+}
+
+/** How long the link lasts and whose clock it goes by, with the guide's word on guest links. */
+function LinkNote({ className, children }: { className: string; children: ReactNode }) {
+  return (
+    <div className={cn('items-start justify-between gap-3', className)}>
+      <p className="text-sm text-mute">{children}</p>
+      <Help topic="guestLinks" />
+    </div>
   )
 }
 
@@ -458,7 +470,6 @@ function GuestPitch({ className }: { className: string }) {
     <Pitch
       title={t('guests.page.pitchTitle')}
       body={t('guests.page.pitchBody')}
-      help={<Help topic="guestLinks" />}
       className={className}
     />
   )

@@ -27,6 +27,8 @@ import { AppMark } from '@/features/settle/app-mark'
 import { useUserId } from '@/lib/auth'
 import { errorMessage } from '@/lib/errors'
 import { supabase } from '@/lib/supabase'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 
 /** Text shown before the field, so people type just their handle. */
 const PREFIX: Partial<Record<PaymentKind, string>> = {
@@ -66,6 +68,7 @@ export function PaymentMethodsSection() {
     onSettled: refresh,
   })
 
+  const problem = loadProblem(methods)
   return (
     <section aria-labelledby="me-payment-methods" className="grid gap-3">
       <div className="flex items-center justify-between gap-3">
@@ -76,7 +79,9 @@ export function PaymentMethodsSection() {
       </div>
       <Card padding="roomy" className="grid grid-cols-[minmax(0,1fr)] gap-4">
         <p className="text-sm text-mute">{t('settings.paymentMethods.hint')}</p>
-        {methods.isPending ? (
+        {problem ? (
+          <LoadProblem inline query={problem} />
+        ) : methods.isPending ? (
           <Skeleton className="h-14" />
         ) : (
           methods.data &&

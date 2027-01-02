@@ -3,7 +3,14 @@ import { Link } from '@tanstack/react-router'
 import type { PlanRowData } from '@/features/timeline/plan-row-data'
 
 /** Open polls the viewer has not answered: big, tappable, one clear action. */
-export function PollCards({ plans }: { plans: PlanRowData[] }) {
+export function PollCards({
+  plans,
+  showGroup = true,
+}: {
+  plans: PlanRowData[]
+  /** Off inside the group itself, which needs no reminder of its name. */
+  showGroup?: boolean
+}) {
   return (
     <div className="-mx-4 scrollbar-none flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
       {plans.map((plan) => (
@@ -13,17 +20,19 @@ export function PollCards({ plans }: { plans: PlanRowData[] }) {
           params={{ eventId: plan.id }}
           className="group flex w-72 shrink-0 snap-start flex-col gap-3 rounded-card border border-line bg-card p-4 transition-colors hover:border-ink/30"
         >
-          <span className="flex items-center gap-2 text-xs font-semibold text-mute">
-            {plan.groupEmoji && <span aria-hidden>{plan.groupEmoji}</span>}
-            {plan.groupName}
-          </span>
+          {showGroup && (
+            <span className="flex items-center gap-2 text-xs font-semibold wrap-anywhere text-mute">
+              {plan.groupEmoji && <span aria-hidden>{plan.groupEmoji}</span>}
+              {plan.groupName}
+            </span>
+          )}
           <span className="flex items-start gap-2">
             {plan.emoji && (
               <span aria-hidden className="text-2xl leading-none">
                 {plan.emoji}
               </span>
             )}
-            <span className="flourish text-[1.625rem] leading-[1.05] text-balance">
+            <span className="flourish text-[1.625rem] leading-[1.05] text-balance wrap-anywhere">
               {plan.title}
             </span>
           </span>

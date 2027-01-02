@@ -244,6 +244,21 @@ describe('SettleFlow', () => {
     expect(await screen.findByRole('heading', { name: 'All square with Cleo' })).toBeInTheDocument()
   })
 
+  it('keeps an amount it cannot read yet through a swap, and warns before it is lost', () => {
+    setup({ from: CLEO, to: ME })
+    const amount = () => screen.getByRole('textbox', { name: 'Amount' })
+    fireEvent.change(amount(), { target: { value: '1.234' } })
+    fireEvent.click(screen.getByRole('button', { name: t('settle.swap') }))
+    fireEvent.click(screen.getByRole('button', { name: t('settle.swap') }))
+    expect(amount()).toHaveValue('1.234')
+
+    act(() => goOffline())
+    const leave = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(leave)
+    expect(leave.defaultPrevented).toBe(true)
+    act(() => goOnline())
+  })
+
   it('swaps who paid, picking up the other direction', () => {
     setup({ to: CLEO })
     expect(screen.getByRole('heading', { name: 'Paying Cleo' })).toBeInTheDocument()
@@ -270,6 +285,22 @@ describe('SettleFlow', () => {
     expect(
       await screen.findByRole('heading', { name: 'Ben and Cleo are square' }),
     ).toBeInTheDocument()
+  })
+
+  it('says by how much a payment is bigger than the debt', () => {
+    setup({ to: BEN, amount: 4750 })
+    const debt = t('settle.youOwe', { name: 'Ben', amount: '$47.50' })
+    expect(screen.getByText(debt)).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Amount' }), { target: { value: '50' } })
+    expect(screen.getByText(t('settle.over', { debt, amount: '$2.50' }))).toBeInTheDocument()
+  })
+
+  it('keeps the two person menus behind Change', () => {
+    setup({ to: BEN })
+    expect(screen.queryByRole('combobox', { name: t('settle.paidTo') })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: t('settle.change') }))
+    expect(screen.getByRole('combobox', { name: t('settle.paidBy') })).toHaveTextContent('You')
+    expect(screen.getByRole('combobox', { name: t('settle.paidTo') })).toHaveTextContent('Ben')
   })
 
   it('asks for an amount', () => {
@@ -338,8 +369,7 @@ describe('PaymentForm editing', () => {
     expect(screen.getByRole('note')).toHaveTextContent(t('settle.detail.departedLocked'))
     expect(screen.queryByRole('textbox', { name: 'Amount' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t('settle.swap') })).not.toBeInTheDocument()
-    const paidBy = screen.getByRole('combobox', { name: t('settle.paidBy') })
-    expect(paidBy).toBeDisabled()
-    expect(within(paidBy).getByText('You')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t('settle.change') })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: t('settle.paidBy') })).not.toBeInTheDocument()
   })
 })

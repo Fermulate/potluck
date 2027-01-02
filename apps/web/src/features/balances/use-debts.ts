@@ -4,15 +4,17 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { supabase } from '@/lib/supabase'
 import { toBalanceExpense } from '@/features/expenses/expense-math'
+import { loadProblem, type LoadState } from '@/features/shell/load-state'
 
 /**
  * Who owes whom in the group currency: the server's simplified set when the group simplifies
- * debts, otherwise every pair netted on its own. Undefined while loading.
+ * debts, otherwise every pair netted on its own. `debts` is undefined while loading, and `problem`
+ * says why it will stay that way.
  */
 export function useDebts(
   groupId: string,
   group: Pick<MoneyGroup, 'currency' | 'simplify_debts'> | undefined,
-): Debt[] | undefined {
+): { debts: Debt[] | undefined; problem: LoadState | undefined } {
   const simplify = group?.simplify_debts ?? true
   const simplified = useQuery({
     ...moneyQueries.simplified(supabase, groupId),
@@ -38,5 +40,7 @@ export function useDebts(
       { groupCurrency: group.currency },
     ).map<Debt>((d) => ({ from_user: d.fromUser, to_user: d.toUser, amount_cents: d.amountCents }))
   }, [group, simplify, expenses.data, settlements.data])
-  return simplify ? simplified.data : pairwise
+  return simplify
+    ? { debts: simplified.data, problem: loadProblem(simplified) }
+    : { debts: pairwise, problem: loadProblem(expenses, settlements) }
 }

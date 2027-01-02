@@ -10,7 +10,6 @@ export const quickPolls = {
       'Crie uma enquete, mande o link e veja quando todo mundo pode. Ninguém precisa de conta.',
     titleLabel: 'É para quê?',
     when: 'Quando poderia ser?',
-    more: 'Mais opções',
     summary: '{names}, até {max} pessoas, aberta por {expiry}',
     namesOn: 'Com nomes',
     namesOff: 'Anônima',
@@ -31,7 +30,7 @@ export const quickPolls = {
   page: {
     closes: 'Aberta até {date}.',
     resultsUntil: 'Os resultados ficam visíveis até {date}.',
-    timezoneNote: 'Os horários estão no seu fuso, {zone}.',
+    timezoneNote: 'Os horários estão no seu fuso ({zone}).',
     answered_one: '{count} de {max} respondeu',
     answered_other: '{count} de {max} responderam',
     anonymousNote: 'As respostas são anônimas.',

@@ -6,7 +6,7 @@ import {
   type GroupDetail,
   type WhiteboardRow,
 } from '@potluck/api'
-import { can, firstName } from '@potluck/core'
+import { can } from '@potluck/core'
 import { formatRelative, intlLocale, t } from '@potluck/i18n'
 import { Avatar, Button, cn, Skeleton, toast } from '@potluck/ui'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -20,6 +20,9 @@ import { avatarSrc, useViewerTimezone } from '@/lib/queries'
 import { useBatchedInvalidate, useRealtime } from '@/lib/realtime'
 import { rpcKeepalive } from '@/lib/rpc-keepalive'
 import { supabase } from '@/lib/supabase'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
+import { memberName } from './people'
 import { useGroup } from './use-groups'
 
 const MAX = 10000
@@ -29,6 +32,7 @@ const SAVE_AFTER_MS = 900
 export function GroupNotesPage({ groupId }: { groupId: string }) {
   const { data: group } = useGroup(groupId)
   const board = useQuery(whiteboardQueryOptions(supabase, groupId))
+  const problem = loadProblem(board)
   const invalidate = useBatchedInvalidate()
   const catchUp = () =>
     invalidate(groupKeys.whiteboard(groupId), groupKeys.whiteboardHistory(groupId))
@@ -52,6 +56,8 @@ export function GroupNotesPage({ groupId }: { groupId: string }) {
       </div>
       {group && board.data ? (
         <NotesEditor group={group} board={board.data} />
+      ) : problem ? (
+        <LoadProblem query={problem} />
       ) : (
         <Skeleton className="h-72 rounded-card" />
       )}
@@ -65,7 +71,7 @@ function useNameOf(group: GroupDetail) {
   return (id: string | null | undefined) => {
     const person = group.members.find((m) => m.id === id)
     if (id === me) return t('activity.you')
-    return person ? firstName(person.display_name) : t('activity.someone')
+    return person ? memberName(person, group.members, me) : t('activity.someone')
   }
 }
 
@@ -320,6 +326,7 @@ function NotesHistory({ group }: { group: GroupDetail }) {
     ...whiteboardHistoryQueryOptions(supabase, group.id),
     enabled: open,
   })
+  const historyProblem = loadProblem(history)
   return (
     <div className="grid gap-3">
       <Button
@@ -338,7 +345,9 @@ function NotesHistory({ group }: { group: GroupDetail }) {
       </Button>
       {open && (
         <div id={listId}>
-          {history.isPending ? (
+          {historyProblem ? (
+            <LoadProblem inline query={historyProblem} />
+          ) : history.isPending ? (
             <Skeleton className="h-24" />
           ) : (history.data ?? []).length === 0 ? (
             <p className="text-sm text-mute">{t('groups.notes.historyEmpty')}</p>

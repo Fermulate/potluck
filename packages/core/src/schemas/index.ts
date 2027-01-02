@@ -2,6 +2,7 @@ export {
   MAX_WINDOW_DAYS,
   SLOT_SIZES,
   eventCreateSchema,
+  eventDetailsSchema,
   type EventCreateInput,
   type EventCreatePayload,
 } from './event'

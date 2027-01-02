@@ -11,7 +11,7 @@ export const auth = {
     createAccount: 'Konto erstellen',
     usePassword: 'Lieber mit Passwort',
     sessionEnded:
-      'Du wurdest hier abgemeldet, weil dein Konto überall abgemeldet wurde oder sich das Passwort geändert hat. Melde dich wieder an, um weiterzumachen.',
+      'Du wurdest hier abgemeldet, weil dein Konto überall abgemeldet, das Passwort geändert oder die Anmeldung in zwei Schritten eingeschaltet wurde. Melde dich wieder an, um weiterzumachen.',
   },
   signUp: {
     title: 'Setz dich dazu',

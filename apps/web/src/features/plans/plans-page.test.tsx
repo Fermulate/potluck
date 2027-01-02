@@ -1,6 +1,7 @@
 import type * as AuthModule from '@/lib/auth'
+import { planQueries } from '@potluck/api'
 import { t } from '@potluck/i18n'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { VIEWER } from '@/test/fixtures'
 import { viewerProfile } from '@/test/plan-fixtures'
@@ -186,9 +187,69 @@ describe('PlansPage', () => {
     expect(links[0]).toHaveAttribute('href', '/new/plan')
   })
 
-  it('says when nothing has happened yet', async () => {
+  it('does not call the calendar empty while past plans are on their way', async () => {
+    seed([], true)
+    const real = planQueries.past
+    let arrive = () => {}
+    const held = new Promise<void>((resolve) => (arrive = resolve))
+    const spy = vi.spyOn(planQueries, 'past').mockImplementation((client, before) => {
+      const options = real(client, before)
+      const load = options.queryFn as (context: unknown) => unknown
+      return { ...options, queryFn: async (ctx: unknown) => held.then(() => load(ctx)) } as never
+    })
+    renderWithProviders(<PlansPage />, { path: '/plans' })
+    await screen.findByRole('group', { name: t('events.filters.label') })
+    await waitFor(() => expect(db().rpcArgs('my_timeline')).toHaveLength(1))
+    await act(async () => {})
+    expect(screen.queryByText(t('empty.plans.title'))).toBeNull()
+    arrive()
+    expect(await screen.findByRole('link', { name: /Picnic/ })).toBeVisible()
+    spy.mockRestore()
+  })
+
+  it('has no section for past plans before there are any', async () => {
     seed([timeline[0]!], false)
     renderWithProviders(<PlansPage />, { path: '/plans' })
-    expect(await screen.findByText(t('events.emptyPast'))).toBeInTheDocument()
+    await screen.findByRole('link', { name: /Taco night/ })
+    expect(screen.queryByRole('heading', { name: t('events.sections.past') })).toBeNull()
+  })
+
+  it('keeps plans that were called off, with or without a time', async () => {
+    seed([], false)
+    // The ones with a time are read first, then polls called off before they had one.
+    db().respond(
+      'from:events',
+      { data: [] },
+      {
+        data: [
+          {
+            id: 'ev-off',
+            group_id: 'g-hike',
+            title: 'Kayaking',
+            status: 'cancelled',
+            starts_at: null,
+            window_start: at(9).toISOString().slice(0, 10),
+            window_end: at(9).toISOString().slice(0, 10),
+          },
+        ],
+      },
+    )
+    renderWithProviders(<PlansPage />, { path: '/plans' })
+    expect(await screen.findByRole('link', { name: /Kayaking/ })).toHaveTextContent(
+      t('events.status.cancelled'),
+    )
+  })
+
+  it('says so when plans cannot load, and tries again', async () => {
+    resetDb({ tables: { profiles: [viewerProfile], groups: [], events: [] } }).respond(
+      'rpc:my_timeline',
+      { error: { message: 'boom happened' } },
+      { data: timeline },
+    )
+    renderWithProviders(<PlansPage />, { path: '/plans' })
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('errors.generic'))
+    expect(screen.queryByText(t('empty.plans.title'))).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: t('common.retry') }))
+    expect(await screen.findByRole('link', { name: /Taco night/ })).toBeInTheDocument()
   })
 })
