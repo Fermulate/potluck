@@ -17,9 +17,9 @@ import {
 import { Help } from '@/features/help/help'
 import { useUserId } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
-import { LoadProblem } from './load-problem'
-import { hasLoadProblem } from './load-state'
 import { useRestorePayment } from '@/features/settle/use-delete-payment'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 
 /**
  * A group's deleted expenses and payments, most recently deleted first, with who deleted them.
@@ -66,6 +66,7 @@ export function DeletedScreen({ groupId }: { groupId: string }) {
     }
   }
 
+  const problem = loadProblem(items)
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
@@ -88,8 +89,8 @@ export function DeletedScreen({ groupId }: { groupId: string }) {
         <Help topic="restore" />
       </div>
 
-      {hasLoadProblem(items) ? (
-        <LoadProblem query={items} />
+      {problem ? (
+        <LoadProblem query={problem} />
       ) : items.isPending ? (
         <div
           aria-busy="true"

@@ -65,6 +65,8 @@ import { useDiscardGuard } from '@/features/shell/use-discard-guard'
 import { newRequestId } from '@/lib/request-id'
 import { supabase } from '@/lib/supabase'
 import { openMemberIds, templateAsExpense } from '@/features/recurring/template'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 import { departedMembers } from '../expense-math'
 import { categoryLabel, todayIn } from '../format'
 import { groupTitle } from '../format'
@@ -180,6 +182,15 @@ export function ExpenseForm(props: ExpenseFormProps) {
             }
           />
         </div>
+      </MoneyPageShell>
+    )
+  }
+
+  const problem = loadProblem(group)
+  if (problem) {
+    return (
+      <MoneyPageShell title={title} onClose={props.onClose} width="lg">
+        <LoadProblem query={problem} />
       </MoneyPageShell>
     )
   }

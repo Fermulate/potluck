@@ -16,10 +16,10 @@ import { useMyGroups } from '@/features/groups/use-groups'
 import { Help } from '@/features/help/help'
 import { useUserId } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 import { ActiveFilterChips, FilterButton, FilterSheet } from './filter-sheet'
 import { activeFilters, countFilters, withoutFilter, type MoneyFilters } from './filter-state'
-import { LoadProblem } from './load-problem'
-import { hasLoadProblem } from './load-state'
 import type { MoneySearch } from './search-params'
 import { snippetParts } from './snippet'
 
@@ -321,6 +321,7 @@ export function SearchScreen({ search }: { search: MoneySearch }) {
   const count = hits.length
   const stale = results.isPlaceholderData
 
+  const problem = loadProblem(results)
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pt-6 pb-32 lg:px-8 lg:pt-10 lg:pb-12">
       <header className="flex items-end justify-between gap-3">
@@ -380,8 +381,8 @@ export function SearchScreen({ search }: { search: MoneySearch }) {
             title={t('search.idleTitle')}
             description={t('search.hint')}
           />
-        ) : hasLoadProblem(results) ? (
-          <LoadProblem query={results} />
+        ) : problem ? (
+          <LoadProblem query={problem} />
         ) : results.isPending ? (
           <div aria-busy="true" aria-label={t('search.loading')} className="flex flex-col gap-2">
             <Skeleton shape="line" className="mb-1 ml-1 w-32" />

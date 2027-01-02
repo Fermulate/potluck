@@ -9,6 +9,8 @@ import { Link } from '@tanstack/react-router'
 import { ChevronRight, Plus } from 'lucide-react'
 import { useUserId } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 
 /** Big tappable list of the viewer's groups, for flows started without one. */
 export function GroupPicker({
@@ -21,7 +23,9 @@ export function GroupPicker({
   onPick: (group: MoneyGroup) => void
 }) {
   const me = useUserId()
-  const { data, isPending } = useQuery(moneyQueries.myGroups(supabase))
+  const groups = useQuery(moneyQueries.myGroups(supabase))
+  const { data, isPending } = groups
+  const problem = loadProblem(groups)
 
   return (
     <div className="flex flex-col gap-4">
@@ -29,7 +33,9 @@ export function GroupPicker({
         <h2 className="font-display text-3xl leading-tight">{title}</h2>
         {hint && <p className="mt-1 text-[0.9375rem] text-mute">{hint}</p>}
       </div>
-      {isPending ? (
+      {problem ? (
+        <LoadProblem query={problem} />
+      ) : isPending ? (
         <div aria-busy="true" className="flex flex-col gap-3">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-[4.5rem]" />

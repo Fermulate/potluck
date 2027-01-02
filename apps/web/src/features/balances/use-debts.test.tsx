@@ -25,7 +25,7 @@ describe('useDebts', () => {
     const { result } = renderDebts(true)
 
     await waitFor(() =>
-      expect(result.current).toEqual([{ from_user: BEN, to_user: ME, amount_cents: 1000 }]),
+      expect(result.current.debts).toEqual([{ from_user: BEN, to_user: ME, amount_cents: 1000 }]),
     )
     expect(db().queries('expenses')).toHaveLength(0)
     expect(db().queries('settlements')).toHaveLength(0)
@@ -35,7 +35,7 @@ describe('useDebts', () => {
     resetDb({ tables: { expenses: [{ ...expense({}) }], settlements: [] } })
     const { result } = renderDebts(false)
 
-    await waitFor(() => expect(result.current).toHaveLength(2))
+    await waitFor(() => expect(result.current.debts).toHaveLength(2))
     expect(db().rpcArgs('simplified_debts')).toEqual([])
   })
 })

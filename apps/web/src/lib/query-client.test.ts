@@ -17,6 +17,12 @@ describe('isNotFoundError', () => {
     )
   })
 
+  it('takes an address that holds no id at all for a missing thing', () => {
+    const message = 'invalid input syntax for type uuid: "xyz"'
+    expect(isNotFoundError({ code: '22P02', message })).toBe(true)
+    expect(isNotFoundError(new PlanError(message))).toBe(true)
+  })
+
   it('leaves other failures alone', () => {
     expect(isNotFoundError(new TypeError('Failed to fetch'))).toBe(false)
     expect(isNotFoundError({ code: '42501', message: 'not_a_member' })).toBe(false)
@@ -42,6 +48,20 @@ describe('query retries', () => {
 
   it('never retries a session that was signed out elsewhere', () => {
     expect(shouldRetry(0, { code: '42501', message: 'session_ended' })).toBe(false)
+  })
+})
+
+describe('two-step sign in turned on from another device', () => {
+  const refused = { code: '42501', message: 'mfa_required' }
+
+  beforeEach(() => resetDb())
+
+  it('asks once for a session that knows about it, without retrying', async () => {
+    const read = (key: string) =>
+      queryClient.fetchQuery({ queryKey: [key], queryFn: () => Promise.reject(refused) })
+    await Promise.allSettled([read('mfa-a'), read('mfa-b')])
+    expect(shouldRetry(0, refused)).toBe(false)
+    await vi.waitFor(() => expect(authCallsTo('refreshSession')).toHaveLength(1))
   })
 })
 

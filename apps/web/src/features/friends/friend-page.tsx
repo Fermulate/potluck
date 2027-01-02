@@ -55,7 +55,9 @@ import { toBalanceSettlement, useLedgers } from './friend-ledger'
 import { SettleFriendSheet } from './settle-friend-sheet'
 import { useSplitNote } from './split-note'
 import { useUserId } from '@/lib/auth'
-import { errorMessage } from '@/lib/errors'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
+import { errorMessage, isNotFoundError } from '@/lib/errors'
 import { avatarSrc } from '@/lib/queries'
 import { supabase } from '@/lib/supabase'
 
@@ -91,20 +93,22 @@ interface Standing {
 function useSharedLedger(friendId: string) {
   const me = useUserId()
   const timeZone = useTimeZone()
-  const { data: groups, isPending: groupsPending } = useMyGroups()
+  const groupsQ = useMyGroups()
+  const { data: groups, isPending: groupsPending } = groupsQ
   const balances = useQuery(paymentQueries.friendBalances(supabase))
   const shared = useMemo(
     () => (groups ?? []).filter((g) => g.members.some((m) => m.id === friendId)),
     [groups, friendId],
   )
-  const { pending: ledgersPending, byGroup } = useLedgers(shared)
+  const { pending: ledgersPending, problem: ledgersProblem, byGroup } = useLedgers(shared)
+  const problem = loadProblem(groupsQ, balances) ?? ledgersProblem
   const pending = groupsPending || ledgersPending || balances.isPending
   const rows = useMemo(
     () => (balances.data ?? []).filter((r) => r.friendId === friendId),
     [balances.data, friendId],
   )
 
-  return useMemo(() => {
+  const ledger = useMemo(() => {
     if (pending) {
       return { pending, shared, standings: [] as Standing[], total: undefined, sections: [] }
     }
@@ -157,6 +161,7 @@ function useSharedLedger(friendId: string) {
     const total = friendTotals(rows).get(friendId)
     return { pending, shared, standings, total, sections: groupByDay(items, (item) => item.day) }
   }, [pending, shared, byGroup, rows, me, friendId, timeZone])
+  return { problem, ledger }
 }
 
 function StandingLine({ net, currency, name }: { net: number; currency: string; name: string }) {
@@ -296,7 +301,7 @@ export function FriendPage({ friendId }: { friendId: string }) {
   const nameOf = useNameOf()
   const profile = useQuery(profilesByIdsQueryOptions(supabase, [friendId]))
   const friends = useQuery(friendsQueryOptions(supabase, me))
-  const ledger = useSharedLedger(friendId)
+  const { problem: ledgerProblem, ledger } = useSharedLedger(friendId)
   const exports = useAccountExports()
   const [menuOpen, setMenuOpen] = useState(false)
   const [pending, setPending] = useState<Pending>(null)
@@ -317,7 +322,15 @@ export function FriendPage({ friendId }: { friendId: string }) {
   const [settling, setSettling] = useState(false)
   const splitNote = useSplitNote(friendId, name)
 
-  if (profile.isPending || ledger.pending) return <FriendSkeleton />
+  const problem = loadProblem(profile, friends) ?? ledgerProblem
+  if (problem && !isNotFoundError(problem.error)) {
+    return (
+      <Frame>
+        <LoadProblem query={problem} />
+      </Frame>
+    )
+  }
+  if (!problem && (profile.isPending || ledger.pending)) return <FriendSkeleton />
   if (!person || person.id === me || person.is_placeholder) {
     return (
       <Frame>

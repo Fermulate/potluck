@@ -54,6 +54,8 @@ import {
   useTimeZone,
 } from '@/features/expenses/money-data'
 import { memberName } from '@/features/groups/people'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 import { PayWith } from './pay-with'
 
 export interface SettledPayment {
@@ -101,8 +103,17 @@ export function SettleFlow({
 }) {
   const me = useUserId()
   const group = useMoneyGroup(groupId)
-  const debts = useDebts(groupId, group.data)
+  const { debts, problem: debtsProblem } = useDebts(groupId, group.data)
   const [done, setDone] = useState<SettledPayment | null>(null)
+
+  const problem = loadProblem(group) ?? debtsProblem
+  if (problem) {
+    return (
+      <MoneyPageShell title={t('settle.title')} onClose={onClose}>
+        <LoadProblem query={problem} />
+      </MoneyPageShell>
+    )
+  }
 
   if (!group.data || !debts) {
     return (

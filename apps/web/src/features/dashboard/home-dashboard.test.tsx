@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { VIEWER } from '@/test/fixtures'
 import { viewerProfile } from '@/test/plan-fixtures'
 import { renderWithProviders } from '@/test/render'
-import { resetDb, rowsOf, supabase } from '@/test/supabase'
+import { db, resetDb, rowsOf, supabase } from '@/test/supabase'
 import { HomeDashboard } from './home-dashboard'
 
 vi.mock('@/lib/supabase', () => import('@/test/supabase'))
@@ -441,6 +441,13 @@ describe('HomeDashboard', () => {
     expect(
       within(hero).getByText(new RegExp(t('home.balance.acrossGroups', { count: 2 }))),
     ).toBeInTheDocument()
+  })
+
+  it('says so when balances cannot load, instead of loading forever', async () => {
+    db().respond('from:group_balances', { error: { message: 'boom happened' } })
+    renderWithProviders(<HomeDashboard />, { path: '/home' })
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('errors.generic'))
+    expect(screen.queryByText(t('home.summary.none'))).toBeNull()
   })
 
   it('celebrates being owed', async () => {

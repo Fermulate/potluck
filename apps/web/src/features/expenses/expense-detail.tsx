@@ -39,6 +39,9 @@ import { departedMembers } from './expense-math'
 import { useDeleteExpense } from './use-delete-expense'
 import { RepeatCard } from '@/features/recurring/repeat-card'
 import { canManageTemplate, openMemberIds } from '@/features/recurring/template'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
+import { isNotFoundError } from '@/lib/errors'
 
 export function ExpenseDetail({ expenseId }: { expenseId: string }) {
   const me = useUserId()
@@ -54,7 +57,15 @@ export function ExpenseDetail({ expenseId }: { expenseId: string }) {
   const group = useMoneyGroup(groupId ?? '')
   useGroupMoneyRealtime(groupId)
 
-  if (expense.isError) {
+  const problem = loadProblem(expense)
+  if (problem && !isNotFoundError(problem.error)) {
+    return (
+      <Page>
+        <LoadProblem query={problem} />
+      </Page>
+    )
+  }
+  if (problem) {
     return (
       <Page>
         <EmptyState

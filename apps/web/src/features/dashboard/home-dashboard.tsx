@@ -27,6 +27,8 @@ import { useViewer } from '@/features/plans/viewer'
 import { Appear } from '@/features/timeline/appear'
 import { PlanRow } from '@/features/timeline/plan-row'
 import { fromTimeline } from '@/features/timeline/plan-row-data'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 import { BalanceHero } from './balance-hero'
 import { summarizeBalances } from './summary'
 
@@ -113,6 +115,9 @@ export function HomeDashboard() {
   // same moment has passed). Showing them first and taking them away again is a flash.
   const groupsKnown = heldLongEnough || groupsIn
 
+  // A failed read must not pass for an empty calendar, a settled balance or endless loading.
+  const problem = loadProblem(timeline, balances, groups)
+
   const stepsCard = firstSteps && (
     <FirstSteps group={started} alone={(started?.members.length ?? 0) < 2} onHide={hideSteps} />
   )
@@ -143,7 +148,7 @@ export function HomeDashboard() {
             <Skeleton shape="line" className="h-9 w-56" />
           )}
           <p className="mt-2 text-sm text-mute">
-            {timeline.isPending || balances.isPending
+            {problem || timeline.isPending || balances.isPending
               ? ' '
               : waiting > 0
                 ? t('home.summary.some', { count: waiting })
@@ -159,112 +164,116 @@ export function HomeDashboard() {
         </div>
       </header>
 
-      <div className="mt-7 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start">
-        <div className="flex min-w-0 flex-col gap-8">
-          {noGroup ? (
-            // No group, so no balance to speak of: what gets them one takes its place.
-            stepsCard || groupsSection
-          ) : (
-            <Appear index={0}>
-              {summary && (heldLongEnough || !myGroups.isPending) ? (
-                <BalanceHero summary={summary} />
-              ) : (
-                <Skeleton className="h-[19rem] rounded-b-none" aria-busy />
-              )}
-            </Appear>
-          )}
+      {problem ? (
+        <LoadProblem query={problem} />
+      ) : (
+        <div className="mt-7 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start">
+          <div className="flex min-w-0 flex-col gap-8">
+            {noGroup ? (
+              // No group, so no balance to speak of: what gets them one takes its place.
+              stepsCard || groupsSection
+            ) : (
+              <Appear index={0}>
+                {summary && (heldLongEnough || !myGroups.isPending) ? (
+                  <BalanceHero summary={summary} />
+                ) : (
+                  <Skeleton className="h-[19rem] rounded-b-none" aria-busy />
+                )}
+              </Appear>
+            )}
 
-          {(needsTimes.length > 0 || needsRsvp.length > 0) && (
-            <Appear
-              as="section"
-              index={1}
-              className={cn('-mx-4 flex flex-col gap-3 lg:mx-0', holdBelow)}
-            >
-              <div className="flex items-baseline justify-between px-4 lg:px-0">
-                <h2 className="text-xl font-bold tracking-tight">{t('home.needsYou')}</h2>
-                <Badge tone="tomato">{t('home.needsYouCount', { count: waiting })}</Badge>
-              </div>
-              <ul className="scrollbar-none flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 lg:flex-wrap lg:px-0">
-                {needsTimes.map((item) => (
-                  <li key={item.event_id} className={cardWidth}>
-                    <TimesCard item={item} />
-                  </li>
-                ))}
-                {needsRsvp.map((item) => (
-                  <li key={item.event_id} className={cardWidth}>
-                    <RsvpCard item={item} viewerId={viewer.userId} timeZone={viewer.timeZone} />
-                  </li>
-                ))}
-              </ul>
-            </Appear>
-          )}
-        </div>
-
-        <div className={cn('flex min-w-0 flex-col gap-8', holdBelow)}>
-          {!noGroup && stepsCard}
-          {/* Nothing can be planned without a group: the first steps card leads there instead. */}
-          {(upcoming.length > 0 || (groupsKnown && !stepsLead)) && (
-            <Appear as="section" index={2} className="flex flex-col gap-3">
-              <div className="flex items-baseline justify-between">
-                <h2 className="text-xl font-bold tracking-tight">{t('timeline.title')}</h2>
-                <Link
-                  to="/plans"
-                  className="inline-flex items-center gap-0.5 text-sm font-semibold text-mute hover:text-ink"
-                >
-                  {t('common.seeAll')}
-                  <ChevronRight aria-hidden className="size-4" />
-                </Link>
-              </div>
-              {timeline.isPending ? (
-                <div aria-busy className="flex flex-col gap-2">
-                  <Skeleton className="h-16" />
-                  <Skeleton className="h-16" />
-                  <Skeleton className="h-16" />
+            {(needsTimes.length > 0 || needsRsvp.length > 0) && (
+              <Appear
+                as="section"
+                index={1}
+                className={cn('-mx-4 flex flex-col gap-3 lg:mx-0', holdBelow)}
+              >
+                <div className="flex items-baseline justify-between px-4 lg:px-0">
+                  <h2 className="text-xl font-bold tracking-tight">{t('home.needsYou')}</h2>
+                  <Badge tone="tomato">{t('home.needsYouCount', { count: waiting })}</Badge>
                 </div>
-              ) : upcoming.length === 0 ? (
-                <Card tone="ghost">
-                  <EmptyState
-                    as="h3"
-                    align="start"
-                    className="px-1 py-1"
-                    title={t('timeline.empty.title')}
-                    description={t('timeline.empty.body')}
-                    action={
-                      <Button asChild size="sm" leadingIcon={<CalendarHeart aria-hidden />}>
-                        <Link to="/new/plan">{t('timeline.empty.action')}</Link>
-                      </Button>
-                    }
-                  />
-                </Card>
-              ) : (
-                <Card padding="none" className="divide-y divide-line overflow-hidden">
-                  {upcoming.map((item) => (
-                    <PlanRow
-                      key={item.event_id}
-                      plan={fromTimeline(item)}
-                      timeZone={viewer.timeZone}
-                      todayKey={todayKey}
-                      dayKeyOf={(iso) => dayKey(iso, viewer.timeZone)}
-                    />
+                <ul className="scrollbar-none flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 lg:flex-wrap lg:px-0">
+                  {needsTimes.map((item) => (
+                    <li key={item.event_id} className={cardWidth}>
+                      <TimesCard item={item} />
+                    </li>
                   ))}
-                </Card>
-              )}
+                  {needsRsvp.map((item) => (
+                    <li key={item.event_id} className={cardWidth}>
+                      <RsvpCard item={item} viewerId={viewer.userId} timeZone={viewer.timeZone} />
+                    </li>
+                  ))}
+                </ul>
+              </Appear>
+            )}
+          </div>
+
+          <div className={cn('flex min-w-0 flex-col gap-8', holdBelow)}>
+            {!noGroup && stepsCard}
+            {/* Nothing can be planned without a group: the first steps card leads there instead. */}
+            {(upcoming.length > 0 || (groupsKnown && !stepsLead)) && (
+              <Appear as="section" index={2} className="flex flex-col gap-3">
+                <div className="flex items-baseline justify-between">
+                  <h2 className="text-xl font-bold tracking-tight">{t('timeline.title')}</h2>
+                  <Link
+                    to="/plans"
+                    className="inline-flex items-center gap-0.5 text-sm font-semibold text-mute hover:text-ink"
+                  >
+                    {t('common.seeAll')}
+                    <ChevronRight aria-hidden className="size-4" />
+                  </Link>
+                </div>
+                {timeline.isPending ? (
+                  <div aria-busy className="flex flex-col gap-2">
+                    <Skeleton className="h-16" />
+                    <Skeleton className="h-16" />
+                    <Skeleton className="h-16" />
+                  </div>
+                ) : upcoming.length === 0 ? (
+                  <Card tone="ghost">
+                    <EmptyState
+                      as="h3"
+                      align="start"
+                      className="px-1 py-1"
+                      title={t('timeline.empty.title')}
+                      description={t('timeline.empty.body')}
+                      action={
+                        <Button asChild size="sm" leadingIcon={<CalendarHeart aria-hidden />}>
+                          <Link to="/new/plan">{t('timeline.empty.action')}</Link>
+                        </Button>
+                      }
+                    />
+                  </Card>
+                ) : (
+                  <Card padding="none" className="divide-y divide-line overflow-hidden">
+                    {upcoming.map((item) => (
+                      <PlanRow
+                        key={item.event_id}
+                        plan={fromTimeline(item)}
+                        timeZone={viewer.timeZone}
+                        todayKey={todayKey}
+                        dayKeyOf={(iso) => dayKey(iso, viewer.timeZone)}
+                      />
+                    ))}
+                  </Card>
+                )}
+              </Appear>
+            )}
+
+            {!noGroup && groupsSection}
+
+            <Appear index={4} className="flex flex-col gap-3">
+              <NavRow
+                to="/insights"
+                icon={<ChartColumn />}
+                title={t('insights.open')}
+                hint={t('insights.openHint')}
+              />
+              <RecentActivityRow />
             </Appear>
-          )}
-
-          {!noGroup && groupsSection}
-
-          <Appear index={4} className="flex flex-col gap-3">
-            <NavRow
-              to="/insights"
-              icon={<ChartColumn />}
-              title={t('insights.open')}
-              hint={t('insights.openHint')}
-            />
-            <RecentActivityRow />
-          </Appear>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

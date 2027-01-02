@@ -31,6 +31,9 @@ import {
   useTimeZone,
 } from '@/features/expenses/money-data'
 import { useBlockedInTab } from '@/features/friends/split-note'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
+import { isNotFoundError } from '@/lib/errors'
 import { mayEditPayment } from './payment-rules'
 import { useDeletePayment, useRestorePayment } from './use-delete-payment'
 
@@ -51,7 +54,15 @@ export function PaymentDetail({ paymentId }: { paymentId: string }) {
   usePaymentRealtime(paymentId, groupId)
   const blockedInTab = useBlockedInTab(groupId)
 
-  if (payment.isError) {
+  const problem = loadProblem(payment)
+  if (problem && !isNotFoundError(problem.error)) {
+    return (
+      <Page>
+        <LoadProblem query={problem} />
+      </Page>
+    )
+  }
+  if (problem) {
     return (
       <Page>
         <EmptyState

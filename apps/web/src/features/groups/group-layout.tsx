@@ -9,7 +9,11 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { recallGroupFilters } from '@/features/insights/group-filters'
 import { InviteSheet } from '@/features/invites/invite-sheet'
 import { useUserId } from '@/lib/auth'
+import { rememberGroup } from '@/lib/last-group'
 import { avatarSrc } from '@/lib/queries'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
+import { isNotFoundError } from '@/lib/errors'
 import { GroupCover, GroupTile, ViewerBalance } from './group-bits'
 import { tripDatesLabel } from './group-format'
 import { MissingGroup } from './recently-deleted'
@@ -351,11 +355,26 @@ function HeaderSkeleton() {
  * desktop. Direct (1:1) groups show the friend instead of group chrome.
  */
 export function GroupLayout({ groupId }: { groupId: string }) {
-  const { data: group, isPending } = useGroup(groupId)
+  const groupQ = useGroup(groupId)
+  const group = groupQ.data
   const [inviteOpen, setInviteOpen] = useState(false)
   useGroupsRealtime(groupId)
+  const viewerId = useUserId()
+  const plannable = !!group && !group.is_direct && !group.archived_at
+  useEffect(() => {
+    if (plannable) rememberGroup(viewerId, groupId)
+  }, [plannable, viewerId, groupId])
 
-  if (!isPending && !group) return <MissingGroup groupId={groupId} />
+  const problem = loadProblem(groupQ)
+  if (problem && !isNotFoundError(problem.error)) {
+    return (
+      <div className="mx-auto w-full max-w-xl px-4 pt-3 lg:pt-10">
+        <BackLink />
+        <LoadProblem query={problem} />
+      </div>
+    )
+  }
+  if (!groupQ.isPending && !group) return <MissingGroup groupId={groupId} />
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pt-3 pb-32 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-10 lg:px-8 lg:pt-10 lg:pb-12">

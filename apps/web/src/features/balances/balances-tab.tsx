@@ -22,6 +22,8 @@ import {
   useNameOf,
   usePeople,
 } from '@/features/expenses/money-data'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 
 export function BalancesTab({ groupId }: { groupId: string }) {
   useGroupMoneyRealtime(groupId)
@@ -30,11 +32,13 @@ export function BalancesTab({ groupId }: { groupId: string }) {
   const people = usePeople()
   const group = useMoneyGroup(groupId)
   const balances = useQuery(moneyQueries.balances(supabase, groupId))
-  const debts = useDebts(groupId, group.data)
+  const { debts, problem: debtsProblem } = useDebts(groupId, group.data)
   const [settlingAll, setSettlingAll] = useState(false)
   // Across a block a 1:1 tab takes no new expenses; settling up stays.
   const splitNote = useTabSplitNote(groupId)
 
+  const problem = loadProblem(group, balances) ?? debtsProblem
+  if (problem) return <LoadProblem query={problem} />
   if (!group.data || !balances.data || !debts) return <BalancesSkeleton />
 
   const currency = group.data.currency

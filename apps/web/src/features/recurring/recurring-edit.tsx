@@ -14,6 +14,9 @@ import { joinNames } from '@/features/plans/format'
 import { firstName } from '@potluck/core'
 import { TemplateActions } from './template-actions'
 import { draftFromExpense, previewSplit } from '@/features/expenses/form/split-state'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
+import { isNotFoundError } from '@/lib/errors'
 import { canManageTemplate, templateAsExpense, templateDeparted } from './template'
 
 /**
@@ -36,7 +39,15 @@ export function RecurringEditScreen({ recurringId }: { recurringId: string }) {
   }
   const title = t('expenses.recurring.editTitle')
 
-  if (template.isError || template.data === null) {
+  const problem = loadProblem(template, group)
+  if (problem && !isNotFoundError(problem.error)) {
+    return (
+      <MoneyPageShell title={title} onClose={close}>
+        <LoadProblem query={problem} />
+      </MoneyPageShell>
+    )
+  }
+  if (problem || template.data === null) {
     return (
       <MoneyPageShell title={title} onClose={close}>
         <div className="px-4 py-10 md:px-8">

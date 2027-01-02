@@ -30,6 +30,8 @@ import { useBlockedInTab, useTabSplitNote } from '@/features/friends/split-note'
 import { HomeStarters } from '@/features/groups/home-starters'
 import { RecurringSection } from '@/features/recurring/recurring-section'
 import { SettlementActions } from '@/features/settle/settlement-actions'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 import { payersOf, settlementText } from './expense-math'
 import { ExpenseRow, SettlementRow } from './expense-row'
 import { categoryEmoji, categoryLabel, dayLabel, groupByDay, groupTitle, todayIn } from './format'
@@ -133,8 +135,12 @@ export function ExpensesTab({
   const splitNote = useTabSplitNote(groupId)
   // Payments count too: wait for them before calling the tab empty.
   const loading = expenses.isPending || group.isPending || settlements.isPending
+  const problem = loadProblem(expenses, group, settlements)
   const empty =
-    !loading && (expenses.data?.length ?? 0) === 0 && (settlements.data?.length ?? 0) === 0
+    !loading &&
+    !problem &&
+    (expenses.data?.length ?? 0) === 0 &&
+    (settlements.data?.length ?? 0) === 0
   const filtering = query.trim() !== '' || !noFilters(filters) || Boolean(filters.kind)
   const currency = group.data?.currency
   // What the filtered list adds up to, in the group currency: the whole of it and the viewer's
@@ -312,7 +318,9 @@ export function ExpensesTab({
 
       {!filtering && <RecurringSection groupId={groupId} />}
 
-      {loading ? (
+      {problem ? (
+        <LoadProblem query={problem} />
+      ) : loading ? (
         <ExpenseListSkeleton />
       ) : sections.length === 0 && filtering ? (
         <EmptyState

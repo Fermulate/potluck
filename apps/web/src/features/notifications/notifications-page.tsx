@@ -21,6 +21,8 @@ import { Help } from '@/features/help/help'
 import { useUserId } from '@/lib/auth'
 import { useViewerTimezone } from '@/lib/queries'
 import { supabase } from '@/lib/supabase'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 import {
   describeNotification,
   notificationGroupName,
@@ -101,7 +103,9 @@ export function NotificationsPage() {
   const navigate = useNavigate()
   const viewerId = useUserId()
   const timeZone = useViewerTimezone()
-  const { data: rows, isPending } = useNotifications()
+  const inbox = useNotifications()
+  const { data: rows, isPending } = inbox
+  const problem = loadProblem(inbox)
   const { data: groups } = useMyGroups()
   const markRead = useMarkRead()
 
@@ -161,7 +165,7 @@ export function NotificationsPage() {
       <PageHeader title={t('notifications.title')} actions={<Help topic="inbox" />} />
       <div className="mt-3 flex min-h-9 flex-wrap items-center justify-between gap-3">
         {/* Nothing until the list is in: "All caught up" over a loading list is a fib. */}
-        {isPending ? (
+        {problem ? null : isPending ? (
           <Skeleton shape="line" className="w-28" />
         ) : (
           <p className="text-[0.9375rem] text-mute">
@@ -182,7 +186,9 @@ export function NotificationsPage() {
         )}
       </div>
       <div className="mt-6 grid gap-8">
-        {isPending ? (
+        {problem ? (
+          <LoadProblem query={problem} />
+        ) : isPending ? (
           <div className="grid gap-2" aria-hidden>
             {Array.from({ length: 5 }, (_, i) => (
               <div key={i} className="flex gap-3 p-3">

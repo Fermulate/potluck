@@ -7,6 +7,7 @@ import {
 import type { BalanceSettlement } from '@potluck/core'
 import { useQueries } from '@tanstack/react-query'
 import { useMemo } from 'react'
+import { loadProblem, type LoadState } from '@/features/shell/load-state'
 import { supabase } from '@/lib/supabase'
 
 export interface Ledger {
@@ -25,15 +26,17 @@ export function toBalanceSettlement(s: Settlement): BalanceSettlement {
   }
 }
 
-type Loaded<T> = { data?: T; isPending: boolean }
+type Loaded<T> = LoadState & { data?: T }
 
 // Module scope, so TanStack Query can keep the combined result stable between renders.
 const combineExpenses = (results: Loaded<ExpenseWithSplits[]>[]) => ({
   pending: results.some((r) => r.isPending),
+  problem: loadProblem(...results),
   data: results.map((r) => r.data ?? []),
 })
 const combineSettlements = (results: Loaded<Settlement[]>[]) => ({
   pending: results.some((r) => r.isPending),
+  problem: loadProblem(...results),
   data: results.map((r) => r.data ?? []),
 })
 
@@ -57,5 +60,9 @@ export function useLedgers(groups: GroupDetail[]) {
     })
     return map
   }, [groups, expenses.data, settlements.data])
-  return { pending: expenses.pending || settlements.pending, byGroup }
+  return {
+    pending: expenses.pending || settlements.pending,
+    problem: expenses.problem ?? settlements.problem,
+    byGroup,
+  }
 }

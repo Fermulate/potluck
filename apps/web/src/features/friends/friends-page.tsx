@@ -36,6 +36,8 @@ import { Help } from '@/features/help/help'
 import { errorMessage } from '@/lib/errors'
 import { avatarSrc } from '@/lib/queries'
 import { supabase } from '@/lib/supabase'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 
 /**
  * What the two of you owe each other across every shared group, per currency. Falls back to the
@@ -266,7 +268,9 @@ const FRIEND_TABLES = [{ table: 'expenses' }, { table: 'settlements' }, { table:
 
 export function FriendsPage() {
   const userId = useUserId()
-  const { data: friends, isPending } = useQuery(friendsQueryOptions(supabase, userId))
+  const friendsQ = useQuery(friendsQueryOptions(supabase, userId))
+  const { data: friends, isPending } = friendsQ
+  const problem = loadProblem(friendsQ)
   const [addOpen, setAddOpen] = useState(false)
   const suggestions = useSuggestions(friends)
   const [settling, setSettling] = useState<Friend | null>(null)
@@ -311,7 +315,9 @@ export function FriendsPage() {
       <p className="mt-2 text-[0.9375rem] text-mute">{t('friends.subtitle')}</p>
 
       <div className="mt-6">
-        {isPending ? (
+        {problem ? (
+          <LoadProblem query={problem} />
+        ) : isPending ? (
           <ul className="grid gap-2" aria-hidden>
             {Array.from({ length: 4 }, (_, i) => (
               <li key={i} className="flex items-center gap-3 rounded-card bg-card p-3">
