@@ -11,7 +11,7 @@ import { useUserId } from '@/lib/auth'
  */
 export function PlanExpenses({ groupId, eventId }: { groupId: string; eventId: string }) {
   const me = useUserId()
-  const nameOf = useNameOf()
+  const nameOf = useNameOf(groupId)
   const { data } = useGroupExpenses(groupId)
   const group = useMoneyGroup(groupId)
   const linked = useMemo(() => (data ?? []).filter((e) => e.event_id === eventId), [data, eventId])

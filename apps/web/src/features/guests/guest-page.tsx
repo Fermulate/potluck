@@ -314,7 +314,7 @@ function GuestPoll({
 
   return (
     <PublicFrame wide>
-      <div className="mt-5 grid gap-5 lg:mt-12 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:items-start lg:gap-12">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 lg:mt-12 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:items-start lg:gap-12">
         <header className="flex flex-col gap-3 lg:sticky lg:top-8 lg:gap-5">
           <div className="flex items-center gap-4 lg:flex-col lg:items-start lg:gap-5">
             <PlanTile emoji={plan.emoji} groupEmoji={plan.groupEmoji} />

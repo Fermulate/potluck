@@ -13,6 +13,7 @@ globalThis.ResizeObserver ??= class {
 } as unknown as typeof ResizeObserver
 
 const navigate = vi.fn()
+vi.mock('@/features/shell/use-discard-guard', () => import('@/test/discard-guard'))
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigate,
   Link: ({ children }: { children: ReactNode }) => <a href="#">{children}</a>,

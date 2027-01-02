@@ -44,6 +44,7 @@ export const events = {
     submit: 'Start the poll',
     created: 'Poll is open. Now we wait for the group chat.',
     noGroups: 'Join or create a group first, then plan something with them.',
+    discardTitle: 'Discard this plan?',
   },
   durationMinutes_one: '{count} minute',
   durationMinutes_other: '{count} minutes',

@@ -183,6 +183,7 @@ export const groups = {
       saved: 'Gespeichert. Neue Ausgaben starten mit dieser Aufteilung.',
       cleared: 'Neue Ausgaben werden wieder gleichmäßig aufgeteilt.',
     },
+    currencyLockedNow: 'Gesperrt, weil in dieser Gruppe schon Geld erfasst ist.',
   },
 } satisfies Translation<typeof en.groups>
 

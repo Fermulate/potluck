@@ -184,6 +184,7 @@ export const groups = {
       saved: 'Saved. New expenses start with this split.',
       cleared: 'New expenses split equally again.',
     },
+    currencyLockedNow: 'Locked, because this group has money in it.',
   },
 } as const
 

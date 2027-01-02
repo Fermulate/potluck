@@ -10,10 +10,19 @@ import {
   type QuickPollTtl,
 } from '@potluck/core'
 import { t } from '@potluck/i18n'
-import { Button, Card, Field, Input, SegmentedControl, Select, Switch } from '@potluck/ui'
+import {
+  Button,
+  Card,
+  Field,
+  Input,
+  MoreOptions,
+  SegmentedControl,
+  Select,
+  Switch,
+} from '@potluck/ui'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { ChevronDown, Minus, Plus } from 'lucide-react'
+import { Minus, Plus } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import {
   addDays,
@@ -118,7 +127,7 @@ export function CreatePollPage() {
 
   return (
     <PublicFrame wide>
-      <div className="mt-6 grid gap-6 lg:mt-12 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:items-start lg:gap-12">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:mt-12 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:items-start lg:gap-12">
         <header className="flex flex-col gap-3 lg:sticky lg:top-8 lg:gap-5">
           <h1 className="font-display text-[2.75rem] leading-[0.95] text-balance sm:text-5xl lg:text-[3.5rem]">
             {t('quickPolls.create.title')}
@@ -162,7 +171,9 @@ export function CreatePollPage() {
             </p>
           </Card>
 
-          <MoreOptions summary={summary} settings={settings} onChange={setSettings} />
+          <MoreOptions label={t('common.moreOptions')} summary={summary}>
+            <PollOptions settings={settings} onChange={setSettings} />
+          </MoreOptions>
 
           {create.isError && <Notice>{errorMessage(create.error, 'quickPolls.errors')}</Notice>}
           <div className="flex flex-col gap-3">
@@ -177,13 +188,11 @@ export function CreatePollPage() {
   )
 }
 
-/** Names, the seat cap and how long the poll stays open, folded away with a one line summary. */
-function MoreOptions({
-  summary,
+/** Names, the seat cap and how long the poll stays open. */
+function PollOptions({
   settings,
   onChange,
 }: {
-  summary: string
   settings: PollSettings
   onChange: (next: PollSettings) => void
 }) {
@@ -194,74 +203,62 @@ function MoreOptions({
       maxPeople: Math.min(QUICK_POLL_MAX_PEOPLE, Math.max(QUICK_POLL_MIN_PEOPLE, n)),
     })
   return (
-    <details className="group rounded-card border border-line bg-card">
-      <summary className="flex cursor-pointer list-none items-center gap-3 rounded-card px-5 py-4 sm:px-6 [&::-webkit-details-marker]:hidden">
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="font-semibold">{t('quickPolls.create.more')}</span>
-          <span className="text-sm text-mute">{summary}</span>
-        </span>
-        <ChevronDown
-          aria-hidden
-          className="size-5 shrink-0 text-mute transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
-        />
-      </summary>
-      <div className="flex flex-col gap-5 border-t border-line px-5 pt-4 pb-5 sm:px-6">
-        <Switch
-          label={t('quickPolls.create.namesLabel')}
-          description={t('quickPolls.create.namesHint')}
-          checked={settings.namesRequired}
-          onCheckedChange={(namesRequired) => onChange({ ...settings, namesRequired })}
-        />
-        <Field
-          label={t('quickPolls.create.maxLabel')}
-          hint={t('quickPolls.create.maxHint', {
-            min: QUICK_POLL_MIN_PEOPLE,
-            max: QUICK_POLL_MAX_PEOPLE,
-          })}
-        >
-          <div className="flex h-12 items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="size-11 px-0"
-              aria-label={t('quickPolls.create.fewer')}
-              disabled={people <= QUICK_POLL_MIN_PEOPLE}
-              onClick={() => setPeople(people - 1)}
-            >
-              <Minus aria-hidden className="size-4" />
-            </Button>
-            <output aria-live="polite" className="w-10 text-center tabular text-xl font-extrabold">
-              {people}
-            </output>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="size-11 px-0"
-              aria-label={t('quickPolls.create.morePeople')}
-              disabled={people >= QUICK_POLL_MAX_PEOPLE}
-              onClick={() => setPeople(people + 1)}
-            >
-              <Plus aria-hidden className="size-4" />
-            </Button>
-          </div>
-        </Field>
-        <div className="flex flex-col gap-2">
-          <span className="text-sm font-semibold">{t('quickPolls.create.expiryLabel')}</span>
-          <SegmentedControl<QuickPollTtl>
-            label={t('quickPolls.create.expiryLabel')}
-            block
+    <>
+      <Switch
+        label={t('quickPolls.create.namesLabel')}
+        description={t('quickPolls.create.namesHint')}
+        checked={settings.namesRequired}
+        onCheckedChange={(namesRequired) => onChange({ ...settings, namesRequired })}
+      />
+      <Field
+        label={t('quickPolls.create.maxLabel')}
+        hint={t('quickPolls.create.maxHint', {
+          min: QUICK_POLL_MIN_PEOPLE,
+          max: QUICK_POLL_MAX_PEOPLE,
+        })}
+      >
+        <div className="flex h-12 items-center gap-2">
+          <Button
+            type="button"
+            variant="secondary"
             size="sm"
-            value={settings.ttl}
-            onValueChange={(ttl) => onChange({ ...settings, ttl })}
-            options={(Object.keys(TTL_LABEL) as QuickPollTtl[]).map((ttl) => ({
-              value: ttl,
-              label: TTL_LABEL[ttl](),
-            }))}
-          />
+            className="size-11 px-0"
+            aria-label={t('quickPolls.create.fewer')}
+            disabled={people <= QUICK_POLL_MIN_PEOPLE}
+            onClick={() => setPeople(people - 1)}
+          >
+            <Minus aria-hidden className="size-4" />
+          </Button>
+          <output aria-live="polite" className="w-10 text-center tabular text-xl font-extrabold">
+            {people}
+          </output>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="size-11 px-0"
+            aria-label={t('quickPolls.create.morePeople')}
+            disabled={people >= QUICK_POLL_MAX_PEOPLE}
+            onClick={() => setPeople(people + 1)}
+          >
+            <Plus aria-hidden className="size-4" />
+          </Button>
         </div>
+      </Field>
+      <div className="flex flex-col gap-2">
+        <span className="text-sm font-semibold">{t('quickPolls.create.expiryLabel')}</span>
+        <SegmentedControl<QuickPollTtl>
+          label={t('quickPolls.create.expiryLabel')}
+          block
+          size="sm"
+          value={settings.ttl}
+          onValueChange={(ttl) => onChange({ ...settings, ttl })}
+          options={(Object.keys(TTL_LABEL) as QuickPollTtl[]).map((ttl) => ({
+            value: ttl,
+            label: TTL_LABEL[ttl](),
+          }))}
+        />
       </div>
-    </details>
+    </>
   )
 }

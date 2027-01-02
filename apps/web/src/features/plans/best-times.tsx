@@ -29,10 +29,11 @@ export function BestTimes({
   onLock,
   onPreview,
   avatarUrl,
-  nameOf = personName,
+  nameOf: givenName,
 }: BestTimesProps) {
   const [confirming, setConfirming] = useState<PlanBestSlot | null>(null)
   const people = members.filter((m) => !m.deleted)
+  const nameOf = givenName ?? ((person: PlanMember | undefined) => personName(person, people))
   const byId = new Map(people.map((m) => [m.userId, m]))
 
   if (!slots) {

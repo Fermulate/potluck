@@ -13,7 +13,7 @@ export function PollCards({ plans }: { plans: PlanRowData[] }) {
           params={{ eventId: plan.id }}
           className="group flex w-72 shrink-0 snap-start flex-col gap-3 rounded-card border border-line bg-card p-4 transition-colors hover:border-ink/30"
         >
-          <span className="flex items-center gap-2 text-xs font-semibold text-mute">
+          <span className="flex items-center gap-2 text-xs font-semibold wrap-anywhere text-mute">
             {plan.groupEmoji && <span aria-hidden>{plan.groupEmoji}</span>}
             {plan.groupName}
           </span>
@@ -23,7 +23,7 @@ export function PollCards({ plans }: { plans: PlanRowData[] }) {
                 {plan.emoji}
               </span>
             )}
-            <span className="flourish text-[1.625rem] leading-[1.05] text-balance">
+            <span className="flourish text-[1.625rem] leading-[1.05] text-balance wrap-anywhere">
               {plan.title}
             </span>
           </span>

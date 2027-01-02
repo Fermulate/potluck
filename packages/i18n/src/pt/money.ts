@@ -80,7 +80,6 @@ export const expenses = {
   allCategories: 'Todas',
   listLabel: 'Despesas e pagamentos',
   loading: 'Carregando despesas',
-  exportCsv: 'Exportar CSV',
   exported: '{file} salvo.',
   csv: {
     date: 'Data',
@@ -122,6 +121,16 @@ export const expenses = {
     archived:
       '{group} está arquivado, então dá para ver as despesas, mas não adicionar nem alterar.',
     backToGroup: 'Voltar para o grupo',
+    discardTitle: 'Descartar esta despesa?',
+    discardChangesTitle: 'Descartar as alterações?',
+    itemsRequired: 'Coloque um preço em pelo menos um item.',
+    options: {
+      refund: 'reembolso',
+      noNotes: 'sem observações',
+      notes: 'com observações',
+      once: 'não se repete',
+      noRefund: 'não é reembolso',
+    },
   },
   currencyPicker: {
     title: 'Escolha uma moeda',
@@ -155,6 +164,10 @@ export const expenses = {
     untitled: 'Item {number}',
     tipPercent: '{percent}%',
     tipPercentLabel: 'Gorjeta de {percent}% do subtotal',
+    all: 'Todos',
+    none: 'Ninguém',
+    allLabel: 'Todos consumiram {item}',
+    noneLabel: 'Ninguém consumiu {item} ainda',
   },
   receiptUpload: {
     uploading: 'Enviando recibo...',
@@ -259,6 +272,7 @@ export const expenses = {
     splitRefund: 'Divisão do reembolso: {type}',
     items: 'Itens',
     itemPeople: 'Dividido entre {names}',
+    balancesHint: 'Quem paga quem está em {link}.',
   },
   errors: {
     not_allowed: 'Só quem adicionou ou pagou esta despesa, ou um admin, pode alterá-la.',
@@ -543,6 +557,7 @@ export const categories = {
     insurance: 'Seguro',
     taxes: 'Impostos',
   },
+  more: 'Mais',
 } satisfies Translation<typeof en.categories>
 
 export const splitTypes = {
@@ -553,6 +568,7 @@ export const splitTypes = {
     label: 'Porcentagens',
     short: 'Porcentagem',
     hint: 'Deslize até parecer justo. Precisa somar 100%.',
+    hintMany: 'Digite uma porcentagem para cada pessoa. Precisa somar 100%.',
   },
   shares: {
     label: 'Cotas',
@@ -716,7 +732,10 @@ export const settle = {
     archived: '{group} está arquivado, então os pagamentos podem ser lidos mas não alterados.',
     note: 'Nota',
     actions: 'Ações do pagamento',
+    recordedByYou: 'Você registrou isto {when}',
   },
+  toPerson: 'Você pagou {name}',
+  over: '{debt}. Isto é {amount} a mais.',
 } satisfies Translation<typeof en.settle>
 
 export const activity = {

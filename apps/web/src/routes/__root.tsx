@@ -1,8 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { createRootRouteWithContext, Outlet } from '@tanstack/react-router'
+import { createRootRouteWithContext, Outlet, useRouterState } from '@tanstack/react-router'
 import { t } from '@potluck/i18n'
-import { Toaster, useMediaQuery } from '@potluck/ui'
-import { Fragment } from 'react'
+import { dismissStaleErrors, Toaster, useMediaQuery } from '@potluck/ui'
+import { Fragment, useEffect } from 'react'
 import { OfflineBanner } from '@/features/shell/offline'
 import { RouteError } from '@/features/shell/route-error'
 import { useAuthRedirects } from '@/features/shell/use-auth-redirects'
@@ -25,6 +25,8 @@ function RootLayout() {
   // The side rail starts at lg; below that the tab bar owns the bottom edge.
   const desktop = useMediaQuery('(min-width: 64rem)')
   useAuthRedirects()
+  const path = useRouterState({ select: (s) => s.location.pathname })
+  useEffect(dismissStaleErrors, [path])
   // Strings are read at render time, so a language switch redraws every screen from here.
   const locale = useLocale()
   return (
@@ -33,11 +35,13 @@ function RootLayout() {
         <Outlet />
         <OfflineBanner />
       </Fragment>
-      {/* Bottom right on desktop, clear of page titles and section tabs. */}
+      {/* At the bottom, clear of page titles, back buttons and section tabs. */}
       <Toaster
         label={t('toast.region')}
         theme={resolved}
-        position={desktop ? 'bottom-right' : 'top-center'}
+        position={desktop ? 'bottom-right' : 'bottom-center'}
+        // Tablets have the tab bar too, but are too wide for Sonner's phone offset.
+        offset={desktop ? 16 : { bottom: '6.25rem' }}
       />
     </>
   )

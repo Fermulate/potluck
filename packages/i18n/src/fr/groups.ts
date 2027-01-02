@@ -183,6 +183,7 @@ export const groups = {
       saved: 'Enregistré. Les nouvelles dépenses démarrent avec ce partage.',
       cleared: 'Les nouvelles dépenses sont de nouveau partagées à parts égales.',
     },
+    currencyLockedNow: "Verrouillée, car ce groupe contient déjà de l'argent.",
   },
 } satisfies Translation<typeof en.groups>
 

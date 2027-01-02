@@ -98,4 +98,5 @@ export const help = {
     guide: 'The full guide',
     report: 'Report a problem',
   },
+  balancesPage: 'How balances work',
 } as const

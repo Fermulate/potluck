@@ -47,6 +47,7 @@ export const events = {
     submit: 'Abrir la encuesta',
     created: 'Encuesta abierta. Ahora toca esperar al chat del grupo.',
     noGroups: 'Únete a un grupo o crea uno primero, y luego planea algo con ellos.',
+    discardTitle: '¿Descartar este plan?',
   },
   durationMinutes_one: '{count} minuto',
   durationMinutes_other: '{count} minutos',

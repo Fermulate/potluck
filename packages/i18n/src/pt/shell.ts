@@ -112,6 +112,10 @@ export const common = {
   nameAndOthers_one: '{name} e mais {count} pessoa',
   nameAndOthers_other: '{name} e mais {count} pessoas',
   comingSoon: 'Quase pronto. Volte em breve.',
+  moreOptions: 'Mais opções',
+  discard: 'Descartar',
+  keepEditing: 'Continuar editando',
+  discardBody: 'O que você digitou será perdido.',
 } satisfies Translation<typeof en.common>
 
 export const nav = {

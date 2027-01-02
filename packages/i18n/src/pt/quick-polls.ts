@@ -10,7 +10,6 @@ export const quickPolls = {
       'Crie uma enquete, mande o link e veja quando todo mundo pode. Ninguém precisa de conta.',
     titleLabel: 'É para quê?',
     when: 'Quando poderia ser?',
-    more: 'Mais opções',
     summary: '{names}, até {max} pessoas, aberta por {expiry}',
     namesOn: 'Com nomes',
     namesOff: 'Anônima',

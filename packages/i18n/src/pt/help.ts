@@ -100,4 +100,5 @@ export const help = {
     guide: 'O guia completo',
     report: 'Relatar um problema',
   },
+  balancesPage: 'Como funcionam os saldos',
 } satisfies Translation<typeof en.help>

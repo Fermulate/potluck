@@ -182,6 +182,7 @@ export const groups = {
       saved: 'Guardado. Los gastos nuevos empiezan con este reparto.',
       cleared: 'Los gastos nuevos vuelven a dividirse a partes iguales.',
     },
+    currencyLockedNow: 'Bloqueada, porque este grupo ya tiene movimientos.',
   },
 } satisfies Translation<typeof en.groups>
 

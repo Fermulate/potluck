@@ -3,6 +3,7 @@ import { createRouter, RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { routerFallbacks } from '@/features/shell/router-options'
+import { closeSheetsOnBack } from '@/lib/back'
 import { startLanguage } from '@/lib/language'
 import { queryClient } from '@/lib/query-client'
 import { initTheme } from '@/styles/theme-preference'
@@ -20,6 +21,7 @@ const router = createRouter({
   defaultPreload: 'intent',
   ...routerFallbacks,
 })
+closeSheetsOnBack(router.history)
 
 declare module '@tanstack/react-router' {
   interface Register {

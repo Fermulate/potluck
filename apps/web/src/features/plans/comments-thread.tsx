@@ -106,7 +106,7 @@ export function CommentsThread({
                   </p>
                   <p
                     className={cn(
-                      'mt-1 inline-block rounded-[1rem] rounded-tl-[0.25rem] px-3.5 py-2 text-[0.9375rem] leading-snug break-words whitespace-pre-wrap',
+                      'mt-1 inline-block rounded-[1rem] rounded-tl-[0.25rem] px-3.5 py-2 text-[0.9375rem] leading-snug wrap-anywhere whitespace-pre-wrap',
                       mine ? 'bg-ink text-paper' : 'bg-sunken text-ink',
                     )}
                   >

@@ -9,7 +9,6 @@ export const quickPolls = {
     intro: 'Make a poll, send the link, see when everyone is free. Nobody needs an account.',
     titleLabel: 'What is it for?',
     when: 'When could it be?',
-    more: 'More options',
     summary: '{names}, up to {max} people, open for {expiry}',
     namesOn: 'Names on',
     namesOff: 'Anonymous',

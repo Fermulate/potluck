@@ -48,6 +48,7 @@ export const events = {
     submit: 'Umfrage starten',
     created: 'Die Umfrage läuft. Jetzt warten wir auf den Gruppenchat.',
     noGroups: 'Tritt zuerst einer Gruppe bei oder erstelle eine, dann plant ihr gemeinsam.',
+    discardTitle: 'Diesen Plan verwerfen?',
   },
   durationMinutes_one: '{count} Minute',
   durationMinutes_other: '{count} Minuten',

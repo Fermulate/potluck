@@ -34,6 +34,7 @@ import { supabase } from '@/lib/supabase'
 import { Help } from '@/features/help/help'
 import { BackToPlans } from './back-link'
 import { planErrorMessage } from './format'
+import { useDiscardGuard } from '@/features/shell/use-discard-guard'
 import { useViewer, useViewerProfile } from './viewer'
 import { addDays, durationOptions, type PollWindow } from './window'
 import { WindowFields } from './window-fields'
@@ -183,6 +184,13 @@ export function PlanForm({ groups, groupId, onGroupChange, timeZone, viewerId }:
   const selected = picked[groupId] ?? new Set(others.map((m) => m.userId))
   const setSelected = (next: Set<string>) => setPicked((p) => ({ ...p, [groupId]: next }))
 
+  // The plan form has no close button: back and links elsewhere are the ways out.
+  const guard = useDiscardGuard({
+    dirty: [title, location, description, deadline].some((text) => text.trim() !== ''),
+    title: t('events.create.discardTitle'),
+    onClose: () => void navigate({ to: '/plans' }),
+  })
+
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!members.isSuccess) return
@@ -229,6 +237,7 @@ export function PlanForm({ groups, groupId, onGroupChange, timeZone, viewerId }:
       void queryClient.invalidateQueries({ queryKey: plansKeys.timelineAll() })
       void queryClient.invalidateQueries({ queryKey: plansKeys.groupEvents(groupId) })
       toast.success(t('events.create.created'))
+      guard.release()
       await navigate({ to: '/plans/$eventId', params: { eventId: event.id } })
     } catch (error) {
       setErrors({ form: planErrorMessage(error) })
@@ -440,6 +449,7 @@ export function PlanForm({ groups, groupId, onGroupChange, timeZone, viewerId }:
           {t('events.create.submit')}
         </Button>
       </div>
+      {guard.dialog}
     </form>
   )
 }

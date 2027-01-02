@@ -77,7 +77,7 @@ export function RecurringSection({ groupId }: { groupId: string }) {
 
 function RecurringRow({ item, groupId }: { item: RecurringExpense; groupId: string }) {
   const me = useUserId()
-  const nameOf = useNameOf()
+  const nameOf = useNameOf(groupId)
   const group = useMoneyGroup(groupId)
   const [confirm, setConfirm] = useState(false)
   const role = group.data?.members.find((m) => m.id === me)?.role

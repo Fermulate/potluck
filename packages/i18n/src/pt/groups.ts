@@ -182,6 +182,7 @@ export const groups = {
       saved: 'Salvo. As despesas novas começam com esta divisão.',
       cleared: 'As despesas novas voltam a ser divididas em partes iguais.',
     },
+    currencyLockedNow: 'Bloqueada, porque este grupo já tem valores.',
   },
 } satisfies Translation<typeof en.groups>
 

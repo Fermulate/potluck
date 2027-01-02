@@ -57,7 +57,7 @@ export function AvailabilityHeatmap({
   viewerId,
   label,
   avatarUrl,
-  nameOf = personName,
+  nameOf: givenName,
 }: AvailabilityHeatmapProps) {
   const reduced = usePrefersReducedMotion()
   const gridRef = useRef<HTMLDivElement>(null)
@@ -68,6 +68,7 @@ export function AvailabilityHeatmap({
   })
 
   const people = useMemo(() => members.filter((m) => !m.deleted), [members])
+  const nameOf = givenName ?? ((person: PlanMember | undefined) => personName(person, people))
   const byId = useMemo(() => new Map(people.map((m) => [m.userId, m])), [people])
 
   const info = useMemo(() => {

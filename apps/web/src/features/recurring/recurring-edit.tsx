@@ -2,8 +2,9 @@ import { moneyQueries, type MoneyGroup, type RecurringExpense } from '@potluck/a
 import { formatDate, formatMoney, t } from '@potluck/i18n'
 import { Button, EmptyState, Skeleton } from '@potluck/ui'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useCanGoBack, useNavigate, useRouter } from '@tanstack/react-router'
+import { Link, useCanGoBack, useNavigate } from '@tanstack/react-router'
 import { useUserId } from '@/lib/auth'
+import { useGoBack } from '@/lib/back'
 import { supabase } from '@/lib/supabase'
 import { ExpenseForm } from '@/features/expenses/form/expense-form'
 import { categoryEmoji, groupTitle } from '@/features/expenses/format'
@@ -22,14 +23,14 @@ import { canManageTemplate, templateAsExpense, templateDeparted } from './templa
 export function RecurringEditScreen({ recurringId }: { recurringId: string }) {
   const me = useUserId()
   const navigate = useNavigate()
-  const router = useRouter()
+  const goBack = useGoBack()
   const canGoBack = useCanGoBack()
   const people = usePeople()
   const template = useQuery(moneyQueries.recurringOne(supabase, recurringId))
   const group = useMoneyGroup(template.data?.group_id)
   const groupId = template.data?.group_id
   const close = () => {
-    if (canGoBack) router.history.back()
+    if (canGoBack) goBack()
     else if (groupId) void navigate({ to: '/groups/$groupId', params: { groupId } })
     else void navigate({ to: '/groups' })
   }
@@ -115,7 +116,7 @@ function TemplateSummary({
   onClose: () => void
 }) {
   const me = useUserId()
-  const nameOf = useNameOf()
+  const nameOf = useNameOf(group.id)
   const every = t(`expenses.recurring.every.${template.recurrence}`)
   const date = formatDate(template.next_run_on, { timeZone: 'UTC', style: 'weekday' })
   const shape = templateAsExpense(template)

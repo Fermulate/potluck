@@ -48,6 +48,7 @@ export const events = {
     submit: 'Abrir a votação',
     created: 'Votação aberta. Agora é esperar pelo chat do grupo.',
     noGroups: 'Entre num grupo ou crie um primeiro, depois planeje algo com eles.',
+    discardTitle: 'Descartar este plano?',
   },
   durationMinutes_one: '{count} minuto',
   durationMinutes_other: '{count} minutos',

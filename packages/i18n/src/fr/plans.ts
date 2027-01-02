@@ -47,6 +47,7 @@ export const events = {
     submit: 'Lancer le sondage',
     created: "Le sondage est ouvert. Plus qu'à attendre la discussion de groupe.",
     noGroups: "Rejoins ou crée d'abord un groupe, puis organise une sortie avec eux.",
+    discardTitle: 'Abandonner cette sortie ?',
   },
   durationMinutes_one: '{count} minute',
   durationMinutes_other: '{count} minutes',

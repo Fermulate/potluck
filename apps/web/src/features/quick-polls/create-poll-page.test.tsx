@@ -74,7 +74,7 @@ describe('CreatePollPage', () => {
     fireEvent.change(screen.getByLabelText(t('quickPolls.create.titleLabel')), {
       target: { value: '  Team lunch ' },
     })
-    fireEvent.click(screen.getByText(t('quickPolls.create.more')))
+    fireEvent.click(screen.getByText(t('common.moreOptions')))
     fireEvent.click(screen.getByRole('switch', { name: t('quickPolls.create.namesLabel') }))
     const fewer = screen.getByRole('button', { name: t('quickPolls.create.fewer') })
     for (let i = 0; i < 20; i++) fireEvent.click(fewer)
@@ -106,7 +106,7 @@ describe('CreatePollPage', () => {
 
   it('caps the people at the largest poll', async () => {
     await renderPage()
-    fireEvent.click(screen.getByText(t('quickPolls.create.more')))
+    fireEvent.click(screen.getByText(t('common.moreOptions')))
     const more = screen.getByRole('button', { name: t('quickPolls.create.morePeople') })
     for (let i = 0; i < 20; i++) fireEvent.click(more)
     expect(more).toBeDisabled()

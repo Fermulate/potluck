@@ -112,7 +112,7 @@ function EventSkeleton() {
         <Skeleton shape="line" className="w-24" />
         <Skeleton className="h-14 w-3/4" />
         <Skeleton shape="line" className="w-1/2" />
-        <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <Skeleton className="h-[28rem]" />
           <div className="flex flex-col gap-4">
             <Skeleton className="h-44" />
@@ -235,7 +235,7 @@ function EventBody({ event, members, viewerId, timeZone }: BodyProps) {
           comments={comments}
         />
       ) : (
-        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+        <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
           <div className="flex min-w-0 flex-col gap-6">
             {event.status === 'cancelled' && (
               <Card tone="sunken" className="flourish text-xl">
@@ -397,7 +397,7 @@ function Details({
           <div className="flex items-start gap-2">
             <dt className="sr-only">{t('events.where')}</dt>
             <MapPin aria-hidden className="mt-0.5 size-4 shrink-0" />
-            <dd className="text-ink">{event.location}</dd>
+            <dd className="wrap-anywhere text-ink">{event.location}</dd>
           </div>
         )}
         {event.status === 'polling' && (
@@ -551,7 +551,7 @@ function PollingBody({
   )
 
   return (
-    <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+    <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
       <div className="flex min-w-0 flex-col gap-6">
         {/* On a phone, someone who still owes their times gets the painter first. */}
         {!desktop && answered !== false && best}
