@@ -116,7 +116,7 @@ sequenceDiagram
   alt not signed in
     W->>A: sign up or sign in, redirect back to /join/:code
   end
-  alt just signed up from this link (end of /welcome)
+  alt chose to sign up on this page, in this browser (end of /welcome)
     W->>DB: rpc join_after_sign_up(code)
     DB-->>W: group_id from accept_invite below, or null when a seat<br/>is saved in the group: then the invite page asks, as for anyone else
   else

@@ -19,6 +19,10 @@ test('back closes the open sheet first, and only then the page', async ({ newUse
   await expect(filters).toBeHidden()
   await expect(page).toHaveURL(new RegExp(`/groups/${group.id}$`))
 
+  // Forward has nothing to go to, and does not get in the way of the next back.
+  await page.goForward()
+  await expect(filters).toBeHidden()
+
   // Closed by hand, a sheet leaves nothing behind for back to trip over.
   await page.getByRole('button', { name: t('filters.open') }).click()
   await filters.getByRole('button', { name: t('filters.done') }).click()
@@ -53,4 +57,25 @@ test('an expense with something typed is not lost by going back', async ({ newUs
   await ask.getByRole('button', { name: t('common.discard') }).click()
   await expect(page).toHaveURL(new RegExp(`/groups/${group.id}$`))
   await expect(page.getByRole('heading', { level: 1, name: group.name })).toBeVisible()
+})
+
+test('forward does not bring back a form that has saved', async ({ newUser, openAs }) => {
+  const me = await newUser()
+  const group = await groupWith(me, [await newUser()])
+  const page = await openAs(me)
+  await page.goto(`/groups/${group.id}`)
+  await page
+    .getByRole('link', { name: t('empty.expenses.action') })
+    .filter({ visible: true })
+    .first()
+    .click()
+  const description = unique('Tacos')
+  await page.getByRole('textbox', { name: t('expenses.fields.amount') }).fill('12,50')
+  await page.getByLabel(t('expenses.fields.description')).fill(description)
+  await page.getByRole('button', { name: t('expenses.form.save') }).click()
+  await expect(page.getByRole('link', { name: new RegExp(description) })).toContainText('$12.50')
+
+  await page.goForward()
+  await expect(page).toHaveURL(new RegExp(`/groups/${group.id}$`))
+  await expect(page.getByRole('link', { name: new RegExp(description) })).toBeVisible()
 })
