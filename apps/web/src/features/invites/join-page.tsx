@@ -8,6 +8,7 @@ import { t } from '@potluck/i18n'
 import {
   AvatarStack,
   Button,
+  cn,
   Confetti,
   Skeleton,
   toast,
@@ -204,7 +205,7 @@ export function JoinPage({ code }: { code: string }) {
           />
         )}
       </motion.div>
-      <div className={group.cover_path ? 'mt-4 grid gap-3' : 'grid gap-3'}>
+      <div className={cn('grid gap-3 wrap-anywhere', group.cover_path && 'mt-4')}>
         <p className="flourish text-2xl text-mute">
           {seat ? t('people.claim.title') : t('invites.join.title')}
         </p>
@@ -229,7 +230,7 @@ export function JoinPage({ code }: { code: string }) {
         {line && <p className="max-w-xs text-sm text-mute">{line}</p>}
       </div>
 
-      <div className="mt-2 grid w-full gap-3">
+      <div className="mt-2 grid w-full grid-cols-[minmax(0,1fr)] gap-3">
         {group.is_member ? (
           <>
             <p className="font-semibold">
@@ -259,7 +260,9 @@ export function JoinPage({ code }: { code: string }) {
           </>
         ) : session && !needsOnboarding(session) ? (
           <Button size="lg" block loading={joining} onClick={join}>
-            {seat ? t('people.claim.accept') : t('invites.join.accept', { group: group.name })}
+            <span className="min-w-0 truncate">
+              {seat ? t('people.claim.accept') : t('invites.join.accept', { group: group.name })}
+            </span>
           </Button>
         ) : session ? (
           <Button asChild size="lg" block>

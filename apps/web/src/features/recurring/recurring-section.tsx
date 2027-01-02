@@ -126,7 +126,7 @@ function RecurringRow({ item, groupId }: { item: RecurringExpense; groupId: stri
           <p className={cn('truncate font-semibold', !item.active && 'text-mute')}>
             {item.description}
           </p>
-          <p className="truncate text-sm text-mute">
+          <p className="text-sm wrap-anywhere text-mute">
             {t(`expenses.recurring.every.${item.recurrence}`)}, {paid}
           </p>
           <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-mute">

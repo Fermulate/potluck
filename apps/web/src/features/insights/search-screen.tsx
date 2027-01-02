@@ -185,7 +185,7 @@ function HitRow({
       <CategoryTile category={hit.category} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-[0.9375rem] font-semibold">{hit.description}</span>
-        <span className="truncate text-sm text-mute">
+        <span className="text-sm wrap-anywhere text-mute">
           {t('search.withDate', { line: paidLine(hit, viewerId, nameOf, amount), date })}
         </span>
         {why && <span className="line-clamp-2 text-sm text-ink/80 italic">{why}</span>}

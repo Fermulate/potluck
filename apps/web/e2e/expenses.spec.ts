@@ -1,7 +1,7 @@
 import { fetchFxRate } from '@potluck/api'
 import { convert } from '@potluck/core'
 import { formatMoney, t } from '@potluck/i18n'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { addEqualExpense, groupWith, type TestGroup } from './support/api'
 import { expect, test, unique, type TestUser } from './support/fixtures'
 
@@ -250,5 +250,34 @@ test.describe('expenses', () => {
     for (const person of [ben, cleo]) {
       await expect(page.getByRole('listitem').filter({ hasText: person.name })).toContainText(share)
     }
+  })
+
+  test('a large amount is shown whole in every list that names who paid', async ({
+    newUser,
+    openAs,
+  }) => {
+    const [me, payer] = await Promise.all([newUser(), newUser({ name: 'Christopher Lee' })])
+    const group = await groupWith(me, [payer])
+    const rent = unique('Rent')
+    await addEqualExpense(payer, group, [me, payer], 123456789, rent, { recurrence: 'monthly' })
+    const paid = t('expenses.paidSummary', { name: 'Christopher', amount: '$1,234,567.89' })
+    const page = await openAs(me)
+    const expectWhole = async (row: Locator) => {
+      const line = row.getByText(paid)
+      await expect(line).toBeVisible()
+      expect(await line.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    }
+
+    await page.goto(`/groups/${group.id}`)
+    await expectWhole(page.getByRole('link', { name: new RegExp(`^${rent}`) }))
+
+    // The same words in the repeating list, which names the schedule first.
+    await page.getByRole('button', { name: new RegExp(t('expenses.recurring.title')) }).click()
+    await expectWhole(
+      page.getByRole('link', { name: new RegExp(t('expenses.recurring.every.monthly')) }),
+    )
+
+    await page.goto(`/search?q=${rent}`)
+    await expectWhole(page.getByRole('link', { name: new RegExp(rent) }))
   })
 })

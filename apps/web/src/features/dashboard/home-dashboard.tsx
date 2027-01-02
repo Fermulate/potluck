@@ -281,7 +281,7 @@ export function HomeDashboard() {
 function TimesCard({ item }: { item: PlanTimelineItem }) {
   return (
     <Card className="flex h-full flex-col gap-3">
-      <p className="flex items-center gap-2 text-xs font-semibold text-mute">
+      <p className="flex items-center gap-2 text-xs font-semibold wrap-anywhere text-mute">
         <span aria-hidden className="text-base leading-none">
           {item.group_emoji}
         </span>
@@ -323,7 +323,7 @@ function RsvpCard({
   const rsvp = useRsvp(item.event_id, viewerId)
   return (
     <Card className="flex h-full flex-col gap-3">
-      <p className="flex items-center gap-2 text-xs font-semibold text-mute">
+      <p className="flex items-center gap-2 text-xs font-semibold wrap-anywhere text-mute">
         <span aria-hidden className="text-base leading-none">
           {item.group_emoji}
         </span>

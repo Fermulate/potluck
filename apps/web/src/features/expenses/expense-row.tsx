@@ -57,7 +57,8 @@ function RowShell({
         <span className="truncate text-[0.9375rem] leading-snug font-semibold text-ink">
           {title}
         </span>
-        <span className="truncate text-sm text-mute">{subtitle}</span>
+        {/* Wraps: who paid ends in the amount, and a cut amount reads as another one. */}
+        <span className="text-sm wrap-anywhere text-mute">{subtitle}</span>
       </span>
       <span className="flex shrink-0 flex-col items-end gap-0.5 text-right">{right}</span>
     </>
@@ -204,7 +205,9 @@ export function SettlementRow({
           }
           title={settlementTitle(settlement, viewerId, nameOf)}
           subtitle={
-            settlement.note ?? (square ? t('balances.settledShort') : t('settle.paymentShort'))
+            <span className="block truncate">
+              {settlement.note ?? (square ? t('balances.settledShort') : t('settle.paymentShort'))}
+            </span>
           }
           right={
             <Money

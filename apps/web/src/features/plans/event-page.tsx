@@ -395,7 +395,7 @@ function EventHeader({
           <Link
             to="/groups/$groupId"
             params={{ groupId: event.group_id }}
-            className="inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-sm font-semibold text-mute hover:bg-sunken hover:text-ink"
+            className="inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-sm font-semibold wrap-anywhere text-mute hover:bg-sunken hover:text-ink"
           >
             <span aria-hidden>{event.group.emoji}</span>
             {event.group.name}

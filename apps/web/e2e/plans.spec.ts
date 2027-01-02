@@ -1,7 +1,8 @@
 import { setAvailability } from '@potluck/api'
 import { t } from '@potluck/i18n'
+import type { Locator } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { groupWith } from './support/api'
+import { groupWith, pollIn } from './support/api'
 import { expect, test, unique } from './support/fixtures'
 
 test('plan an event: paint times, watch the heatmap, lock it in, RSVP, add to calendar', async ({
@@ -135,4 +136,32 @@ test('a plan started from Home goes to the group opened last, and stays listed o
       t('events.status.cancelled'),
     )
   }
+})
+
+test('a one-word group name wraps on the plan page and in Needs you on Home', async ({
+  newUser,
+  openAs,
+}) => {
+  const [host, guest] = await Promise.all([newUser(), newUser()])
+  // No hyphen: a browser may break a line there.
+  const name = `${unique('Supercalifragilistic')}Weekendawaywitheveryonewelike`.replace('-', '')
+  const group = await groupWith(host, [guest], { name })
+  const plan = await pollIn(host, group)
+  const page = await openAs(guest)
+  /** Nothing in the element runs past its own edge, and the page does not scroll sideways. */
+  const fits = (shown: Locator) =>
+    shown.evaluate((el) => {
+      const root = document.documentElement
+      return el.scrollWidth <= el.clientWidth && root.scrollWidth <= root.clientWidth
+    })
+
+  await page.goto(`/plans/${plan.id}`)
+  const link = page.getByRole('link', { name })
+  await expect(link).toBeVisible()
+  expect(await fits(link), 'the group name fits on the plan page').toBe(true)
+
+  await page.goto('/home')
+  const card = page.getByRole('paragraph').filter({ hasText: name })
+  await expect(card).toBeVisible()
+  expect(await fits(card), 'the group name fits in its card on Home').toBe(true)
 })
