@@ -30,7 +30,7 @@ import { useRestorePayment } from '@/features/settle/use-delete-payment'
 export function DeletedScreen({ groupId }: { groupId: string }) {
   useGroupMoneyRealtime(groupId)
   const me = useUserId()
-  const nameOf = useNameOf()
+  const nameOf = useNameOf(groupId)
   const timeZone = useTimeZone()
   const queryClient = useQueryClient()
   const group = useMoneyGroup(groupId)

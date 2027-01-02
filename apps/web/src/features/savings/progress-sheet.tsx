@@ -46,7 +46,7 @@ export function ProgressSheet(props: ProgressSheetProps) {
 
 function ProgressForm({ onOpenChange, groupId, goal, person, onReached }: ProgressSheetProps) {
   const viewerId = useUserId()
-  const nameOf = useNameOf()
+  const nameOf = useNameOf(groupId)
   const online = useOnline()
   const formId = useId()
   const save = useSaveProgress(groupId, goal)

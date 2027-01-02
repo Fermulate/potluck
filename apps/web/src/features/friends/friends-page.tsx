@@ -79,7 +79,10 @@ function FriendBalance({ friend, total }: { friend: Friend; total: FriendTotal |
   return (
     <span className="flex flex-col items-end gap-0.5 text-right leading-tight">
       {directions.map((d) => (
-        <span key={String(d.owedToYou)} className="flex items-baseline gap-1.5">
+        <span
+          key={String(d.owedToYou)}
+          className="flex flex-wrap items-baseline justify-end gap-x-1.5"
+        >
           <span className="text-xs text-mute">{label(d.owedToYou)}</span>
           <span className={`tabular text-[0.9375rem] font-bold ${tone(d.owedToYou)}`}>
             {amounts(d.items)}
@@ -183,6 +186,7 @@ function AddFriendSheet({
         size="sm"
       >
         <div className="grid grid-cols-[minmax(0,1fr)] gap-6 pt-2">
+          <Help topic="friends" showLabel className="-mt-2 justify-self-start" />
           <FriendLinkCard />
           <FriendEmailInvite />
 
@@ -287,7 +291,6 @@ export function FriendsPage() {
       </Link>
       <PageHeader
         title={t('friends.title')}
-        subtitle={t('friends.subtitle')}
         actions={
           <div className="flex items-center gap-3">
             <Help topic="friendTotals" />
@@ -305,6 +308,7 @@ export function FriendsPage() {
           </div>
         }
       />
+      <p className="mt-2 text-[0.9375rem] text-mute">{t('friends.subtitle')}</p>
 
       <div className="mt-6">
         {isPending ? (
@@ -347,11 +351,16 @@ export function FriendsPage() {
                       seed={friend.id}
                       src={avatarSrc(friend.avatar_path)}
                     />
-                    <span className="min-w-0 flex-1 truncate font-semibold">
-                      {friend.display_name}
+                    {/* Long totals go under the name instead of squeezing it out. */}
+                    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="min-w-0 flex-[1_1_7.5rem] truncate font-semibold">
+                        {friend.display_name}
+                      </span>
+                      <span className="ml-auto max-w-full">
+                        <FriendBalance friend={friend} total={totals ? total : undefined} />
+                      </span>
                     </span>
-                    <FriendBalance friend={friend} total={totals ? total : undefined} />
-                    <ChevronRight aria-hidden className="size-4 text-mute" />
+                    <ChevronRight aria-hidden className="size-4 shrink-0 text-mute" />
                   </Link>
                   {total && total.settleable.length > 0 && (
                     <div className="flex items-center gap-3 border-t border-dashed border-line bg-sunken/50 py-2 pr-2 pl-[3.75rem]">

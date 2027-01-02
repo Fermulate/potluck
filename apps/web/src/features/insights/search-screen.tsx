@@ -302,7 +302,8 @@ export function SearchScreen({ search }: { search: MoneySearch }) {
         .filter((p) => !p.deleted_at)
         .map((p) => ({
           id: p.id,
-          name: p.id === me ? t('common.you') : p.display_name,
+          name: p.display_name,
+          label: p.id === me ? t('common.you') : undefined,
           avatarPath: p.avatar_path,
         }))
         .sort((a, b) => (a.id === me ? -1 : b.id === me ? 1 : a.name.localeCompare(b.name))),

@@ -317,7 +317,7 @@ describe('FriendsPage', () => {
     })
     fireEvent.click(
       within(sheet).getByRole('checkbox', {
-        name: t('friends.settle.include', { group: 'Ben Ortiz' }),
+        name: t('friends.settle.include', { group: t('people.friendPage.oneOnOne') }),
       }),
     )
     const amount = within(sheet).getByRole('textbox', {

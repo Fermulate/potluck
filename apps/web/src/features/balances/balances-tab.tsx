@@ -26,7 +26,7 @@ import {
 export function BalancesTab({ groupId }: { groupId: string }) {
   useGroupMoneyRealtime(groupId)
   const me = useUserId()
-  const nameOf = useNameOf()
+  const nameOf = useNameOf(groupId)
   const people = usePeople()
   const group = useMoneyGroup(groupId)
   const balances = useQuery(moneyQueries.balances(supabase, groupId))
@@ -82,6 +82,7 @@ export function BalancesTab({ groupId }: { groupId: string }) {
             tone={mine > 0 ? 'owed' : mine < 0 ? 'owe' : 'settled'}
             countUp
             split
+            fit
           />
         </p>
         {open && involvingMe.length > 0 && (

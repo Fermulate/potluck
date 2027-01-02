@@ -41,7 +41,7 @@ interface SavingsCardProps {
 /** One goal: how far everyone is, how far you are, and one button to update it. */
 export function SavingsCard({ groupId, goal, readOnly, title }: SavingsCardProps) {
   const { userId, timeZone } = useViewer()
-  const nameOf = useNameOf()
+  const nameOf = useNameOf(groupId)
   const [updating, setUpdating] = useState<SavingsPerson | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -154,6 +154,7 @@ export function SavingsCard({ groupId, goal, readOnly, title }: SavingsCardProps
           )}
 
           <PeopleProgress
+            groupId={groupId}
             goal={goal}
             viewerId={userId}
             first={title ? FIRST_IN_LIST : FIRST_PEOPLE}
@@ -264,11 +265,13 @@ function MyProgress({
 
 /** Everyone else, when the viewer may see them. */
 function PeopleProgress({
+  groupId,
   goal,
   viewerId,
   first,
   onUpdate,
 }: {
+  groupId: string
   goal: SavingsGoal
   viewerId: string
   /** Rows shown until asked for more. */
@@ -277,7 +280,7 @@ function PeopleProgress({
   onUpdate?: (person: SavingsPerson) => void
 }) {
   const people = usePeople()
-  const nameOf = useNameOf()
+  const nameOf = useNameOf(groupId)
   const [all, setAll] = useState(false)
   // Someone who just joined has no name here for a moment: their row waits for it.
   const naming = useIsFetching({ queryKey: moneyKeys.people() }) > 0

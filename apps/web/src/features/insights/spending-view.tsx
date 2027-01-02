@@ -107,19 +107,20 @@ function TotalsCard({
     <Card padding="roomy" aria-label={t('insights.totals.label')} role="region">
       <p className="text-sm font-semibold text-mute">{t('insights.totals.hero')}</p>
       <p className="mt-1 text-5xl leading-none font-extrabold tracking-[-0.03em]">
-        <Money cents={totals.shareCents} currency={currency} tone="neutral" countUp />
+        <Money cents={totals.shareCents} currency={currency} tone="neutral" countUp fit />
       </p>
       <p className="mt-2 text-sm text-mute">
         {t('insights.totals.expenses', { count: totals.expenseCount })}
       </p>
-      <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-4">
+      <dl className="mt-5 flex flex-wrap gap-x-4 gap-y-3 border-t border-line pt-4 [&>*]:flex-[1_0_calc(50%-1rem)]">
         {items.map(([label, cents]) => (
-          <div key={label} className="min-w-0">
-            <dt className="text-sm text-mute">{label}</dt>
+          <div key={label}>
+            {/* Takes no width of its own, so only an amount can push a pair apart. */}
+            <dt className="w-0 min-w-full text-sm text-mute">{label}</dt>
             <dd className="text-lg font-bold tabular-nums">{money(cents)}</dd>
           </div>
         ))}
-        <div className="col-span-2 flex items-baseline justify-between gap-3 rounded-[0.75rem] bg-sunken px-3 py-2.5">
+        <div className="flex w-full flex-wrap items-baseline justify-between gap-x-3 rounded-[0.75rem] bg-sunken px-3 py-2.5">
           <dt className="text-sm font-semibold">{t('insights.totals.net')}</dt>
           <dd
             className={cn(

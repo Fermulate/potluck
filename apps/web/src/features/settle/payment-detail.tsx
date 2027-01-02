@@ -20,6 +20,7 @@ import { useUserId } from '@/lib/auth'
 import { useBatchedInvalidate, useRealtime } from '@/lib/realtime'
 import { supabase } from '@/lib/supabase'
 import { CommentThread } from '@/features/expenses/comments'
+import { settlementTitle } from '@/features/expenses/expense-math'
 import { groupTitle } from '@/features/expenses/format'
 import { Money } from '@/features/expenses/money'
 import {
@@ -38,13 +39,13 @@ export function PaymentDetail({ paymentId }: { paymentId: string }) {
   const me = useUserId()
   const navigate = useNavigate()
   const timeZone = useTimeZone()
-  const nameOf = useNameOf()
   const people = usePeople()
   const deletePayment = useDeletePayment()
   const restorePayment = useRestorePayment()
   const [confirming, setConfirming] = useState(false)
   const payment = useQuery(paymentQueries.settlement(supabase, paymentId))
   const groupId = payment.data?.group_id
+  const nameOf = useNameOf(groupId)
   const group = useMoneyGroup(groupId)
   useGroupMoneyRealtime(groupId)
   usePaymentRealtime(paymentId, groupId)
@@ -87,6 +88,7 @@ export function PaymentDetail({ paymentId }: { paymentId: string }) {
     !!group.data && (!memberIds.includes(p.from_user) || !memberIds.includes(p.to_user))
   const groupCurrency = group.data?.currency ?? p.currency
   const foreign = p.currency !== groupCurrency
+  const recorded = formatRelative(p.created_at, { timeZone })
   const from = people.get(p.from_user)
   const to = people.get(p.to_user)
 
@@ -168,7 +170,7 @@ export function PaymentDetail({ paymentId }: { paymentId: string }) {
         </div>
       )}
 
-      <div className="mt-4 grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-12">
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-12">
         <div className="flex flex-col gap-6">
           <header className={cn('flex flex-col gap-4', deleted && 'opacity-60')}>
             <div className="flex items-start gap-4">
@@ -181,15 +183,12 @@ export function PaymentDetail({ paymentId }: { paymentId: string }) {
               <div className="min-w-0 pt-1">
                 <p className="text-sm font-semibold text-mute">{t('settle.detail.title')}</p>
                 <h1 className="font-display text-[2.5rem] leading-[1] text-balance break-words">
-                  {t('settle.between', {
-                    from: nameOf(p.from_user),
-                    to: nameOf(p.to_user, { lower: true }),
-                  })}
+                  {settlementTitle(p, me, nameOf)}
                 </h1>
               </div>
             </div>
             <p className="text-[3.5rem] leading-none font-extrabold tracking-tight sm:text-[4.5rem]">
-              <Money cents={p.amount_cents} currency={p.currency} tone="settled" split />
+              <Money cents={p.amount_cents} currency={p.currency} tone="settled" split fit />
             </p>
             {foreign && (
               <p className="inline-flex items-center gap-1.5 text-sm text-mute">
@@ -240,15 +239,15 @@ export function PaymentDetail({ paymentId }: { paymentId: string }) {
           )}
           {p.created_by && (
             <p className="text-sm text-mute">
-              {t('settle.detail.recordedBy', {
-                name: nameOf(p.created_by),
-                when: formatRelative(p.created_at, { timeZone }),
-              })}
+              {p.created_by === me
+                ? t('settle.detail.recordedByYou', { when: recorded })
+                : t('settle.detail.recordedBy', { name: nameOf(p.created_by), when: recorded })}
             </p>
           )}
         </div>
 
         <CommentThread
+          groupId={groupId}
           subject={{ settlementId: p.id }}
           readOnly={archived}
           canModerate={role === 'owner' || role === 'admin'}

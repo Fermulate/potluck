@@ -331,11 +331,12 @@ export function BarList({
 }) {
   const reduced = usePrefersReducedMotion()
   const max = Math.max(0, ...data.map((d) => d.cents))
-  const total = data.reduce((sum, d) => sum + d.cents, 0)
+  // Money that came back is not a part of what was spent, so it has no share (and no bar).
+  const total = data.reduce((sum, d) => sum + Math.max(0, d.cents), 0)
   return (
     <ol aria-label={label} className="flex flex-col gap-3.5">
       {data.map((d, i) => {
-        const pct = total > 0 ? Math.round((d.cents / total) * 100) : 0
+        const pct = d.cents >= 0 && total > 0 ? Math.round((d.cents / total) * 100) : null
         const amount = formatMoney(d.cents, currency)
         const body = (
           <>
@@ -353,7 +354,7 @@ export function BarList({
               >
                 <motion.span
                   className="absolute inset-y-0 left-0 rounded-r-[4px] bg-plum"
-                  style={{ width: `${max > 0 ? Math.max(1, (d.cents / max) * 100) : 0}%` }}
+                  style={{ width: `${d.cents > 0 ? Math.max(1, (d.cents / max) * 100) : 0}%` }}
                   initial={reduced ? false : { scaleX: 0, originX: 0 }}
                   animate={{ scaleX: 1 }}
                   transition={
@@ -369,13 +370,15 @@ export function BarList({
                 />
               </span>
               <span aria-hidden className="w-10 shrink-0 text-right text-xs text-mute tabular-nums">
-                {pct}%
+                {pct !== null && `${pct}%`}
               </span>
             </span>
             {/* Read once, after the amount: "32% of the total". */}
-            <span className="sr-only">
-              {`, ${t('insights.byCategory.share', { percent: `${pct}%` })}`}
-            </span>
+            {pct !== null && (
+              <span className="sr-only">
+                {`, ${t('insights.byCategory.share', { percent: `${pct}%` })}`}
+              </span>
+            )}
           </>
         )
         return (

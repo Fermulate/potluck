@@ -112,7 +112,7 @@ function GoalForm({
   notComing: string[]
 }) {
   const { userId, timeZone } = useViewer()
-  const nameOf = useNameOf()
+  const nameOf = useNameOf(groupId)
   const online = useOnline()
   const formId = useId()
   const refresh = useRefreshSavings(groupId)
