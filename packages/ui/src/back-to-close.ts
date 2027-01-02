@@ -17,8 +17,13 @@ import { useEffect, useEffectEvent } from 'react'
 
 /** How many layers deep a history entry is. Kept in the entry, so it survives a reload. */
 const DEPTH = 'potluckLayer'
-/** A traversal normally lands within a few ms. Never wait for one that does not. */
-const LANDING_MS = 400
+/**
+ * A traversal normally lands within a few ms. Never wait for one that does not. Counted in ticks,
+ * as a page busy for longer than all of them gets one: a step given up on too early would land
+ * later and pass for the person going back.
+ */
+const LANDING_TICKS = 8
+const TICK_MS = 50
 
 interface Layer {
   close: () => void
@@ -89,9 +94,12 @@ function listen() {
 function stepBack(count: number, from = at.page): Promise<void> {
   let land = () => {}
   const done = new Promise<void>((resolve) => {
-    const giveUp = setTimeout(() => land(), LANDING_MS)
+    let ticks = 0
+    const waiting = setInterval(() => {
+      if (++ticks === LANDING_TICKS) land()
+    }, TICK_MS)
     land = () => {
-      clearTimeout(giveUp)
+      clearInterval(waiting)
       traversal = null
       at = currentEntry()
       resolve()

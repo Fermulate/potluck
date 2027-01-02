@@ -1,9 +1,15 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 import { Field } from './field'
-import { formatMoneyInput, MoneyInput, parseMoneyInput } from './money-input'
+import {
+  focusUnread,
+  formatMoneyInput,
+  MoneyInput,
+  parseMoneyInput,
+  UnreadCount,
+} from './money-input'
 
 describe('parseMoneyInput', () => {
   it('turns typed text into cents', () => {
@@ -175,5 +181,72 @@ describe('MoneyInput', () => {
     await userEvent.type(input, '{Backspace}')
     expect(input).toHaveValue('425')
     expect(screen.getByRole('status')).toHaveTextContent(/^425$/)
+  })
+})
+
+describe('focusUnread', () => {
+  it('goes to the field whose text is not an amount, and shows why', async () => {
+    const { container } = render(
+      <>
+        <Harness initial={500} />
+        <Harness />
+      </>,
+    )
+    await userEvent.click(screen.getAllByRole('button', { name: 'Yen' })[1]!)
+    const input = screen.getAllByRole('textbox', { name: 'Amount' })[1]!
+    await userEvent.type(input, '1,50')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    let found = false
+    act(() => {
+      found = focusUnread(container)
+    })
+    expect(found).toBe(true)
+    expect(input).toHaveFocus()
+    expect(screen.getByRole('alert')).toHaveTextContent('decimals')
+  })
+
+  it('lets a form save when every field is an amount or empty', () => {
+    const { container } = render(
+      <>
+        <Harness initial={500} />
+        <Harness />
+      </>,
+    )
+    expect(focusUnread(container)).toBe(false)
+    expect(document.body).toHaveFocus()
+  })
+})
+
+describe('UnreadCount', () => {
+  function Form() {
+    const [unread, setUnread] = useState(0)
+    const [second, setSecond] = useState(true)
+    return (
+      <>
+        <UnreadCount value={setUnread}>
+          <Harness />
+          {second && <Harness />}
+        </UnreadCount>
+        <p>{unread} unread</p>
+        <button type="button" onClick={() => setSecond(false)}>
+          Remove
+        </button>
+      </>
+    )
+  }
+
+  it('counts the fields holding text that is not an amount, until read, emptied or gone', async () => {
+    render(<Form />)
+    const [first, second] = screen.getAllByRole('textbox', { name: 'Amount' })
+    expect(screen.getByText('0 unread')).toBeInTheDocument()
+    await userEvent.type(first!, '1.234')
+    await userEvent.type(second!, '1.234')
+    expect(screen.getByText('2 unread')).toBeInTheDocument()
+    await userEvent.type(first!, ',50')
+    expect(screen.getByText('1 unread')).toBeInTheDocument()
+    await userEvent.clear(first!)
+    expect(screen.getByText('1 unread')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(screen.getByText('0 unread')).toBeInTheDocument()
   })
 })

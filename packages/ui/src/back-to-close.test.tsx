@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { leaveBackEntries, pageChanged } from './back-to-close'
 import { Sheet, SheetContent } from './sheet'
 
@@ -181,5 +181,64 @@ describe('going back with something open', () => {
     expect(window.location.pathname).toBe('/page')
     await goBack()
     expect(window.location.pathname).toBe('/page')
+  })
+
+  describe('on a page too busy to step back at once', () => {
+    /**
+     * The next step back is asked for just as the page gets busy for half a second, and lands a
+     * moment after. Resolves once the page is free again, before the step has landed.
+     */
+    function busyOnStepBack() {
+      const go = window.history.go.bind(window.history)
+      return new Promise<void>((resolve) => {
+        const spy = vi.spyOn(window.history, 'go').mockImplementationOnce((delta) => {
+          const until = performance.now() + 500
+          while (performance.now() < until);
+          setTimeout(() => go(delta), 10)
+          resolve()
+        })
+        onTestFinished(() => spy.mockRestore())
+      })
+    }
+
+    it('keeps a sheet opened right after another was closed', async () => {
+      const sheets = (shown: 'First' | 'Second' | null) => (
+        <>
+          <Sheet open={shown === 'First'} onOpenChange={onFirst}>
+            <SheetContent title="First" closeLabel="Close first" />
+          </Sheet>
+          <Sheet open={shown === 'Second'} onOpenChange={onSecond}>
+            <SheetContent title="Second" closeLabel="Close second" />
+          </Sheet>
+        </>
+      )
+      const onFirst = vi.fn()
+      const onSecond = vi.fn()
+      const { rerender } = render(sheets('First'))
+      await settled()
+      const busy = busyOnStepBack()
+      rerender(sheets(null))
+      await busy
+      rerender(sheets('Second'))
+      await settled()
+      await settled()
+      expect(onSecond).not.toHaveBeenCalled()
+      // Going back still closes it, and not the page under it.
+      await goBack()
+      expect(onSecond).toHaveBeenCalledWith(false)
+      expect(window.location.pathname).toBe('/page')
+    })
+
+    it('stays on the page a link in a sheet led to', async () => {
+      const { unmount } = render(<Nested />)
+      await openSheet('first')
+      void busyOnStepBack()
+      await goTo('/linked')
+      unmount()
+      await settled()
+      await settled()
+      expect(window.location.pathname).toBe('/linked')
+      expect(routerSaw).not.toHaveBeenCalled()
+    })
   })
 })
