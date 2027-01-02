@@ -1,4 +1,6 @@
 import { t } from '@potluck/i18n'
+import { createInvite } from '@potluck/api'
+import { groupWith } from './support/api'
 import { expect, test, unique } from './support/fixtures'
 
 test('create a group, share an invite, and a signed out friend joins', async ({
@@ -72,4 +74,26 @@ test('create a group, share an invite, and a signed out friend joins', async ({
   const later = await openAs(null)
   await later.goto(`/join/${code}`)
   await expect(later.getByRole('link', { name: t('invites.join.signInToJoin') })).toBeVisible()
+})
+
+test('someone who signs up from an invite is in the group without another tap', async ({
+  newUser,
+  openAs,
+}) => {
+  const owner = await newUser()
+  const group = await groupWith(owner, [])
+  const { code } = await createInvite(owner.client, { groupId: group.id })
+
+  const page = await openAs(null)
+  await page.goto(`/join/${code}`)
+  await page.getByRole('link', { name: t('invites.join.signUpToJoin') }).click()
+  const name = unique('Nia')
+  await page.getByLabel(t('auth.fields.name')).fill(name)
+  await page.getByLabel(t('auth.fields.email')).fill(`${name.toLowerCase()}@potluck.test`)
+  await page.getByLabel(t('auth.fields.password'), { exact: true }).fill('potluck-e2e-pass')
+  await page.getByRole('button', { name: t('auth.signUp.submit') }).click()
+  await page.getByRole('button', { name: t('onboarding.profile.save') }).click()
+
+  await expect(page).toHaveURL(new RegExp(`/groups/${group.id}$`))
+  await expect(page.getByText(t('invites.join.welcome', { group: group.name }))).toBeVisible()
 })

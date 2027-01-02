@@ -3,6 +3,7 @@ import { formatMoney, LOCALES, setLocale, t } from '@potluck/i18n'
 import type { Page } from '@playwright/test'
 import { stackEnv } from './support/env'
 import { expect, test, unique, type TestUser } from './support/fixtures'
+import { groupWith } from './support/api'
 import { inbox, landingFor, verifyLink } from './support/mail'
 import { totp } from './support/totp'
 
@@ -332,6 +333,8 @@ test('the language switches every screen at once and follows the account', async
   await setLocale('en')
 
   const user = await newUser()
+  // A balance to show on Home.
+  await groupWith(user)
   const page = await openAs(user)
   await page.goto('/me')
 

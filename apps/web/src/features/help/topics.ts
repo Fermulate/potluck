@@ -84,6 +84,7 @@ export const SPLIT_HELP: Record<SplitTypeValue, HelpTopic> = {
 export const HELP_PAGES = {
   gettingStarted: '/getting-started/',
   privacy: '/privacy-and-security/',
+  balances: '/balances/',
   faq: '/faq/',
   troubleshooting: '/troubleshooting/',
   guide: '/',

@@ -78,9 +78,7 @@ test('add Sam by name, split with him, and Sam signs up through his invite to fi
   await expect(sam).toHaveURL(/\/welcome/)
   await sam.getByRole('button', { name: t('onboarding.profile.save') }).click()
 
-  // Confirming the email took the seat: he is already in, with his history.
-  await expect(sam.getByText(t('invites.join.alreadyMember', { group: group.name }))).toBeVisible()
-  await sam.getByRole('link', { name: t('invites.join.open') }).click()
+  // Confirming the email took the seat: he lands in the group, with his history.
   await expect(sam).toHaveURL(new RegExp(`/groups/${group.id}`))
   await expect(sam.getByRole('link', { name: new RegExp(rent) })).toBeVisible()
   await sam.goto(`/groups/${group.id}/balances`)

@@ -102,10 +102,10 @@ test.describe('expense entry', () => {
     await expect(everyone.getByRole('listitem').filter({ hasText: ben.name })).toContainText(
       t('balances.settledShort'),
     )
-    // The CSV.
-    await page.goto(`/groups/${group.id}`)
+    // The CSV, from the group's settings.
+    await page.goto(`/groups/${group.id}/settings`)
     const download = page.waitForEvent('download')
-    await page.getByRole('button', { name: t('expenses.exportCsv') }).click()
+    await page.getByRole('button', { name: t('transfer.group.export') }).click()
     const file = await download
     const csv = await (await file.createReadStream()).toArray()
     const text = Buffer.concat(csv).toString('utf8')
@@ -169,6 +169,7 @@ test.describe('expense entry', () => {
 
     // A 40 refund I received, split between us.
     await startExpense(page, group, '40', description)
+    await page.getByText(t('common.moreOptions')).click()
     await page.getByRole('switch', { name: t('expenses.refund.label') }).click()
     await expect(page.getByRole('button', { name: t('expenses.payers.receivedBy') })).toBeVisible()
     await expect(

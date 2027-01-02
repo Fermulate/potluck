@@ -206,7 +206,7 @@ test("a group's activity link shows only that group's entries", async ({ newUser
   await addEqualExpense(ben, trip, [me, ben], 2000, tripExpense)
 
   const page = await openAs(me)
-  await page.goto(`/groups/${flat.id}`)
+  await page.goto(`/groups/${flat.id}/totals`)
   await page.getByRole('link', { name: t('insights.links.activity') }).click()
   await expect(page).toHaveURL(new RegExp(`/activity\\?groupId=${flat.id}`))
   await expect(page.getByText(t('activityFilter.group', { group: flat.name }))).toBeVisible()

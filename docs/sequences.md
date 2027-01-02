@@ -116,8 +116,13 @@ sequenceDiagram
   alt not signed in
     W->>A: sign up or sign in, redirect back to /join/:code
   end
-  G->>W: Join
-  W->>DB: rpc accept_invite(code)
+  alt just signed up from this link (end of /welcome)
+    W->>DB: rpc join_after_sign_up(code)
+    DB-->>W: group_id from accept_invite below, or null when a seat<br/>is saved in the group: then the invite page asks, as for anyone else
+  else
+    G->>W: Join
+    W->>DB: rpc accept_invite(code)
+  end
   DB->>DB: require_user(), lock invite row (for update)
   alt already a member
     DB-->>W: group_id (invite not used up)
