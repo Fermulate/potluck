@@ -155,9 +155,11 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(function
           onChange={onChange}
           style={{
             width: `${Math.max(1, text.length) + 0.2}ch`,
-            // Shrink to fit the container as the number gets longer.
-            fontSize: `min(${size === 'lg' ? 5 : 2.25}rem, calc((100cqi - 6.5rem) / ${(
-              Math.max(3, text.length) * 0.56
+            // Shrink to fit the container, next to the chip, as the number gets longer. A digit is
+            // 0.64 of the font size wide, and the field is as many digits wide as above.
+            fontSize: `min(${size === 'lg' ? 5 : 2.25}rem, calc((100cqi - 7rem) / ${(
+              (Math.max(3, text.length) + 0.2) *
+              0.65
             ).toFixed(2)}))`,
           }}
           className={cn(
