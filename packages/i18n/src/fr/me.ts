@@ -116,6 +116,18 @@ export const notifications = {
         body: '{actor} a besoin de tes dispos pour {event}',
       },
     },
+    savings: {
+      created: {
+        title: 'On met de côté',
+        body: '{actor} a fixé un objectif pour {goal}, et tu as une part',
+        bodyIn: '{actor} a fixé un objectif pour {goal}, et tu participes',
+      },
+      removed: {
+        title: 'Tu ne participes plus à {goal}',
+        body: "{actor} t'a retiré de cet objectif d'épargne. Ce que tu avais indiqué est effacé.",
+      },
+      visibility_changed: { title: 'Plus de monde peut voir la progression de {goal}' },
+    },
     rsvp: {
       reminder: {
         title: 'Tu en es ?',
@@ -262,7 +274,7 @@ export const settings = {
       },
       plans: {
         label: 'Sorties',
-        hint: 'Nouvelles sorties, horaires calés, annulations et demandes de dispos.',
+        hint: "Nouvelles sorties, horaires calés, annulations, demandes de dispos et objectifs d'épargne.",
         about: 'les sorties',
       },
       reminders: {

@@ -61,8 +61,14 @@ export const help = {
     friends: 'Comment marchent les amis',
     yourData: 'Ce que contiennent l’export et la sauvegarde',
     importExpenses: 'Comment marche l’import',
+    savingsGoals: "Comment marchent les objectifs d'épargne",
+    savingsVisibility: 'Qui voit quoi dans un objectif',
   },
   tips: {
+    savingsGoals:
+      'Chacun met de côté à sa façon et dit où il en est. Rien ici ne change les soldes ni qui doit quoi.',
+    savingsVisibility:
+      "Tu vois toujours ta propre progression. L'organisation voit tout : propriétaire et admins du groupe, plus la personne qui a créé l'objectif.",
     balancesAcross:
       'Chaque groupe et chaque compte entre amis garde son propre solde. Cette carte les additionne dans une seule devise. Les autres devises sont listées à part et jamais converties.',
     expenseList:

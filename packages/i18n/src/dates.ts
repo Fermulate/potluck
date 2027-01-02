@@ -11,7 +11,15 @@ export interface DateFormatOptions {
 }
 
 export type DateStyle =
-  'short' | 'medium' | 'long' | 'full' | 'weekday' | 'dayMonth' | 'monthYear' | 'monthShort'
+  | 'short'
+  | 'medium'
+  | 'long'
+  | 'full'
+  | 'weekday'
+  | 'dayMonth'
+  | 'dayMonthYear'
+  | 'monthYear'
+  | 'monthShort'
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
 const MINUTE = 60_000
@@ -65,6 +73,7 @@ const STYLES: Record<DateStyle, Intl.DateTimeFormatOptions> = {
   full: { dateStyle: 'full' },
   weekday: { weekday: 'short', month: 'short', day: 'numeric' },
   dayMonth: { month: 'short', day: 'numeric' },
+  dayMonthYear: { month: 'short', day: 'numeric', year: 'numeric' },
   monthYear: { month: 'long', year: 'numeric' },
   monthShort: { month: 'short' },
 }

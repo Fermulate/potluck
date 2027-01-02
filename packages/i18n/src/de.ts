@@ -11,6 +11,7 @@ import { search, filters, insights, deletedItems, activityFilter } from './de/in
 import { people } from './de/people'
 import { transfer } from './de/transfer'
 import { quickPolls } from './de/quick-polls'
+import { savings } from './de/savings'
 
 /**
  * German (du). Same files and keys as `./en`; a key missing here shows in English. Loaded on demand
@@ -55,6 +56,7 @@ export const de = {
   people,
   transfer,
   quickPolls,
+  savings,
   empty,
   errors,
 } satisfies Translation<Dictionary>

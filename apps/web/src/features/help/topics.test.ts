@@ -24,6 +24,7 @@ const GUIDE_PAGES = new Set([
   '/plans/availability/',
   '/plans/best-time/',
   '/plans/lock-in/',
+  '/plans/savings-goals/',
   '/plans/timeline/',
   '/notifications/',
   '/account/',

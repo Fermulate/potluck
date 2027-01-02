@@ -348,3 +348,19 @@ test('a deleted group says how to bring it back, and a restore says it is back',
   )
   assert.equal(back.subject, 'Old flat is back')
 })
+
+test('savings emails say what changed about who sees progress', () => {
+  const data = { group_id: 'g1', group_name: 'Hike crew', actor_name: 'Ava', name: 'Lake weekend' }
+  const made = renderEmail(job('savings.created', { ...data, event_id: 'e1' }), links)
+  assert.equal(made.subject, 'Ava set a savings goal: Lake weekend')
+  assert.match(made.text, /potluck\.example\/plans\/e1/)
+  const percent = renderEmail(job('savings.created', { ...data, tracks: 'percent' }), links)
+  assert.match(percent.text, /and you are in\./)
+  const sees = (people_open: boolean, total_open: boolean) =>
+    renderEmail(job('savings.visibility_changed', { ...data, people_open, total_open }), links).text
+  assert.match(sees(true, true), /each person's progress, including yours, and the total\./)
+  assert.match(sees(true, false), /including yours\. Only organizers see the total\./)
+  assert.match(sees(false, true), /sees the total\. Only organizers see each person's progress\./)
+  const out = renderEmail(job('savings.removed', { ...data, event_id: 'e1' }), links)
+  assert.match(out.text, /Ava took you out of Lake weekend in Hike crew\./)
+})

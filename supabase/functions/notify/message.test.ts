@@ -132,6 +132,21 @@ test('copy follows the recipient language, English when it is missing or unknown
   assert.equal(message(tacos, 'fr').title, 'Nouvelle dépense')
 })
 
+test('savings pushes name the goal, never a number, and open where it lives', () => {
+  const made = row('savings.created', { group_id: 'g1', event_id: 'e1', name: 'Lake weekend' })
+  assert.equal(message(made).body, 'Lake weekend: you have a share')
+  assert.equal(message(made).url, '/plans/e1')
+  const percent = row('savings.created', { group_id: 'g1', name: 'Maps', tracks: 'percent' })
+  assert.equal(message(percent).body, 'Maps: you are in')
+  const out = row('savings.removed', { group_id: 'g1', event_id: 'e1', name: 'Lake weekend' })
+  assert.equal(message(out).title, 'You are out of a savings goal')
+  assert.equal(message(out).url, '/plans/e1')
+  const opened = row('savings.visibility_changed', { group_id: 'g1', event_id: null, name: 'Sofa' })
+  assert.equal(message(opened).title, 'Who sees progress changed')
+  assert.equal(message(opened).url, '/groups/g1/plans')
+  assert.equal(message(opened, 'de').body, 'Sofa: Jetzt sehen ihn mehr Leute')
+})
+
 test('payment pushes open the payment, and a comment on one does too', () => {
   for (const type of [
     'settlement.created',

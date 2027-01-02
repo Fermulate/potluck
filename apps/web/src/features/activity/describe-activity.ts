@@ -7,6 +7,7 @@ export type ActivityLink =
   | { to: '/groups/$groupId'; params: { groupId: string } }
   | { to: '/groups/$groupId/balances'; params: { groupId: string } }
   | { to: '/groups/$groupId/notes'; params: { groupId: string } }
+  | { to: '/groups/$groupId/plans'; params: { groupId: string } }
   | { to: '/plans/$eventId'; params: { eventId: string } }
 
 export interface ActivityView {
@@ -113,6 +114,16 @@ export function describeActivity(item: ActivityItem, ctx: Context): ActivityView
       if (item.subject_id) link = { to: '/plans/$eventId', params: { eventId: item.subject_id } }
       if (!params.event) params.event = t('activity.aPlan')
       break
+    case 'savings': {
+      emoji = item.verb === 'savings.deleted' ? '🗑️' : '🐷'
+      tone = 'saffron'
+      params.goal = str(d.name) ?? t('savings.title')
+      const eventId = str(d.event_id)
+      link = eventId
+        ? { to: '/plans/$eventId', params: { eventId } }
+        : { to: '/groups/$groupId/plans', params: { groupId: item.group_id } }
+      break
+    }
     case 'comment': {
       emoji = '💬'
       const expenseId = str(d.expense_id)

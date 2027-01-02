@@ -54,6 +54,15 @@ export interface PushCopy {
   paymentDeletedBody: string
   paymentRestored: string
   paymentRestoredBody: string
+  /** Savings goals. {goal} is its name. */
+  savingsNew: string
+  savingsNewBody: string
+  /** The same for a goal tracked in percent only, where nobody has a share. */
+  savingsNewIn: string
+  savingsOut: string
+  savingsOutBody: string
+  savingsSeen: string
+  savingsSeenBody: string
   nudge: string
   nudgeBody: string
   /** Repeating expenses. {what} is the description, {date} the posting day, {deadline} when it posts. */
@@ -114,6 +123,13 @@ const en: PushCopy = {
   paymentDeletedBody: 'A payment with you was deleted.',
   paymentRestored: 'Payment restored',
   paymentRestoredBody: 'A payment with you is back.',
+  savingsNew: 'Time to save up',
+  savingsNewBody: '{goal}: you have a share',
+  savingsNewIn: '{goal}: you are in',
+  savingsOut: 'You are out of a savings goal',
+  savingsOutBody: '{goal}: the progress you entered is gone',
+  savingsSeen: 'Who sees progress changed',
+  savingsSeenBody: '{goal}: more people can see it now',
   nudge: 'A friendly nudge',
   nudgeBody: 'Someone is waiting on a payment from you.',
   recurring: 'A repeating expense',
@@ -179,6 +195,13 @@ const es: PushCopy = {
   paymentDeletedBody: 'Se eliminó un pago contigo.',
   paymentRestored: 'Pago restaurado',
   paymentRestoredBody: 'Un pago contigo ha vuelto.',
+  savingsNew: 'A ahorrar',
+  savingsNewBody: '{goal}: tienes una parte',
+  savingsNewIn: '{goal}: participas',
+  savingsOut: 'Ya no participas en una meta de ahorro',
+  savingsOutBody: '{goal}: se ha borrado lo que anotaste',
+  savingsSeen: 'Cambió quién ve el progreso',
+  savingsSeenBody: '{goal}: ahora lo ve más gente',
   nudge: 'Un recordatorio amistoso',
   nudgeBody: 'Alguien está esperando un pago tuyo.',
   recurring: 'Un gasto recurrente',
@@ -244,6 +267,13 @@ const fr: PushCopy = {
   paymentDeletedBody: 'Un paiement avec toi a été supprimé.',
   paymentRestored: 'Paiement restauré',
   paymentRestoredBody: 'Un paiement avec toi est de retour.',
+  savingsNew: 'On met de côté',
+  savingsNewBody: '{goal} : tu as une part',
+  savingsNewIn: '{goal} : tu participes',
+  savingsOut: 'Tu ne participes plus à un objectif',
+  savingsOutBody: '{goal} : ce que tu avais indiqué est effacé',
+  savingsSeen: 'Qui voit la progression a changé',
+  savingsSeenBody: '{goal} : plus de monde la voit maintenant',
   nudge: 'Un petit rappel',
   nudgeBody: "Quelqu'un attend un paiement de ta part.",
   recurring: 'Une dépense récurrente',
@@ -309,6 +339,13 @@ const de: PushCopy = {
   paymentDeletedBody: 'Eine Zahlung mit dir wurde gelöscht.',
   paymentRestored: 'Zahlung wiederhergestellt',
   paymentRestoredBody: 'Eine Zahlung mit dir ist wieder da.',
+  savingsNew: 'Zeit zum Sparen',
+  savingsNewBody: '{goal}: du hast einen Anteil',
+  savingsNewIn: '{goal}: du bist dabei',
+  savingsOut: 'Du bist bei einem Sparziel nicht mehr dabei',
+  savingsOutBody: '{goal}: Was du eingetragen hast, ist weg',
+  savingsSeen: 'Wer den Fortschritt sieht, hat sich geändert',
+  savingsSeenBody: '{goal}: Jetzt sehen ihn mehr Leute',
   nudge: 'Eine freundliche Erinnerung',
   nudgeBody: 'Jemand wartet auf eine Zahlung von dir.',
   recurring: 'Eine wiederkehrende Ausgabe',
@@ -373,6 +410,13 @@ const pt: PushCopy = {
   paymentDeletedBody: 'Um pagamento com você foi excluído.',
   paymentRestored: 'Pagamento restaurado',
   paymentRestoredBody: 'Um pagamento com você voltou.',
+  savingsNew: 'Hora de juntar dinheiro',
+  savingsNewBody: '{goal}: você tem uma parte',
+  savingsNewIn: '{goal}: você participa',
+  savingsOut: 'Você não participa mais de uma meta',
+  savingsOutBody: '{goal}: o que você anotou foi apagado',
+  savingsSeen: 'Mudou quem vê o progresso',
+  savingsSeenBody: '{goal}: agora mais gente vê',
   nudge: 'Um lembrete amigável',
   nudgeBody: 'Alguém está esperando um pagamento seu.',
   recurring: 'Uma despesa recorrente',

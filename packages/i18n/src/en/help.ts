@@ -59,6 +59,8 @@ export const help = {
     friends: 'How friends work',
     yourData: 'What the export and backup hold',
     importExpenses: 'How importing works',
+    savingsGoals: 'How savings goals work',
+    savingsVisibility: 'Who sees what in a goal',
   },
   tips: {
     balancesAcross:
@@ -75,6 +77,10 @@ export const help = {
       'The button opens their app with the amount filled in. Potluck never sees the payment, so it asks you to confirm before recording it.',
     bestTimes:
       'Only times where people are free for the whole plan count. Free counts 1 and Maybe counts a half; the highest score wins and the earlier time breaks a tie.',
+    savingsGoals:
+      'Everyone saves in their own way and says how far along they are. Nothing here changes balances or who owes whom.',
+    savingsVisibility:
+      'You always see your own progress. Organizers see everything: they are the group owner and admins, plus whoever made the goal.',
   },
   rounding: {
     one: '{amount} extra for {names} so it adds up.',

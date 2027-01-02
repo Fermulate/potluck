@@ -11,6 +11,7 @@ import { search, filters, insights, deletedItems, activityFilter } from './fr/in
 import { people } from './fr/people'
 import { transfer } from './fr/transfer'
 import { quickPolls } from './fr/quick-polls'
+import { savings } from './fr/savings'
 
 /**
  * French (tu, written for France and other French-speaking places). Same files and keys as `./en`; a key missing here shows in English. Loaded on demand
@@ -55,6 +56,7 @@ export const fr = {
   people,
   transfer,
   quickPolls,
+  savings,
   empty,
   errors,
 } satisfies Translation<Dictionary>

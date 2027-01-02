@@ -228,7 +228,13 @@ function namespaces() {
 }
 
 /** Lookup order in apps/web/src/lib/errors.ts: the screen scope, then errors.codes. */
-const ERROR_SCOPES = ['expenses.errors', 'events.errors', 'errors.codes']
+const ERROR_SCOPES = [
+  'expenses.errors',
+  'events.errors',
+  'quickPolls.errors',
+  'savings.errors',
+  'errors.codes',
+]
 
 function errorCodes() {
   const codes = new Map()

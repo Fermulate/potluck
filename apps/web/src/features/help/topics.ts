@@ -60,6 +60,8 @@ export const HELP_TOPICS = {
   startPoll: '/plans/#start-a-poll',
   rsvp: '/plans/lock-in/#rsvp',
   inbox: '/notifications/#the-inbox',
+  savingsGoals: '/plans/savings-goals/#how-a-goal-works',
+  savingsVisibility: '/plans/savings-goals/#who-sees-what',
 } as const satisfies Record<string, `/${string}`>
 
 export type HelpTopic = keyof typeof HELP_TOPICS

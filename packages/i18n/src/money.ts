@@ -10,6 +10,8 @@ export interface MoneyFormatOptions {
   /** `symbol` (default) keeps CA$ and A$ distinct; `narrowSymbol` shows plain $. */
   currencyDisplay?: 'symbol' | 'narrowSymbol' | 'code' | 'name'
   signDisplay?: 'auto' | 'always' | 'exceptZero' | 'never'
+  /** "$20" for a whole amount, where it stands alone (a button) instead of in a column. */
+  trimZeros?: boolean
 }
 
 const cache = new Map<string, Intl.NumberFormat>()
@@ -18,7 +20,8 @@ function formatter(currency: string, options: MoneyFormatOptions): Intl.NumberFo
   const locale = options.locale ?? intlLocale()
   const currencyDisplay = options.currencyDisplay ?? 'symbol'
   const signDisplay = options.signDisplay ?? 'auto'
-  const key = `${locale}|${currency}|${currencyDisplay}|${signDisplay}`
+  const trim = options.trimZeros ?? false
+  const key = `${locale}|${currency}|${currencyDisplay}|${signDisplay}|${trim}`
   let format = cache.get(key)
   if (!format) {
     const digits = minorUnits(currency)
@@ -29,6 +32,7 @@ function formatter(currency: string, options: MoneyFormatOptions): Intl.NumberFo
       signDisplay,
       minimumFractionDigits: digits,
       maximumFractionDigits: digits,
+      ...(trim ? { trailingZeroDisplay: 'stripIfInteger' } : {}),
     })
     cache.set(key, format)
   }

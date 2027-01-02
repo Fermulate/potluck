@@ -315,6 +315,42 @@ function copyFor(job: EmailJob): Copy {
         lines: [startsAt ? `${formatWhen(startsAt, zone)}.` : 'It starts soon.'],
         cta: 'Open the plan',
       }
+    case 'savings.created':
+      return {
+        subject: `${actor} set a savings goal: ${str(d.name) ?? 'something nice'}`,
+        // Nobody has a share when a goal tracks percent only.
+        heading: `${actor} set a savings goal${inGroup}, and you ${d.tracks === 'percent' ? 'are in' : 'have a share'}.`,
+        lines: [
+          'Save up in your own way, then say how far along you are. Potluck only keeps track, it never holds money.',
+        ],
+        cta: 'See the goal',
+      }
+    case 'savings.visibility_changed': {
+      const people = d.people_open === true
+      const total = d.total_open === true
+      return {
+        subject: `Who sees progress on ${str(d.name) ?? 'a savings goal'} changed`,
+        heading: `${actor} changed who sees progress on ${str(d.name) ?? 'a savings goal'}${inGroup}.`,
+        lines: [
+          people && total
+            ? "Everyone in the group sees each person's progress, including yours, and the total."
+            : people
+              ? "Everyone in the group sees each person's progress, including yours. Only organizers see the total."
+              : total
+                ? "Everyone in the group sees the total. Only organizers see each person's progress."
+                : "Only organizers see each person's progress and the total.",
+          'You can change your number at any time.',
+        ],
+        cta: 'See the goal',
+      }
+    }
+    case 'savings.removed':
+      return {
+        subject: `You are out of ${str(d.name) ?? 'a savings goal'}`,
+        heading: `${actor} took you out of ${str(d.name) ?? 'a savings goal'}${inGroup}.`,
+        lines: ['The progress you entered there is gone.'],
+        cta: 'See the goal',
+      }
     case 'rsvp.reminder':
       return {
         subject: `Are you in for ${event}?`,

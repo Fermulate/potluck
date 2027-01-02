@@ -122,6 +122,18 @@ export const notifications = {
         body: '{actor} braucht deine Zeiten für {event}',
       },
     },
+    savings: {
+      created: {
+        title: 'Zeit zum Sparen',
+        body: '{actor} hat ein Ziel für {goal} gesetzt, und du hast einen Anteil',
+        bodyIn: '{actor} hat ein Ziel für {goal} gesetzt, und du bist dabei',
+      },
+      removed: {
+        title: 'Du bist bei {goal} nicht mehr dabei',
+        body: '{actor} hat dich aus diesem Sparziel genommen. Was du eingetragen hast, ist weg.',
+      },
+      visibility_changed: { title: 'Mehr Leute sehen den Fortschritt bei {goal}' },
+    },
     rsvp: {
       reminder: { title: 'Bist du dabei?', body: 'Sag {group}, ob du zu {event} kommst' },
     },
@@ -265,7 +277,7 @@ export const settings = {
       },
       plans: {
         label: 'Pläne',
-        hint: 'Neue Pläne, feste Termine, Absagen und Zeitanfragen.',
+        hint: 'Neue Pläne, feste Termine, Absagen, Zeitanfragen und Sparziele.',
         about: 'Plänen',
       },
       reminders: {

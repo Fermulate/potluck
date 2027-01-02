@@ -40,6 +40,8 @@ export type {
 } from './nav'
 export { PageHeader } from './page-header'
 export type { PageHeaderProps } from './page-header'
+export { ProgressBar } from './progress-bar'
+export type { ProgressBarProps } from './progress-bar'
 export { ProgressRing } from './progress-ring'
 export type { ProgressRingProps } from './progress-ring'
 export { SegmentedControl } from './segmented-control'

@@ -22,6 +22,52 @@ function row(type: string, data: Record<string, unknown>): NotificationRow {
 }
 
 describe('describeNotification', () => {
+  it('opens a savings goal where it lives and says who sees progress now', () => {
+    const made = describeNotification(
+      row('savings.created', {
+        actor_id: 'u-ben',
+        group_id: 'g-1',
+        event_id: 'ev-1',
+        name: 'Lake weekend',
+      }),
+      ctx,
+    )
+    expect(made.body).toBe('Ben set a goal for Lake weekend, and you have a share')
+    expect(made.target).toEqual({ to: '/plans/$eventId', params: { eventId: 'ev-1' } })
+    const percent = row('savings.created', {
+      actor_id: 'u-ben',
+      group_id: 'g-1',
+      name: 'Trail maps',
+      tracks: 'percent',
+    })
+    expect(describeNotification(percent, ctx).body).toBe(
+      'Ben set a goal for Trail maps, and you are in',
+    )
+    const removed = describeNotification(
+      row('savings.removed', { actor_id: 'u-ben', group_id: 'g-1', name: 'Trail maps' }),
+      ctx,
+    )
+    expect(removed.title).toBe('You are out of Trail maps')
+    expect(removed.body).toBe(
+      'Ben took you out of this savings goal. The progress you entered is gone.',
+    )
+    const opened = describeNotification(
+      row('savings.visibility_changed', {
+        group_id: 'g-1',
+        event_id: null,
+        name: 'New sofa',
+        people_open: false,
+        total_open: true,
+      }),
+      ctx,
+    )
+    expect(opened.title).toBe('More people can see progress on New sofa')
+    expect(opened.body).toBe(
+      "Everyone in the group sees the total. Only organizers see each person's progress.",
+    )
+    expect(opened.target).toEqual({ to: '/groups/$groupId/plans', params: { groupId: 'g-1' } })
+  })
+
   it('names the actor and group for a new expense and links to it', () => {
     const view = describeNotification(
       row('expense.created', {

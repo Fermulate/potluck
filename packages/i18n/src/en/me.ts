@@ -100,6 +100,19 @@ export const notifications = {
         body: '{actor} needs your availability for {event}',
       },
     },
+    savings: {
+      created: {
+        title: 'Time to save up',
+        body: '{actor} set a goal for {goal}, and you have a share',
+        bodyIn: '{actor} set a goal for {goal}, and you are in',
+      },
+      removed: {
+        title: 'You are out of {goal}',
+        body: '{actor} took you out of this savings goal. The progress you entered is gone.',
+      },
+      /** The body is the line that says who sees what (`savings.visibility`). */
+      visibility_changed: { title: 'More people can see progress on {goal}' },
+    },
     rsvp: {
       reminder: { title: 'Are you in?', body: 'Let {group} know if you are coming to {event}' },
     },
@@ -270,7 +283,7 @@ export const settings = {
       },
       plans: {
         label: 'Plans',
-        hint: 'New plans, locked in times, cancellations and availability requests.',
+        hint: 'New plans, locked in times, cancellations, availability requests and savings goals.',
         about: 'plans',
       },
       reminders: {

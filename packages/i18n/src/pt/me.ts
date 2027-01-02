@@ -107,6 +107,18 @@ export const notifications = {
         body: '{actor} precisa da sua disponibilidade para {event}',
       },
     },
+    savings: {
+      created: {
+        title: 'Hora de juntar dinheiro',
+        body: '{actor} criou uma meta para {goal}, e você tem uma parte',
+        bodyIn: '{actor} criou uma meta para {goal}, e você participa',
+      },
+      removed: {
+        title: 'Você não participa mais de {goal}',
+        body: '{actor} tirou você desta meta de economia. O que você anotou foi apagado.',
+      },
+      visibility_changed: { title: 'Mais gente pode ver o progresso de {goal}' },
+    },
     rsvp: {
       reminder: { title: 'Você vai?', body: 'Avise {group} se você vai a {event}' },
     },
@@ -249,7 +261,7 @@ export const settings = {
       },
       plans: {
         label: 'Planos',
-        hint: 'Novos planos, horários fechados, cancelamentos e pedidos de disponibilidade.',
+        hint: 'Novos planos, horários fechados, cancelamentos, pedidos de disponibilidade e metas de economia.',
         about: 'planos',
       },
       reminders: {

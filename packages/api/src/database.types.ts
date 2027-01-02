@@ -1863,6 +1863,117 @@ export type Database = {
           },
         ]
       }
+      savings_goal_people: {
+        Row: {
+          goal_id: string
+          saved: number
+          share_cents: number | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          goal_id: string
+          saved?: number
+          share_cents?: number | null
+          user_id: string
+        }
+        Update: {
+          goal_id?: string
+          saved?: number
+          share_cents?: number | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'savings_goal_people_goal_id_fkey'
+            columns: ['goal_id']
+            isOneToOne: false
+            referencedRelation: 'savings_goals'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'savings_goal_people_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      savings_goals: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          currency: string | null
+          due_on: string | null
+          event_id: string | null
+          group_id: string
+          id: string
+          name: string
+          people_open: boolean
+          split: string
+          target_cents: number | null
+          total_open: boolean
+          tracks: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          currency?: string | null
+          due_on?: string | null
+          event_id?: string | null
+          group_id: string
+          id?: string
+          name: string
+          people_open?: boolean
+          split?: string
+          target_cents?: number | null
+          total_open?: boolean
+          tracks: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          currency?: string | null
+          due_on?: string | null
+          event_id?: string | null
+          group_id?: string
+          id?: string
+          name?: string
+          people_open?: boolean
+          split?: string
+          target_cents?: number | null
+          total_open?: boolean
+          tracks?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'savings_goals_created_by_fkey'
+            columns: ['created_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'savings_goals_event_id_fkey'
+            columns: ['event_id']
+            isOneToOne: true
+            referencedRelation: 'events'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'savings_goals_group_id_fkey'
+            columns: ['group_id']
+            isOneToOne: false
+            referencedRelation: 'groups'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       settlements: {
         Row: {
           amount_cents: number
@@ -2267,6 +2378,7 @@ export type Database = {
           expires_at: string
         }[]
       }
+      create_savings_goal: { Args: { payload: Json }; Returns: string }
       delete_expense: {
         Args: { id: string }
         Returns: {
@@ -2303,6 +2415,7 @@ export type Database = {
       delete_group: { Args: { group_id: string }; Returns: undefined }
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined }
       delete_quick_poll: { Args: { code: string; token: string }; Returns: undefined }
+      delete_savings_goal: { Args: { goal_id: string }; Returns: undefined }
       delete_settlement: {
         Args: { id: string }
         Returns: {
@@ -2387,6 +2500,27 @@ export type Database = {
         }[]
       }
       get_or_create_direct_group: { Args: { friend_id: string }; Returns: string }
+      group_savings_goals: {
+        Args: { group_id: string }
+        Returns: {
+          created_at: string
+          currency: string
+          due_on: string
+          event_id: string
+          id: string
+          is_organizer: boolean
+          name: string
+          organizers: string[]
+          people: Json
+          people_open: boolean
+          saved: number
+          split: string
+          target_cents: number
+          total_open: boolean
+          tracks: string
+          uncovered_cents: number
+        }[]
+      }
       guest_link_preview: {
         Args: { code: string; token?: string }
         Returns: {
@@ -2833,6 +2967,16 @@ export type Database = {
           saved: number
         }[]
       }
+      set_savings_progress: {
+        Args: {
+          goal_id: string
+          people_open: boolean
+          saved: number
+          total_open: boolean
+          user_id?: string
+        }
+        Returns: undefined
+      }
       settle_all: {
         Args: { group_id: string; note?: string; settled_on?: string }
         Returns: {
@@ -3132,6 +3276,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      update_savings_goal: { Args: { goal_id: string; payload: Json }; Returns: undefined }
       update_settlement: {
         Args: { id: string; payload: Json }
         Returns: {

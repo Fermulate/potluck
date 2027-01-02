@@ -782,6 +782,11 @@ export const activity = {
       scheduled: '{event} is on for {date}',
       cancelled: 'You called off {event}',
     },
+    savings: {
+      created: 'You started a savings goal: {goal}',
+      visibility_changed: 'You changed who sees progress on {goal}',
+      deleted: 'You deleted the savings goal {goal}',
+    },
     availability: {
       requested: 'You asked when everyone is free for {event}',
     },
@@ -849,6 +854,11 @@ export const activity = {
     created: '{actor} is planning {event}',
     scheduled: '{event} is on for {date}',
     cancelled: '{actor} called off {event}',
+  },
+  savings: {
+    created: '{actor} started a savings goal: {goal}',
+    visibility_changed: '{actor} changed who sees progress on {goal}',
+    deleted: '{actor} deleted the savings goal {goal}',
   },
   availability: {
     requested: '{actor} wants to know when you are free for {event}',
