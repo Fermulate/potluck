@@ -42,7 +42,7 @@ function GroupCard({ group, index }: { group: GroupDetail; index: number }) {
         to="/groups/$groupId"
         params={{ groupId: group.id }}
         viewTransition
-        className="group flex h-full items-center gap-3 overflow-hidden rounded-card border border-line bg-card p-3 transition-[border-color,transform] duration-150 [--avatar-ring:var(--pl-card)] hover:border-ink/25 active:scale-[0.99] sm:flex-col sm:items-stretch sm:gap-4 sm:p-5"
+        className="group flex h-full flex-wrap items-center gap-x-3 gap-y-1 overflow-hidden rounded-card border border-line bg-card p-3 transition-[border-color,transform] duration-150 [--avatar-ring:var(--pl-card)] hover:border-ink/25 active:scale-[0.99] sm:flex-col sm:flex-nowrap sm:items-stretch sm:gap-4 sm:p-5"
       >
         {group.cover_path && (
           <GroupCover
@@ -51,7 +51,7 @@ function GroupCard({ group, index }: { group: GroupDetail; index: number }) {
             className="hidden sm:-mx-5 sm:-mt-5 sm:mb-[-2.25rem] sm:block sm:h-24 sm:w-[calc(100%+2.5rem)] sm:max-w-none"
           />
         )}
-        <div className="contents sm:flex sm:items-start sm:justify-between sm:gap-3">
+        <div className="contents sm:flex sm:flex-wrap sm:items-start sm:justify-between sm:gap-3">
           <GroupTile
             emoji={group.emoji}
             color={group.color}
@@ -67,12 +67,13 @@ function GroupCard({ group, index }: { group: GroupDetail; index: number }) {
             currency={group.currency}
             stacked
             className={cn(
-              'order-last shrink-0 sm:order-none',
+              // On a phone a long amount takes a line of its own under the name.
+              'order-last ml-auto shrink-0 sm:order-none',
               group.cover_path && 'sm:relative sm:rounded-[0.75rem] sm:bg-card/90 sm:px-2 sm:py-1',
             )}
           />
         </div>
-        <div className="min-w-0 flex-1 sm:mt-auto sm:flex-none">
+        <div className="min-w-0 flex-[1_1_7.5rem] sm:mt-auto sm:flex-none">
           <h3 className="truncate font-display text-[1.375rem] leading-tight sm:text-[1.75rem]">
             {group.name}
           </h3>
@@ -84,7 +85,7 @@ function GroupCard({ group, index }: { group: GroupDetail; index: number }) {
               size="xs"
               label={t('groups.memberCount', { count: people.length })}
             />
-            <span className="text-xs font-medium text-mute">
+            <span className="truncate text-xs font-medium text-mute">
               {t('groups.memberCount', { count: people.length })}
             </span>
           </div>

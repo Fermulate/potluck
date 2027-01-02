@@ -67,7 +67,9 @@ describe('GroupSettingsPage', () => {
     fireEvent.change(screen.getByRole('textbox', { name: t('groups.emojiPicker.custom') }), {
       target: { value: '🏔️' },
     })
-    fireEvent.change(screen.getByRole('combobox', { name: t('groups.create.currencyLabel') }), {
+    const currency = screen.getByRole('combobox', { name: t('groups.create.currencyLabel') })
+    await waitFor(() => expect(currency).toBeEnabled())
+    fireEvent.change(currency, {
       target: { value: 'EUR' },
     })
     fireEvent.click(save)
@@ -77,6 +79,12 @@ describe('GroupSettingsPage', () => {
       { name: 'Summit crew', emoji: '🏔️', color: 'plum', currency: 'EUR' },
     ])
     expect(rowsOf('groups')[0]).toMatchObject({ name: 'Summit crew', currency: 'EUR' })
+  })
+
+  it('closes the currency once there is money in the group, a deleted expense included', async () => {
+    renderSettings(group(), { expenses: [{ id: 'e1', group_id: 'g-hike', deleted_at: 'x' }] })
+    expect(await screen.findByText(t('groups.settings.currencyLockedNow'))).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: t('groups.create.currencyLabel') })).toBeDisabled()
   })
 
   it('toggles the house rules', async () => {

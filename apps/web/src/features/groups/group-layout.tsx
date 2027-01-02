@@ -201,6 +201,10 @@ function SharedHeader({ group, onInvite }: { group: GroupDetail; onInvite: () =>
   const onBalances = useRouterState({
     select: (s) => s.location.pathname.endsWith(`/groups/${group.id}/balances`),
   })
+  // Members has its own invite button.
+  const onMembers = useRouterState({
+    select: (s) => s.location.pathname.endsWith(`/groups/${group.id}/members`),
+  })
   const owes = !group.archived_at && group.my_net_cents < 0 && !onBalances
   const cover = !!group.cover_path
   return (
@@ -264,7 +268,7 @@ function SharedHeader({ group, onInvite }: { group: GroupDetail; onInvite: () =>
               </Link>
             </Button>
           )}
-          {canInvite && (
+          {canInvite && !onMembers && (
             <Button
               size="sm"
               variant={owes ? 'secondary' : 'ink'}

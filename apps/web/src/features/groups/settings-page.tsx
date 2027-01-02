@@ -1,5 +1,6 @@
 import {
   deleteGroup,
+  groupHasMoneyQueryOptions,
   groupKeys,
   restoreGroup,
   updateGroup,
@@ -9,7 +10,7 @@ import {
 import { can, checkTripDates, typeHasDates, type GroupType } from '@potluck/core'
 import { t } from '@potluck/i18n'
 import { Button, Card, ConfirmDialog, Field, Input, Skeleton, Switch, toast } from '@potluck/ui'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Archive, ArchiveRestore, LogOut, Trash2 } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
@@ -72,6 +73,7 @@ function DetailsForm({ group }: { group: GroupDetail }) {
   const [emoji, setEmoji] = useState(group.emoji ?? '')
   const [color, setColor] = useState(group.color ?? 'saffron')
   const [currency, setCurrency] = useState(group.currency)
+  const hasMoney = useQuery(groupHasMoneyQueryOptions(supabase, group.id))
   const [type, setType] = useState<GroupType>(group.type)
   const [dates, setDates] = useState({
     startsOn: group.starts_on ?? '',
@@ -125,9 +127,15 @@ function DetailsForm({ group }: { group: GroupDetail }) {
       <ColorPicker value={color} onChange={setColor} />
       <CurrencyField
         label={t('groups.create.currencyLabel')}
-        hint={t('groups.settings.currencyLocked')}
+        hint={
+          hasMoney.data
+            ? t('groups.settings.currencyLockedNow')
+            : t('groups.settings.currencyLocked')
+        }
         value={currency}
         onChange={setCurrency}
+        // Until that is known it stays closed, rather than open and then refused on save.
+        disabled={hasMoney.isPending || hasMoney.data === true}
       />
       <Button
         type="submit"

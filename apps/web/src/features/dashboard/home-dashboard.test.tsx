@@ -127,14 +127,21 @@ const membersOf = (...ids: string[]) =>
 /** Home for someone whose only groups are `groups`, once every group list has answered. */
 async function renderHomeWith(groups: Record<string, unknown>[]) {
   const fake = resetDb({
-    tables: { profiles: [viewerProfile], groups, group_balances: [], event_rsvps: [] },
+    tables: {
+      profiles: [viewerProfile],
+      groups,
+      group_balances: [],
+      event_rsvps: [],
+      expenses: [],
+      settlements: [],
+    },
   })
   fake.respond('rpc:my_timeline', { data: [] })
   const view = renderWithProviders(<HomeDashboard />, { path: '/home' })
-  await screen.findByText(t('home.balance.settledHint'))
   await waitFor(() =>
     expect(view.queryClient.getQueryState(groupKeys.list(VIEWER))?.status).toBe('success'),
   )
+  await screen.findByText(t('home.summary.none'))
   return view
 }
 
@@ -277,23 +284,34 @@ describe('HomeDashboard', () => {
     // Nothing can be planned without a group, so that prompt waits.
     expect(screen.queryByText(t('timeline.empty.title'))).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: t('home.newGroup') })).not.toBeInTheDocument()
+    // No group, so there is no balance to show.
+    expect(screen.queryByRole('region', { name: t('home.balance.title') })).not.toBeInTheDocument()
     unmount()
 
     // A group of one: the next step is people.
-    const solo = resetDb({
-      tables: {
-        profiles: [viewerProfile],
-        groups: [{ ...groupRows[0]!, group_members: membersOf(VIEWER) }],
-        group_balances: [],
-        event_rsvps: [],
-      },
+    const ownGroup = (...others: string[]) => ({
+      ...groupRows[0]!,
+      group_members: membersOf(VIEWER, ...others).map((m) =>
+        m.profiles.id === VIEWER ? { ...m, role: 'owner' } : m,
+      ),
     })
-    solo.respond('rpc:my_timeline', { data: [] })
-    renderWithProviders(<HomeDashboard />, { path: '/home' })
-    const next = await screen.findByRole('region', { name: t('home.firstSteps.title') })
+    const solo = await renderHomeWith([ownGroup()])
+    const hers = await screen.findByRole('region', { name: t('home.firstSteps.title') })
     expect(
-      within(next).getByRole('link', { name: t('home.firstSteps.peopleAction') }),
+      within(hers).getByRole('link', { name: t('home.firstSteps.peopleAction') }),
     ).toHaveAttribute('href', '/groups/g-hike/members')
+    solo.unmount()
+
+    // People added by name, and nothing spent yet: the last step is the first expense.
+    await renderHomeWith([ownGroup('u-ben')])
+    const next = await screen.findByRole('region', { name: t('home.firstSteps.title') })
+    expect(within(next).getByRole('link', { name: t('expenses.add') })).toHaveAttribute(
+      'href',
+      '/new/expense?groupId=g-hike',
+    )
+    expect(
+      within(next).getByText(t('home.firstSteps.progress', { done: 2, total: 3 })),
+    ).toBeInTheDocument()
     fireEvent.click(within(next).getByRole('button', { name: t('home.firstSteps.hide') }))
     expect(
       screen.queryByRole('region', { name: t('home.firstSteps.title') }),
@@ -311,7 +329,6 @@ describe('HomeDashboard', () => {
     })
     fake.respond('rpc:my_timeline', { data: [] })
     const view = renderWithProviders(<HomeDashboard />, { path: '/home' })
-    await screen.findByText(t('home.balance.settledHint'))
     await screen.findByText(t('home.summary.none'))
     const groupsKey = planQueries.groups(supabase).queryKey
     await waitFor(() => expect(view.queryClient.getQueryState(groupsKey)?.status).toBe('success'))
@@ -344,10 +361,33 @@ describe('HomeDashboard', () => {
     expect(screen.getByText(t('timeline.empty.title'))).toBeInTheDocument()
   })
 
-  it('shows no first steps once a group has company', async () => {
+  it('shows no first steps to someone who joined a group others run', async () => {
     await renderHomeWith([{ ...groupRows[0]!, group_members: membersOf(VIEWER, 'u-ben') }])
     expect(screen.queryByText(t('home.firstSteps.title'))).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Hike crew/ })).toBeInTheDocument()
+  })
+
+  it('ends the first steps with the first expense', async () => {
+    const fake = resetDb({
+      tables: {
+        profiles: [viewerProfile],
+        groups: [
+          {
+            ...groupRows[0]!,
+            group_members: membersOf(VIEWER, 'u-ben').map((m) => ({ ...m, role: 'owner' })),
+          },
+        ],
+        group_balances: [],
+        event_rsvps: [],
+        expenses: [{ id: 'e1', group_id: 'g-hike' }],
+        settlements: [],
+      },
+    })
+    fake.respond('rpc:my_timeline', { data: [] })
+    renderWithProviders(<HomeDashboard />, { path: '/home' })
+    expect(await screen.findByText(t('home.balance.settledHint'))).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: t('home.newGroup') })).toBeInTheDocument()
+    expect(screen.queryByText(t('home.firstSteps.title'))).not.toBeInTheDocument()
   })
 
   it('keeps a way to start a group on Home after a newcomer hides the first steps', async () => {

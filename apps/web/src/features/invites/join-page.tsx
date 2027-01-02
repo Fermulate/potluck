@@ -158,8 +158,11 @@ export function JoinPage({ code }: { code: string }) {
   const faces = Array.from(
     { length: Math.max(group.member_count, group.first_names.length) },
     (_, i) => {
-      const name = group.first_names[i] ?? '?'
-      return { id: `${group.group_id}-${i}`, name }
+      const name = group.first_names[i]
+      const id = `${group.group_id}-${i}`
+      // Nobody's id is public. The name picks the color, as on a friend link, so the same person
+      // looks the same on both.
+      return name ? { id, name, seed: name } : { id, name: '?' }
     },
   )
   const line = namesLine(group)

@@ -6,7 +6,7 @@ import {
   type GroupDetail,
   type WhiteboardRow,
 } from '@potluck/api'
-import { can, firstName } from '@potluck/core'
+import { can } from '@potluck/core'
 import { formatRelative, intlLocale, t } from '@potluck/i18n'
 import { Avatar, Button, cn, Skeleton, toast } from '@potluck/ui'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -20,6 +20,7 @@ import { avatarSrc, useViewerTimezone } from '@/lib/queries'
 import { useBatchedInvalidate, useRealtime } from '@/lib/realtime'
 import { rpcKeepalive } from '@/lib/rpc-keepalive'
 import { supabase } from '@/lib/supabase'
+import { memberName } from './people'
 import { useGroup } from './use-groups'
 
 const MAX = 10000
@@ -65,7 +66,7 @@ function useNameOf(group: GroupDetail) {
   return (id: string | null | undefined) => {
     const person = group.members.find((m) => m.id === id)
     if (id === me) return t('activity.you')
-    return person ? firstName(person.display_name) : t('activity.someone')
+    return person ? memberName(person, group.members, me) : t('activity.someone')
   }
 }
 

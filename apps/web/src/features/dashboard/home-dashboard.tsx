@@ -1,5 +1,10 @@
 import { dayKey, firstName } from '@potluck/core'
-import { planQueries, type PlanGroup, type PlanTimelineItem } from '@potluck/api'
+import {
+  groupHasMoneyQueryOptions,
+  planQueries,
+  type PlanGroup,
+  type PlanTimelineItem,
+} from '@potluck/api'
 import { formatDate, formatTime, greeting, t } from '@potluck/i18n'
 import { Badge, Button, Card, cn, EmptyState, Skeleton } from '@potluck/ui'
 import { useQuery } from '@tanstack/react-query'
@@ -36,16 +41,25 @@ export function HomeDashboard() {
   const timeline = useQuery(planQueries.timeline(supabase, range))
   const groups = useQuery(planQueries.groups(supabase))
 
-  // Every group, archived ones and friend tabs included: any of those, or a group with someone
-  // else in it, means this is not a first visit. Until the list is in, nobody counts as new.
+  // First steps are for someone who started (or is about to start) a group of their own. Any
+  // friend tab, archived group, second group or group run by someone else means this is not a
+  // first visit. Until the list is in, nobody counts as new.
   const myGroups = useMyGroups()
   const mine = myGroups.data
   const [stepsHidden, hideSteps] = useFirstStepsHidden(viewer.userId)
-  const newcomer =
-    mine !== undefined && !mine.some((g) => g.is_direct || g.archived_at || g.members.length > 1)
-  const firstSteps = newcomer && !stepsHidden
+  const noGroup = mine?.length === 0
+  const only = mine?.length === 1 ? mine[0] : undefined
+  const started =
+    only && !only.is_direct && !only.archived_at && only.my_role === 'owner' ? only : undefined
+  // The first expense ends them: from there the group's own screens lead on.
+  const hasMoney = useQuery({
+    ...groupHasMoneyQueryOptions(supabase, started?.id ?? ''),
+    enabled: !!started && !stepsHidden,
+  })
+  const firstSteps = !stepsHidden && (noGroup || (!!started && hasMoney.data === false))
+  const newcomerKnown = mine !== undefined && (!started || stepsHidden || !hasMoney.isPending)
   // With no group at all the card leads; what cannot be used without a group waits behind it.
-  const stepsLead = firstSteps && mine?.length === 0
+  const stepsLead = firstSteps && noGroup
   const items = useMemo(() => timeline.data ?? [], [timeline.data])
   const needsTimes = items.filter((i) => i.status === 'polling' && !i.availability_submitted)
   // Asked explicitly first.
@@ -86,18 +100,36 @@ export function HomeDashboard() {
   // would push down whatever was already on screen. What sits below them waits, invisible but
   // laid out, until all three have answered (with data or an error) or a moment has passed,
   // whichever comes first.
+  const groupsIn = newcomerKnown || myGroups.isError || hasMoney.isError
   const [heldLongEnough, setHeldLongEnough] = useState(false)
   useEffect(() => {
     const timer = setTimeout(() => setHeldLongEnough(true), HOLD_MS)
     return () => clearTimeout(timer)
   }, [])
-  const settled =
-    heldLongEnough || (!timeline.isPending && !balances.isPending && !myGroups.isPending)
+  const settled = heldLongEnough || (!timeline.isPending && !balances.isPending && groupsIn)
   const holdBelow = settled ? undefined : 'max-lg:invisible'
   // On every width: the empty Coming up prompt and Groups give way to the first steps card for
   // someone with no group, so neither is drawn until the group list says which it is (or the
   // same moment has passed). Showing them first and taking them away again is a flash.
-  const groupsKnown = heldLongEnough || !myGroups.isPending
+  const groupsKnown = heldLongEnough || groupsIn
+
+  const stepsCard = firstSteps && (
+    <FirstSteps group={started} alone={(started?.members.length ?? 0) < 2} onHide={hideSteps} />
+  )
+  const groupsSection = groupsKnown && !stepsLead && (
+    <Appear as="section" index={3} className="flex flex-col gap-3">
+      <h2 className="text-xl font-bold tracking-tight">{t('home.groups')}</h2>
+      {groups.isPending ? (
+        <div className="flex gap-3">
+          <Skeleton className="h-28 w-36" />
+          <Skeleton className="h-28 w-36" />
+          <Skeleton className="h-28 w-36" />
+        </div>
+      ) : (
+        <GroupsRow groups={groups.data ?? []} />
+      )}
+    </Appear>
+  )
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pt-6 pb-28 lg:px-8 lg:pb-12">
@@ -127,15 +159,20 @@ export function HomeDashboard() {
         </div>
       </header>
 
-      <div className="mt-7 grid gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start">
+      <div className="mt-7 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start">
         <div className="flex min-w-0 flex-col gap-8">
-          <Appear index={0}>
-            {summary ? (
-              <BalanceHero summary={summary} />
-            ) : (
-              <Skeleton className="h-[19rem] rounded-b-none" aria-busy />
-            )}
-          </Appear>
+          {noGroup ? (
+            // No group, so no balance to speak of: what gets them one takes its place.
+            stepsCard || groupsSection
+          ) : (
+            <Appear index={0}>
+              {summary && (heldLongEnough || !myGroups.isPending) ? (
+                <BalanceHero summary={summary} />
+              ) : (
+                <Skeleton className="h-[19rem] rounded-b-none" aria-busy />
+              )}
+            </Appear>
+          )}
 
           {(needsTimes.length > 0 || needsRsvp.length > 0) && (
             <Appear
@@ -164,7 +201,7 @@ export function HomeDashboard() {
         </div>
 
         <div className={cn('flex min-w-0 flex-col gap-8', holdBelow)}>
-          {firstSteps && <FirstSteps groupId={mine?.[0]?.id} onHide={hideSteps} />}
+          {!noGroup && stepsCard}
           {/* Nothing can be planned without a group: the first steps card leads there instead. */}
           {(upcoming.length > 0 || (groupsKnown && !stepsLead)) && (
             <Appear as="section" index={2} className="flex flex-col gap-3">
@@ -215,20 +252,7 @@ export function HomeDashboard() {
             </Appear>
           )}
 
-          {groupsKnown && !stepsLead && (
-            <Appear as="section" index={3} className="flex flex-col gap-3">
-              <h2 className="text-xl font-bold tracking-tight">{t('home.groups')}</h2>
-              {groups.isPending ? (
-                <div className="flex gap-3">
-                  <Skeleton className="h-28 w-36" />
-                  <Skeleton className="h-28 w-36" />
-                  <Skeleton className="h-28 w-36" />
-                </div>
-              ) : (
-                <GroupsRow groups={groups.data ?? []} />
-              )}
-            </Appear>
-          )}
+          {!noGroup && groupsSection}
 
           <Appear index={4} className="flex flex-col gap-3">
             <NavRow
@@ -260,7 +284,7 @@ function TimesCard({ item }: { item: PlanTimelineItem }) {
             {item.emoji}
           </span>
         )}
-        <span className="text-[1.0625rem] leading-snug font-semibold text-balance">
+        <span className="text-[1.0625rem] leading-snug font-semibold text-balance wrap-anywhere">
           {item.title}
         </span>
       </p>
@@ -301,7 +325,7 @@ function RsvpCard({
         params={{ eventId: item.event_id }}
         className="flex flex-col gap-0.5 rounded-[0.5rem] hover:underline"
       >
-        <span className="text-[1.0625rem] leading-snug font-semibold text-balance">
+        <span className="text-[1.0625rem] leading-snug font-semibold text-balance wrap-anywhere">
           {item.emoji && (
             <span aria-hidden className="mr-1.5">
               {item.emoji}

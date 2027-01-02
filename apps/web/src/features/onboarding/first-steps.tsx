@@ -49,12 +49,23 @@ function Step({
 
 /**
  * The first run checklist on Home: start a group, add people, add an expense. It shows the one
- * thing to do next. Home decides who sees it: only someone new, until a group has someone else
- * in it (from there the group's own screens lead on) or the card is hidden. `groupId` is the
- * group they started, once there is one.
+ * thing to do next. Home decides who sees it: only someone new, until the first expense is in or
+ * the card is hidden. `group` is the one they started, once there is one; `alone` while nobody
+ * else is in it.
  */
-export function FirstSteps({ groupId, onHide }: { groupId?: string; onHide: () => void }) {
-  const done = groupId ? 1 : 0
+export function FirstSteps({
+  group,
+  alone,
+  onHide,
+}: {
+  group?: { id: string }
+  alone: boolean
+  onHide: () => void
+}) {
+  const groupId = group?.id
+  const done = !groupId ? 0 : alone ? 1 : 2
+  const stateOf = (step: number) =>
+    step <= done ? 'done' : step === done + 1 ? 'current' : 'later'
 
   return (
     <section
@@ -86,7 +97,7 @@ export function FirstSteps({ groupId, onHide }: { groupId?: string; onHide: () =
         <ol className="mt-1 divide-y divide-line">
           <Step
             number={1}
-            state={groupId ? 'done' : 'current'}
+            state={stateOf(1)}
             title={t('home.firstSteps.group')}
             hint={t('home.firstSteps.groupHint')}
             action={
@@ -99,7 +110,7 @@ export function FirstSteps({ groupId, onHide }: { groupId?: string; onHide: () =
           />
           <Step
             number={2}
-            state={groupId ? 'current' : 'later'}
+            state={stateOf(2)}
             title={t('home.firstSteps.people')}
             hint={t('home.firstSteps.peopleHint')}
             action={
@@ -114,9 +125,18 @@ export function FirstSteps({ groupId, onHide }: { groupId?: string; onHide: () =
           />
           <Step
             number={3}
-            state="later"
+            state={stateOf(3)}
             title={t('home.firstSteps.expense')}
             hint={t('home.firstSteps.expenseHint')}
+            action={
+              groupId && (
+                <Button asChild size="sm">
+                  <Link to="/new/expense" search={{ groupId }}>
+                    {t('expenses.add')}
+                  </Link>
+                </Button>
+              )
+            }
           />
         </ol>
       </div>

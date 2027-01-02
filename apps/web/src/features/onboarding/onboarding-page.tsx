@@ -1,5 +1,8 @@
 import {
   avatarUrl,
+  groupKeys,
+  invitePreviewQueryOptions,
+  joinAfterSignUp,
   meKeys,
   myProfileQueryOptions,
   updateMyProfile,
@@ -12,7 +15,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { Link2, Plus } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { AvatarPicker } from '@/features/me/avatar-picker'
-import { inviteCodeFromPaste } from '@/features/invites/join-notice'
+import { inviteCodeFrom, inviteCodeFromPaste } from '@/features/invites/join-notice'
 import { CurrencyField, TimezoneField } from '@/features/me/profile-fields'
 import { Wordmark } from '@/features/shell/brand'
 import { errorMessage } from '@/lib/errors'
@@ -151,9 +154,35 @@ export function OnboardingPage({ userId, redirect }: { userId: string; redirect:
     const { error } = await supabase.auth.updateUser({ data: { onboarded: true } })
     if (error) throw error
     if (goingSomewhere) {
-      await navigate({ href: redirect, replace: true })
+      const code = inviteCodeFrom(redirect)
+      const groupId = code ? await joinFromInvite(code) : null
+      if (groupId) {
+        await navigate({ to: '/groups/$groupId', params: { groupId }, replace: true })
+      } else {
+        await navigate({ href: redirect, replace: true })
+      }
     } else {
       setStep(2)
+    }
+  }
+
+  /**
+   * They signed up to join this group, so they are in. Null when that needs them to decide (a
+   * seat may be saved for them) or did not work: the invite page takes it from there.
+   */
+  async function joinFromInvite(code: string): Promise<string | null> {
+    try {
+      const groupId = await joinAfterSignUp(supabase, code)
+      if (groupId) {
+        await queryClient.invalidateQueries({ queryKey: groupKeys.all })
+        const group = await queryClient
+          .fetchQuery(invitePreviewQueryOptions(supabase, code, userId))
+          .catch(() => null)
+        if (group) toast.success(t('invites.join.welcome', { group: group.name }))
+      }
+      return groupId
+    } catch {
+      return null
     }
   }
 

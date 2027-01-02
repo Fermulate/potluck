@@ -1,4 +1,4 @@
-import { firstName as firstWord } from '@potluck/core'
+import { firstName as firstWord, shortName } from '@potluck/core'
 import type { GroupDetail, GroupMember, PersonSummary } from '@potluck/api'
 import { t } from '@potluck/i18n'
 import type { AvatarStackPerson } from '@potluck/ui'
@@ -10,6 +10,22 @@ export function displayName(person: Pick<PersonSummary, 'display_name' | 'delete
 
 export function firstName(person: Pick<PersonSummary, 'display_name' | 'deleted_at'>): string {
   return firstWord(displayName(person))
+}
+
+/**
+ * What to call a member next to the others: "You", or their first name, told apart when somebody
+ * else in `members` has the same one.
+ */
+export function memberName(
+  member: Pick<PersonSummary, 'id' | 'display_name'>,
+  members: readonly Pick<PersonSummary, 'id' | 'display_name'>[],
+  viewerId: string,
+): string {
+  if (member.id === viewerId) return t('common.you')
+  return shortName(
+    { id: member.id, name: member.display_name },
+    members.filter((m) => m.id !== viewerId).map((m) => ({ id: m.id, name: m.display_name })),
+  )
 }
 
 export function stackPeople(members: PersonSummary[]): AvatarStackPerson[] {
