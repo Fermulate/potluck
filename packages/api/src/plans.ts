@@ -151,20 +151,40 @@ export async function fetchMyTimeline(
   return data ?? []
 }
 
-/** Events that already ended and ones called off at any point, newest first. */
+/** When a plan was, or for a poll that never got a time, when it would have been at the earliest. */
+const whenItWas = (event: { starts_at: string | null; window_start: string }) =>
+  Date.parse(event.starts_at ?? event.window_start)
+
+/**
+ * Events that already ended and ones called off at any point, newest first: by the time they were
+ * locked in for, not by the days they were polled over, which can lie weeks before.
+ */
 export async function fetchPastEvents(
   client: PotluckClient,
   options: { before: string; limit?: number },
 ): Promise<PlanEventWithGroup[]> {
-  const { data, error } = await client
-    .from('events')
-    .select('*, group:groups(name, emoji, color)')
-    .or(`status.eq.cancelled,and(status.in.(scheduled,done),ends_at.lt.${options.before})`)
-    // A poll called off before it had a time has no `starts_at`.
-    .order('window_start', { ascending: false })
-    .limit(options.limit ?? 20)
-  if (error) fail(error)
-  return (data ?? []) as PlanEventWithGroup[]
+  const limit = options.limit ?? 20
+  const [timed, calledOffPolls] = await Promise.all([
+    client
+      .from('events')
+      .select('*, group:groups(name, emoji, color)')
+      .or(`status.eq.cancelled,and(status.in.(scheduled,done),ends_at.lt.${options.before})`)
+      .gt('starts_at', '1970-01-01')
+      .order('starts_at', { ascending: false })
+      .limit(limit),
+    client
+      .from('events')
+      .select('*, group:groups(name, emoji, color)')
+      .eq('status', 'cancelled')
+      .is('starts_at', null)
+      .order('window_start', { ascending: false })
+      .limit(limit),
+  ])
+  if (timed.error) fail(timed.error)
+  if (calledOffPolls.error) fail(calledOffPolls.error)
+  return ([...(timed.data ?? []), ...(calledOffPolls.data ?? [])] as PlanEventWithGroup[])
+    .sort((a, b) => whenItWas(b) - whenItWas(a))
+    .slice(0, limit)
 }
 
 /** The viewer's groups (not direct 1:1 groups, not archived) with member counts. */

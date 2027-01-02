@@ -140,17 +140,18 @@ function runInMemory(rows: Row[], ops: Op[], maxRows: number): FakeResult {
       case 'or':
         out = out.filter(logicFilter(`or(${column})`))
         break
+      // A comparison with null is never true in SQL.
       case 'lt':
-        out = out.filter((r) => compare(r[column], value) < 0)
+        out = out.filter((r) => r[column] != null && compare(r[column], value) < 0)
         break
       case 'lte':
-        out = out.filter((r) => compare(r[column], value) <= 0)
+        out = out.filter((r) => r[column] != null && compare(r[column], value) <= 0)
         break
       case 'gt':
-        out = out.filter((r) => compare(r[column], value) > 0)
+        out = out.filter((r) => r[column] != null && compare(r[column], value) > 0)
         break
       case 'gte':
-        out = out.filter((r) => compare(r[column], value) >= 0)
+        out = out.filter((r) => r[column] != null && compare(r[column], value) >= 0)
         break
       case 'order': {
         const opts = args[1] as { ascending?: boolean } | undefined

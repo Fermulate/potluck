@@ -195,19 +195,24 @@ describe('PlansPage', () => {
 
   it('keeps plans that were called off, with or without a time', async () => {
     seed([], false)
-    db().respond('from:events', {
-      data: [
-        {
-          id: 'ev-off',
-          group_id: 'g-hike',
-          title: 'Kayaking',
-          status: 'cancelled',
-          starts_at: null,
-          window_start: at(9).toISOString().slice(0, 10),
-          window_end: at(9).toISOString().slice(0, 10),
-        },
-      ],
-    })
+    // The ones with a time are read first, then polls called off before they had one.
+    db().respond(
+      'from:events',
+      { data: [] },
+      {
+        data: [
+          {
+            id: 'ev-off',
+            group_id: 'g-hike',
+            title: 'Kayaking',
+            status: 'cancelled',
+            starts_at: null,
+            window_start: at(9).toISOString().slice(0, 10),
+            window_end: at(9).toISOString().slice(0, 10),
+          },
+        ],
+      },
+    )
     renderWithProviders(<PlansPage />, { path: '/plans' })
     expect(await screen.findByRole('link', { name: /Kayaking/ })).toHaveTextContent(
       t('events.status.cancelled'),

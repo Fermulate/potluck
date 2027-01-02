@@ -66,6 +66,7 @@ describe('timeline and past events', () => {
       id,
       status,
       window_start: day,
+      starts_at: ends_at && ends_at.replace('T22', 'T20'),
       ends_at,
     })
     const fake = fakeSupabase({
@@ -88,6 +89,26 @@ describe('timeline and past events', () => {
     expect(await past()).toEqual(['poll called off', 'called off', 'ended', 'done'])
     expect(await past(1)).toEqual(['poll called off'])
     expect(argsOf(fake.queries('events')[0]!, 'limit')).toEqual([[20]])
+  })
+
+  it('goes by when a plan was, not by when its poll began', async () => {
+    const ended = (id: string, window_start: string, day: string) => ({
+      id,
+      status: 'scheduled',
+      window_start,
+      starts_at: `${day}T20:00:00Z`,
+      ends_at: `${day}T22:00:00Z`,
+    })
+    // Polled from October on, and over only yesterday; the others were quick and long ago.
+    const older = Array.from({ length: 20 }, (_, i) =>
+      ended(`older ${i}`, `2025-11-${10 + (i % 15)}`, `2025-11-${10 + (i % 15)}`),
+    )
+    const fake = fakeSupabase({
+      tables: { events: [...older, ended('yesterday', '2025-10-01', '2025-12-31')] },
+    })
+    const past = await fetchPastEvents(fake.client, { before: '2026-01-01T00:00:00Z' })
+    expect(past).toHaveLength(20)
+    expect(past[0]!.id).toBe('yesterday')
   })
 })
 
@@ -378,7 +399,8 @@ describe('planQueries', () => {
       .respond('from:profiles', {
         data: { id: 'u1', display_name: 'A', timezone: 'UTC', default_currency: 'EUR' },
       })
-      .respond('from:events', { data: [] }, { data: [] }, { data: { id: 'e1' } })
+      // Past plans are two reads: the ones with a time, and polls called off without one.
+      .respond('from:events', { data: [] }, { data: [] }, { data: [] }, { data: { id: 'e1' } })
       .respond('from:groups', { data: [] })
       .respond('from:group_balances', { data: [] })
     const { client } = fake
