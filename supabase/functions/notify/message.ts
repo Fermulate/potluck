@@ -202,11 +202,17 @@ export function message(
     case 'event.reminder':
       return { title: c.reminder, body: title(c.reminderBody), url: event }
     case 'savings.created':
-    case 'savings.visibility_changed': {
-      const made = n.type === 'savings.created'
+    case 'savings.visibility_changed':
+    case 'savings.removed': {
+      const [head, body] =
+        n.type === 'savings.created'
+          ? [c.savingsNew, d.tracks === 'percent' ? c.savingsNewIn : c.savingsNewBody]
+          : n.type === 'savings.removed'
+            ? [c.savingsOut, c.savingsOutBody]
+            : [c.savingsSeen, c.savingsSeenBody]
       return {
-        title: made ? c.savingsNew : c.savingsSeen,
-        body: fill(made ? c.savingsNewBody : c.savingsSeenBody, { goal: String(d.name ?? '') }),
+        title: head,
+        body: fill(body, { goal: String(d.name ?? '') }),
         // A goal lives on its plan, or on the group's Plans tab.
         url: d.event_id ? event : d.group_id ? `${group}/plans` : '/plans',
       }
