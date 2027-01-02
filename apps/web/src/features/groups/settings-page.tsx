@@ -172,7 +172,7 @@ function SettingsBody({ group }: { group: GroupDetail }) {
   const [pending, setPending] = useState<Pending>(null)
   const editable = can(group.my_role, 'group.edit')
   const deletable = can(group.my_role, 'group.delete')
-  const debts = useDebts(group.id, group)
+  const { debts } = useDebts(group.id, group)
   const netsSquare = group.members.every((m) => m.net_cents === 0)
   const allSquare = netsSquare && debts?.length === 0
   const deleteBlocked = !netsSquare || (debts !== undefined && debts.length > 0)
@@ -309,7 +309,7 @@ function SettingsBody({ group }: { group: GroupDetail }) {
               <p className="max-w-sm text-sm wrap-anywhere text-mute">
                 {deleteBlocked
                   ? t('groups.settings.deleteBlocked')
-                  : t('groups.settings.deleteConfirm', { group: group.name })}
+                  : t('groups.settings.deleteHint')}
               </p>
               <Button
                 variant="danger"

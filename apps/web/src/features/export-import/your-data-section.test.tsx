@@ -199,6 +199,7 @@ describe('YourDataSection', () => {
     const error = vi.spyOn(toast, 'error')
     vi.mocked(exportMyData).mockRejectedValueOnce(new Error('offline'))
     renderSection([])
+    fireEvent.click(await screen.findByText(t('transfer.yourData.summary')))
     expect(await screen.findByText(t('transfer.yourData.noFriends'))).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: t('transfer.yourData.backup') }))
     await waitFor(() => expect(error).toHaveBeenCalled())

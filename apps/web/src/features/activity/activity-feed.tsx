@@ -23,6 +23,8 @@ import { dayLabel, groupByDay } from '@/features/expenses/format'
 import { useNameOf, usePeople, useTimeZone } from '@/features/expenses/money-data'
 import { useMyGroups, useMyGroupsRealtime } from '@/features/groups/use-groups'
 import { groupTitle } from '@/features/expenses/format'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 import { describeActivity, type ActivityView } from './describe-activity'
 
 const toneClass: Record<ActivityView['tone'], string> = {
@@ -89,6 +91,7 @@ export function ActivityFeed({ groupId, person }: { groupId?: string; person?: s
     return groupByDay(items, (item) => dayKey(item.created_at, timeZone))
   }, [feed.data, timeZone])
   const groupById = useMemo(() => new Map((groups.data ?? []).map((g) => [g.id, g])), [groups.data])
+  const problem = loadProblem(feed)
   /** A 1:1 tab goes by the friend, never by its stored name. */
   const groupName = (group: (typeof sections)[number]['items'][number]['group']) => {
     if (!group) return ''
@@ -116,7 +119,9 @@ export function ActivityFeed({ groupId, person }: { groupId?: string; person?: s
           </Link>
         </div>
       )}
-      {feed.isPending ? (
+      {problem ? (
+        <LoadProblem query={problem} />
+      ) : feed.isPending ? (
         <div
           aria-busy="true"
           aria-label={t('activity.loading')}
@@ -176,7 +181,7 @@ export function ActivityFeed({ groupId, person }: { groupId?: string; person?: s
                           <span
                             aria-hidden
                             className={cn(
-                              'absolute -right-1.5 -bottom-1 grid size-6 place-items-center rounded-full text-sm leading-none ring-2 ring-card',
+                              'absolute -right-2 -bottom-2 grid size-5 place-items-center rounded-full text-[0.6875rem] leading-none ring-2 ring-card',
                               toneClass[view.tone],
                             )}
                           >

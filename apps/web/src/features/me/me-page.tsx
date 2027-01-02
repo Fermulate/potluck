@@ -63,6 +63,8 @@ import { detectTimezone } from '@/lib/locale'
 import { avatarSrc, useFlag, useMyProfile } from '@/lib/queries'
 import { supabase, supabaseUrl } from '@/lib/supabase'
 import { useTheme } from '@/styles/use-theme'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 import { AvatarPicker } from './avatar-picker'
 import { BlockedPeopleSection } from './blocked-people'
 import { NotificationPrefs } from './notification-prefs'
@@ -368,7 +370,9 @@ function CalendarSection() {
             toast.error(errorMessage(error))
           }
         }}
-      />
+      >
+        <Help topic="calendarFeed" showLabel />
+      </ConfirmDialog>
     </Section>
   )
 }
@@ -474,7 +478,7 @@ function AccountSection() {
   const navigate = useNavigate()
   return (
     <section className="grid gap-3">
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap justify-between gap-3">
         <Button
           variant="secondary"
           leadingIcon={<LogOut />}
@@ -513,7 +517,9 @@ function AccountSection() {
 }
 
 export function MePage() {
-  const { data: profile, isPending } = useMyProfile()
+  const mine = useMyProfile()
+  const { data: profile, isPending } = mine
+  const problem = loadProblem(mine)
   return (
     <div className="mx-auto w-full max-w-2xl px-4 pt-6 pb-32 lg:max-w-5xl lg:px-8 lg:pt-10 lg:pb-12">
       <header className="mb-8 flex items-start justify-between gap-4">
@@ -526,7 +532,9 @@ export function MePage() {
         {/* The tab bar's unread count sits on Me; the inbox it counts is one tap from here. */}
         <InboxBell className="lg:hidden" />
       </header>
-      {isPending || !profile ? (
+      {problem ? (
+        <LoadProblem query={problem} />
+      ) : isPending || !profile ? (
         <div className="grid gap-4" aria-hidden>
           <Skeleton className="h-48" />
           <Skeleton className="h-64" />
