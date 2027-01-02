@@ -234,6 +234,8 @@ test("a friend's page shows only what is between you two, exports it, and a bloc
     quickAdd.getByRole('link', { name: new RegExp(t('nav.quickAdd.settle')) }),
   ).toHaveAttribute('href', `/new/settle?groupId=${tab}`)
   await page.keyboard.press('Escape')
+  // Closing steps back off the sheet's history entry, which a page load would cut across.
+  await expect(quickAdd).toBeHidden()
   // Ava, the one blocked, can still pay Jules back there.
   await page.goto(`/groups/${tab}/balances`)
   await page
