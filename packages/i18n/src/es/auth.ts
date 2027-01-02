@@ -11,7 +11,7 @@ export const auth = {
     createAccount: 'Crea una cuenta',
     usePassword: 'Usar una contraseña',
     sessionEnded:
-      'Se cerró tu sesión aquí porque tu cuenta se cerró en todas partes o cambió su contraseña. Vuelve a entrar para seguir donde lo dejaste.',
+      'Se cerró tu sesión aquí porque tu cuenta se cerró en todas partes, cambió su contraseña o se activó el inicio de sesión en dos pasos. Vuelve a entrar para seguir donde lo dejaste.',
   },
   signUp: {
     title: 'Únete a la mesa',

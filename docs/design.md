@@ -84,8 +84,9 @@ Heat scale for availability (0 to max): `#f1e9db`, `#f9dccf`, `#f4ab95`, `#ee7a5
   itself when something in there is not the default.
 - An amount is never cut off: a missing digit reads as another number. Headline amounts shrink to
   fit (`Amount fit`, `FitLine`); in a row, the amount moves to a line of its own before it is squeezed.
-- Toasts sit at the bottom, clear of the tab bar and of a form's save button. An error toast goes
-  once something succeeds or the page changes.
+- Below `lg` a toast sits under the top bar, over the page's title, so it covers neither the back or
+  close button nor anything to press further down; with a sheet open it sits above the sheet. On
+  wide screens it is in the bottom right corner. An error toast goes once something succeeds or the page changes.
 - Lists people scan (the Groups page) are one compact row per item on phones (tile, name, balance, 12px padding) so five or more fit; from `sm` up they become cards.
 - Titles that can be any length (a group's name in its header) stop at two lines, with the whole name in `title` and a tap to open it out.
 

@@ -37,8 +37,16 @@ export const toast: typeof sonner = Object.assign(
   },
 )
 
-/** On phones, clear of the tab bar with its raised button, and of a form's save button. */
-const MOBILE_OFFSET = { left: 12, right: 12, bottom: 'calc(6.25rem + env(safe-area-inset-bottom))' }
+/**
+ * One rule below `lg`: under the top bar, over the page's title. The back and close buttons are
+ * above it, and what there is to do on a page comes further down or at the bottom edge. With a
+ * sheet open, whose title and close button are about there, it goes above the sheet instead.
+ */
+const BELOW_TOP_BAR = {
+  left: 12,
+  right: 12,
+  top: 'calc(var(--toast-top, 4rem) + env(safe-area-inset-top))',
+}
 
 export interface ToasterProps extends Omit<SonnerToasterProps, 'containerAriaLabel'> {
   /** Accessible name of the notifications region, e.g. "Notifications". */
@@ -54,10 +62,10 @@ export function Toaster({ label, theme = 'light', ...props }: ToasterProps) {
     <SonnerToaster
       containerAriaLabel={label}
       theme={theme}
-      position="bottom-center"
+      position="top-center"
       gap={8}
-      offset={16}
-      mobileOffset={MOBILE_OFFSET}
+      offset={BELOW_TOP_BAR}
+      mobileOffset={BELOW_TOP_BAR}
       toastOptions={{
         unstyled: true,
         classNames: {

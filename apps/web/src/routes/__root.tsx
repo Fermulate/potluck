@@ -3,6 +3,7 @@ import { createRootRouteWithContext, Outlet, useRouterState } from '@tanstack/re
 import { t } from '@potluck/i18n'
 import { dismissStaleErrors, Toaster, useMediaQuery } from '@potluck/ui'
 import { Fragment, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { OfflineBanner } from '@/features/shell/offline'
 import { RouteError } from '@/features/shell/route-error'
 import { useAuthRedirects } from '@/features/shell/use-auth-redirects'
@@ -35,14 +36,16 @@ function RootLayout() {
         <Outlet />
         <OfflineBanner />
       </Fragment>
-      {/* At the bottom, clear of page titles, back buttons and section tabs. */}
-      <Toaster
-        label={t('toast.region')}
-        theme={resolved}
-        position={desktop ? 'bottom-right' : 'bottom-center'}
-        // Tablets have the tab bar too, but are too wide for Sonner's phone offset.
-        offset={desktop ? 16 : { bottom: '6.25rem' }}
-      />
+      {/* Under the top bar on phones and tablets; a wide screen has its corner free. In the body,
+          next to open sheets: from inside the app it would show dimmed under their backdrop. */}
+      {createPortal(
+        <Toaster
+          label={t('toast.region')}
+          theme={resolved}
+          {...(desktop && { position: 'bottom-right', offset: 16 })}
+        />,
+        document.body,
+      )}
     </>
   )
 }

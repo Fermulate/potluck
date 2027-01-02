@@ -11,7 +11,7 @@ export const auth = {
     createAccount: 'Criar uma conta',
     usePassword: 'Usar uma senha',
     sessionEnded:
-      'Você saiu aqui porque sua conta foi desconectada em todos os lugares ou a senha mudou. Entre de novo para continuar de onde parou.',
+      'Você saiu aqui porque sua conta foi desconectada em todos os lugares, a senha mudou ou a entrada em duas etapas foi ativada. Entre de novo para continuar de onde parou.',
   },
   signUp: {
     title: 'Sente-se à mesa',

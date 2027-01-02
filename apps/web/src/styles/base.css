@@ -42,6 +42,11 @@
     --pl-grain-blend: screen;
   }
 
+  /* Toasts sit under the top bar (packages/ui/src/toast.tsx), or above an open sheet. */
+  body:has([role='dialog']) {
+    --toast-top: 0.75rem;
+  }
+
   #root {
     position: relative;
     z-index: 1;
