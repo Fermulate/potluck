@@ -8,7 +8,7 @@ import { group, groupTables, member, VIEWER } from '@/test/fixtures'
 import { viewerProfile } from '@/test/plan-fixtures'
 import { renderWithProviders } from '@/test/render'
 import { db, emitChange, resetDb } from '@/test/supabase'
-import { formatDay, whoSees } from './format'
+import { formatDay, lastDueDay, whoSees } from './format'
 import { GroupSavings, StartGroupSavings } from './group-savings'
 import { PlanSavings, StartPlanSavings } from './plan-savings'
 import { useGroupSavings } from './use-savings'
@@ -297,13 +297,42 @@ describe('updating progress', () => {
     expect(screen.getAllByRole('button', { name: t('common.undo') })).toHaveLength(1)
   })
 
+  it('says so when the last one gets everyone to 100 percent', async () => {
+    const percent = (saved: number, mine: number) =>
+      row({
+        ...hidden,
+        tracks: 'percent',
+        currency: null,
+        target_cents: null,
+        people_open: false,
+        saved,
+        people: [
+          { user_id: VIEWER, share_cents: null, saved: mine },
+          { user_id: 'u-ben', share_cents: null, saved: null },
+        ],
+      })
+    seed([percent(70, 40)])
+      .respond('rpc:group_savings_goals', { data: [percent(100, 100)] })
+      .respond('rpc:set_savings_progress', { data: null })
+    renderPlan()
+    const sheet = await openUpdate()
+    await user.click(sheet.getByRole('button', { name: t('savings.update.all') }))
+    await user.click(sheet.getByRole('button', { name: t('common.save') }))
+    await screen.findByRole('button', { name: t('common.undo') })
+    // In the toast and on the card, and nothing about the person's own part.
+    expect(screen.getAllByText(t('savings.total.reached'))).toHaveLength(2)
+    expect(screen.queryByText(t('savings.yours.donePercent'))).toBeNull()
+  })
+
   it('says the target is reached, once, when one person covers the rest', async () => {
+    db().respond('rpc:group_savings_goals', { data: [row({ saved: 100000 })] })
     db().respond('rpc:set_savings_progress', { data: null })
     renderPlan()
     const sheet = await openUpdate()
     await user.type(amount(sheet), '700')
     await user.click(sheet.getByRole('button', { name: t('common.save') }))
-    expect(await screen.findByText(t('savings.total.reached'))).toBeInTheDocument()
+    await screen.findByRole('button', { name: t('common.undo') })
+    expect(screen.getAllByText(t('savings.total.reached'))).toHaveLength(2)
     expect(screen.queryByText(t('savings.yours.done'))).toBeNull()
   })
 
@@ -620,6 +649,10 @@ describe("a group's goals", () => {
     await user.type(due, '2026-01-11')
     await user.click(save)
     expect(await sheet.findByText(t('savings.form.duePassed'))).toBeInTheDocument()
+    await user.type(due, '2999-01-01')
+    await user.click(save)
+    expect(await sheet.findByText(t('savings.form.dueTooFar'))).toBeInTheDocument()
+    expect(due).toHaveAttribute('max', lastDueDay(new Date().toISOString().slice(0, 10)))
     await user.type(due, '2026-01-10')
     await user.click(save)
     await waitFor(() =>
@@ -681,6 +714,12 @@ describe('whoSees', () => {
 })
 
 describe('formatDay', () => {
+  it('never throws, whatever day a goal came with', () => {
+    for (const day of ['infinity', '-infinity', '20270-03-01', '2027-13-45', '']) {
+      expect(formatDay(day, '2026-06-01')).toBe(day)
+    }
+  })
+
   it('leaves out the year when it is this one', () => {
     expect(formatDay('2026-08-01', '2026-06-01')).toBe('Aug 1')
     expect(formatDay('2027-01-03', '2026-06-01')).toBe('Jan 3, 2027')

@@ -20,8 +20,14 @@ export function formatStep(goal: Pick<SavingsGoal, 'currency'>, value: number): 
     : formatPercent(value)
 }
 
-/** A goal's day, with the year only when it is not this one. */
+/** The last day a goal may be due, ten years from now, as the database has it. */
+export function lastDueDay(today: string): string {
+  return `${Number(today.slice(0, 4)) + 10}${today.slice(4)}`
+}
+
+/** A goal's day, with the year only when it is not this one. A day no calendar has stays as it is. */
 export function formatDay(day: string, today: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day))) return day
   const style = day.slice(0, 4) === today.slice(0, 4) ? 'dayMonth' : 'dayMonthYear'
   return formatDate(day, { timeZone: 'UTC', style })
 }
@@ -34,6 +40,11 @@ export function shareOf(goal: Pick<SavingsGoal, 'tracks'>, person: SavingsPerson
 /** What counts as all of it for everyone together. */
 export function targetOf(goal: Pick<SavingsGoal, 'targetCents'>): number {
   return goal.targetCents ?? 100
+}
+
+/** Everyone together is there, as far as the viewer may know. */
+export function isReached(goal: Pick<SavingsGoal, 'saved' | 'targetCents'>): boolean {
+  return goal.saved !== null && goal.saved >= targetOf(goal)
 }
 
 export type NameOf = (id: string, options?: { lower?: boolean }) => string

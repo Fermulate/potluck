@@ -70,17 +70,8 @@ function ProgressForm({ onOpenChange, groupId, goal, person, onReached }: Progre
     const saved = value
     setBusy(true)
     setError(null)
-    // All the way counts once, when it happens: everyone's target first, then this share.
-    const target = goal.targetCents
-    const together =
-      target !== null &&
-      goal.saved !== null &&
-      goal.saved < target &&
-      goal.saved - previous + saved >= target
-    const reached = together || (previous < share && saved >= share)
-    const message = together
-      ? t('savings.total.reached')
-      : saved >= share
+    const message =
+      saved >= share
         ? doneLine(goal, mine ? null : name)
         : amounts
           ? t('savings.update.saved', {
@@ -89,9 +80,15 @@ function ProgressForm({ onOpenChange, groupId, goal, person, onReached }: Progre
             })
           : t('savings.update.savedPercent', { percent: formatPercent(saved) })
     try {
-      await save({ saved, previous, userId: mine ? undefined : person.userId, message })
+      const { together } = await save({
+        saved,
+        previous,
+        userId: mine ? undefined : person.userId,
+        message,
+      })
       onOpenChange(false)
-      if (reached) onReached()
+      // All the way counts once, when it happens.
+      if (together || (previous < share && saved >= share)) onReached()
     } catch (cause) {
       if (errorCode(cause) === 'savings_visibility_changed') {
         // The line about who sees it updates with the goal; the number waits for another yes.

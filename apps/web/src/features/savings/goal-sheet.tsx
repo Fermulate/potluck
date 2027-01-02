@@ -40,7 +40,13 @@ import { useOnline } from '@/lib/online'
 import { avatarSrc } from '@/lib/queries'
 import { newRequestId } from '@/lib/request-id'
 import { supabase } from '@/lib/supabase'
-import { goalHeadingId, organizerNames, savingsErrorMessage, visibilityLine } from './format'
+import {
+  goalHeadingId,
+  lastDueDay,
+  organizerNames,
+  savingsErrorMessage,
+  visibilityLine,
+} from './format'
 import { useOpenCount, useRefreshSavings } from './use-savings'
 
 interface GoalSheetProps {
@@ -178,13 +184,21 @@ function GoalForm({
           ? t('savings.form.shareMissing')
           : null
   // A goal whose day has passed since can keep it.
-  const duePassed = !!dueOn && dueOn < today && dueOn !== goal?.dueOn
+  const newDue = dueOn !== (goal?.dueOn ?? '') ? dueOn : ''
+  const lastDay = lastDueDay(today)
+  const dueProblem = !newDue
+    ? null
+    : newDue.length > 10 || newDue > lastDay
+      ? t('savings.form.dueTooFar')
+      : newDue < today
+        ? t('savings.form.duePassed')
+        : null
 
   const check = (): Problem | null => {
     if (!forPlan && !name.trim()) return 'name'
     if (amounts && (!target || (split === 'equal' && unshared))) return 'target'
     if (peopleProblem) return 'people'
-    if (!forPlan && duePassed) return 'due'
+    if (!forPlan && dueProblem) return 'due'
     return null
   }
 
@@ -433,11 +447,12 @@ function GoalForm({
                   ? t('savings.form.dueHint')
                   : t('common.optional')
               }
-              error={problem === 'due' && duePassed && t('savings.form.duePassed')}
+              error={problem === 'due' && dueProblem}
             >
               <Input
                 type="date"
                 min={today}
+                max={lastDay}
                 value={dueOn}
                 onChange={(e) => setDueOn(e.target.value)}
               />

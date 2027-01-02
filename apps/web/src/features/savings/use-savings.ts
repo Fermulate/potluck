@@ -11,7 +11,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import { useBatchedInvalidate, useRealtime } from '@/lib/realtime'
 import { supabase } from '@/lib/supabase'
-import { savingsErrorMessage } from './format'
+import { isReached, savingsErrorMessage } from './format'
 
 /** How often organizers refetch goals whose progress is hidden from everyone else. */
 const HIDDEN_REFRESH_MS = 30_000
@@ -62,16 +62,24 @@ export function useRefreshSavings(groupId: string) {
 const PROGRESS_TOAST = 'savings-progress'
 
 /**
- * Saves one person's number and offers to undo it. Throws when it did not save. `goal` is the one
+ * Saves one person's number, says how that went and offers to undo it. Answers whether it got
+ * everyone together to the target. Throws when it did not save. `goal` is the one
  * on screen, so a number (or its undo) never lands where more people can see it than it said.
  */
 export function useSaveProgress(groupId: string, goal: SavingsGoal) {
+  const queryClient = useQueryClient()
   const refresh = useRefreshSavings(groupId)
   return useCallback(
     async (input: { saved: number; previous: number; userId?: string; message: string }) => {
       await setSavingsProgress(supabase, goal, input.saved, input.userId)
       await refresh()
-      toast.success(input.message, {
+      // Whether that got everyone there is for the goal itself to say: a percent goal's average
+      // cannot be worked out from here when other people's numbers are hidden.
+      const after = queryClient
+        .getQueryData<SavingsGoal[]>(savingsKeys.group(groupId))
+        ?.find((g) => g.id === goal.id)
+      const together = !isReached(goal) && !!after && isReached(after)
+      toast.success(together ? t('savings.total.reached') : input.message, {
         id: PROGRESS_TOAST,
         duration: 8000,
         action: {
@@ -86,8 +94,9 @@ export function useSaveProgress(groupId: string, goal: SavingsGoal) {
           },
         },
       })
+      return { together }
     },
-    [goal, refresh],
+    [goal, groupId, queryClient, refresh],
   )
 }
 
