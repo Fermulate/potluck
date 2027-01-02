@@ -2,7 +2,7 @@
 -- visibility combination and through every path, who may write, and what happens when people,
 -- plans and groups come and go.
 begin;
-select plan(152);
+select plan(165);
 
 -- ava owns the group, bo is an admin, cam makes the goal, mia has a share, nik has none, and
 -- lee had a share but left. sam is a seat (not on Potluck yet). zed was never in the group.
@@ -57,8 +57,8 @@ select lives_ok(
 select results_eq(
   $$ select name, tracks, currency, target_cents, split, due_on, people_open, total_open, is_organizer
      from public.group_savings_goals(tests.id('g')) $$,
-  $$ values ('Lake weekend', 'amount', 'USD', 100003::bigint, 'equal', current_date + 40, true, true, true) $$,
-  'it goes by the plan''s title and first possible day, open to everyone by default'
+  $$ values ('Lake weekend', 'amount', 'USD', 100003::bigint, 'equal', null::date, true, true, true) $$,
+  'it goes by the plan''s title, with no day while the plan is a poll, open to everyone by default'
 );
 select is(
   (select sum((p ->> 'share_cents')::int)::int from public.group_savings_goals(tests.id('g')) r, jsonb_array_elements(r.people) p),
@@ -102,7 +102,9 @@ from (values
   ('{"name": "x", "tracks": "amount", "currency": "USD"}', '22023', 'savings_target_required', 'amounts need a target'),
   ('{"name": "x", "tracks": "amount", "currency": "USD", "target_cents": -5}', '22023', 'savings_target_required', 'a target is more than nothing'),
   ('{"name": "x", "tracks": "amount", "currency": "dollars", "target_cents": 5}', '22023', 'invalid_currency', 'amounts need a currency'),
-  ('{"name": "x", "tracks": "percent", "people": []}', '22023', 'splits_required', 'somebody has to be in it')
+  ('{"name": "x", "tracks": "percent", "people": []}', '22023', 'splits_required', 'somebody has to be in it'),
+  (jsonb_build_object('name', repeat('x', 61), 'tracks', 'percent'), '22023', 'savings_name_too_long', 'a typed name stops at 60 characters'),
+  ('{"name": "x", "tracks": "percent", "due_on": "2020-01-01"}', '22023', 'savings_day_passed', 'a day to be ready by is still to come')
 ) as x (payload, state, code, why);
 select throws_ok(
   $$ select public.create_savings_goal(jsonb_build_object('group_id', tests.id('g'), 'name', 'x', 'tracks', 'amount',
@@ -110,6 +112,18 @@ select throws_ok(
       jsonb_build_object('user_id', tests.uid('cam'), 'share_cents', 400),
       jsonb_build_object('user_id', tests.uid('mia'), 'share_cents', 500)))) $$,
   '22023', 'splits_sum_mismatch', 'exact shares add up to the target'
+);
+select throws_ok(
+  $$ select public.create_savings_goal(jsonb_build_object('group_id', tests.id('g'), 'name', 'x', 'tracks', 'amount',
+    'currency', 'USD', 'target_cents', 2, 'people', tests.people('cam', 'mia', 'ava'))) $$,
+  '22023', 'savings_share_missing', 'a target too small to share leaves nobody done at zero'
+);
+select throws_ok(
+  $$ select public.create_savings_goal(jsonb_build_object('group_id', tests.id('g'), 'name', 'x', 'tracks', 'amount',
+    'currency', 'USD', 'target_cents', 1000, 'split', 'exact', 'people', jsonb_build_array(
+      jsonb_build_object('user_id', tests.uid('cam'), 'share_cents', 1000),
+      jsonb_build_object('user_id', tests.uid('mia'), 'share_cents', 0)))) $$,
+  '22023', 'savings_share_missing', 'nor does an exact share of nothing'
 );
 select throws_ok(
   $$ select public.create_savings_goal(jsonb_build_object('group_id', tests.id('g'), 'name', 'x', 'tracks', 'percent',
@@ -387,10 +401,35 @@ select lives_ok(
 );
 reset role;
 select is(tests.sees_as('cam'), 'total=37865 cam=9973 mia=24683 sam=3209', 'whoever was taken out is gone, number included');
+select results_eq(
+  $$ select user_id, data from public.notifications where type = 'savings.removed' $$,
+  $$ values (tests.uid('ava'), jsonb_build_object('goal_id', tests.id('goal'), 'group_id', tests.id('g'), 'event_id', tests.id('ev'),
+       'name', 'Lake weekend', 'actor_id', tests.uid('cam'))) $$,
+  'and is told, without the number'
+);
 select tests.login('cam');
 select lives_ok(
   $$ select public.update_savings_goal(tests.id('percent'), jsonb_build_object('name', 'Sofa', 'people', tests.people('cam', 'mia'),
     'due_on', null, 'people_open', true, 'total_open', true)) $$, 'a percent goal changes the same way');
+reset role;
+select is(
+  (select count(*)::int from public.notifications where type = 'savings.removed' and data ->> 'goal_id' = tests.id('percent')::text),
+  0, 'someone who had entered nothing is not bothered when taken out'
+);
+-- A day that has passed since, and a name as long as a plan's title, do not get in the way of an edit.
+update public.savings_goals set due_on = '2020-01-01', name = repeat('Sofa ', 20) || 'x' where id = tests.id('percent');
+select tests.login('cam');
+select lives_ok(
+  $$ select public.update_savings_goal(tests.id('percent'), jsonb_build_object('name', repeat('Sofa ', 20) || 'x', 'people', tests.people('cam', 'mia'),
+    'due_on', '2020-01-01')) $$, 'a goal whose day has passed can still be changed');
+select throws_ok(
+  $$ select public.update_savings_goal(tests.id('percent'), jsonb_build_object('name', 'Sofa', 'people', tests.people('cam', 'mia'), 'due_on', '2020-01-02')) $$,
+  '22023', 'savings_day_passed', 'but not to another day that has');
+select throws_ok(
+  $$ select public.update_savings_goal(tests.id('percent'), jsonb_build_object('name', repeat('Sofa ', 20) || 'y', 'people', tests.people('cam', 'mia'), 'due_on', '2020-01-01')) $$,
+  '22023', 'savings_name_too_long', 'or to another name that is too long');
+select lives_ok(
+  $$ select public.update_savings_goal(tests.id('percent'), jsonb_build_object('name', 'Sofa', 'people', tests.people('cam', 'mia'), 'due_on', null)) $$, 'and both can be put right');
 select results_eq(
   $$ select name, due_on, saved from public.group_savings_goals(tests.id('g')) where id = tests.id('percent') $$,
   $$ values ('Sofa', null::date, 20::bigint) $$, 'its overall number is the average'
@@ -398,9 +437,11 @@ select results_eq(
 
 -- The plan ----------------------------------------------------------------------
 
-select is((select due_on from public.group_savings_goals(tests.id('g')) where id = tests.id('goal')), current_date + 40, 'a poll counts down to its first day');
+select is((select due_on from public.group_savings_goals(tests.id('g')) where id = tests.id('goal')), null, 'a poll has no day to count down to');
 select lives_ok($$ select public.schedule_event(tests.id('ev'), (current_date + 42 + time '10:00') at time zone 'UTC') $$, 'the plan gets its time');
 select is((select due_on from public.group_savings_goals(tests.id('g')) where id = tests.id('goal')), current_date + 42, 'then the goal follows the plan''s day');
+select lives_ok($$ update public.events set title = 'Lake week' where id = tests.id('ev') $$, 'the plan gets a new title');
+select is((select name from public.group_savings_goals(tests.id('g')) where id = tests.id('goal')), 'Lake week', 'and the goal with it');
 select lives_ok($$ select public.cancel_event(tests.id('ev')) $$, 'the plan is called off');
 select results_eq(
   $$ select event_id, due_on, saved from public.group_savings_goals(tests.id('g')) where id = tests.id('goal') $$,
@@ -409,7 +450,7 @@ select results_eq(
 select lives_ok($$ delete from public.events where id = tests.id('ev') $$, 'the plan is deleted');
 select results_eq(
   $$ select event_id, name, saved from public.group_savings_goals(tests.id('g')) where id = tests.id('goal') $$,
-  $$ values (null::uuid, 'Lake weekend', 37865::bigint) $$, 'the goal stays with the group, numbers and name included'
+  $$ values (null::uuid, 'Lake week', 37865::bigint) $$, 'the goal stays with the group, numbers and name included'
 );
 reset role;
 
@@ -426,9 +467,19 @@ select lives_ok($$ select public.set_savings_progress(tests.id('goal'), 20000, f
 select tests.login('ava');
 select throws_ok($$ select public.set_savings_progress(tests.id('goal'), 1, false, false, tests.uid('sami')) $$,
   '42501', 'not_allowed', 'organizers no longer can');
+reset role;
+-- mia owes bo, so closing her account keeps her in the group: no member.left reaches open screens.
+insert into public.settlements (group_id, from_user, to_user, amount_cents, currency, created_by)
+values (tests.id('g'), tests.uid('bo'), tests.uid('mia'), 1000, 'USD', tests.uid('bo'));
+update public.savings_goals set people_open = (id = tests.id('percent')), updated_at = '2026-01-01' where group_id = tests.id('g');
 select tests.login('mia');
 select lives_ok($$ select public.delete_my_account() $$, 'mia closes her account');
 reset role;
+select results_eq(
+  $$ select id = tests.id('percent'), updated_at > '2026-01-01' from public.savings_goals where group_id = tests.id('g') order by 1 $$,
+  $$ values (false, false), (true, true) $$, 'open screens hear that an open goal changed, and nothing about a hidden one'
+);
+delete from public.settlements where group_id = tests.id('g');
 select is(tests.sees_as('ava'), 'total=29973 cam=9973', 'her number goes with it');
 
 select tests.login('cam');

@@ -581,6 +581,36 @@ $$;
 ALTER FUNCTION "private"."check_request"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "private"."check_savings_day"("due_on" "date") RETURNS "void"
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  if due_on < private.local_today(auth.uid()) then
+    raise exception using message = 'savings_day_passed', detail = 'That day has already passed', errcode = '22023';
+  end if;
+end;
+$$;
+
+
+ALTER FUNCTION "private"."check_savings_day"("due_on" "date") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "private"."check_savings_name"("name" "text") RETURNS "void"
+    LANGUAGE "plpgsql" IMMUTABLE
+    SET "search_path" TO ''
+    AS $$
+begin
+  if char_length(name) > 60 then
+    raise exception using message = 'savings_name_too_long', detail = 'Goal names have at most 60 characters', errcode = '22023';
+  end if;
+end;
+$$;
+
+
+ALTER FUNCTION "private"."check_savings_name"("name" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "private"."claim_placeholder"("ph" "uuid", "acct" "uuid", "announce" boolean DEFAULT false) RETURNS "uuid"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -1965,7 +1995,13 @@ CREATE OR REPLACE FUNCTION "private"."forget_savings_progress"() RETURNS "trigge
     AS $$
 begin
   if tg_table_name = 'profiles' then
-    delete from public.savings_goal_people p where p.user_id = new.id;
+    with gone as (
+      delete from public.savings_goal_people p where p.user_id = new.id returning p.goal_id
+    )
+    update public.savings_goals g
+    set updated_at = clock_timestamp()
+    from gone
+    where g.id = gone.goal_id and (g.people_open or g.total_open);
   else
     delete from public.savings_goal_people p
     using public.savings_goals g
@@ -4256,6 +4292,22 @@ $$;
 ALTER FUNCTION "private"."release_held_invites"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "private"."rename_plan_savings"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  update public.savings_goals g
+  set name = btrim(new.title), updated_at = clock_timestamp()
+  where g.event_id = new.id;
+  return null;
+end;
+$$;
+
+
+ALTER FUNCTION "private"."rename_plan_savings"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "private"."require_can_add_people"("gid" "uuid") RETURNS "public"."group_role"
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
     SET "search_path" TO ''
@@ -4950,7 +5002,7 @@ $_$;
 ALTER FUNCTION "private"."save_expense"("eid" "uuid", "payload" "jsonb") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "private"."save_savings_people"("goal" "public"."savings_goals", "people" "jsonb") RETURNS "void"
+CREATE OR REPLACE FUNCTION "private"."save_savings_people"("goal" "public"."savings_goals", "people" "jsonb") RETURNS "uuid"[]
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
@@ -4958,6 +5010,7 @@ CREATE OR REPLACE FUNCTION "private"."save_savings_people"("goal" "public"."savi
 declare
   uids uuid[];
   shares bigint[];
+  lost uuid[];
 begin
   -- Percent goals have no shares, so an even split of nothing checks the list the same way.
   select array_agg(s.user_id), array_agg(case when goal.tracks = 'amount' then s.share_cents end)
@@ -4982,11 +5035,24 @@ begin
       errcode = '23514';
   end if;
 
-  delete from public.savings_goal_people p
-  where p.goal_id = goal.id and p.user_id <> all (uids);
+  -- A share of nothing would be done before it starts.
+  if 1 > any (shares) then
+    raise exception using
+      message = 'savings_share_missing',
+      detail = 'Everyone in the goal needs a share',
+      errcode = '22023';
+  end if;
+
+  with gone as (
+    delete from public.savings_goal_people p
+    where p.goal_id = goal.id and p.user_id <> all (uids)
+    returning p.user_id, p.saved
+  )
+  select coalesce(array_agg(g.user_id) filter (where g.saved > 0), '{}') into lost from gone g;
   insert into public.savings_goal_people (goal_id, user_id, share_cents)
   select goal.id, x.u, x.s from unnest(uids, shares) as x (u, s)
   on conflict (goal_id, user_id) do update set share_cents = excluded.share_cents;
+  return lost;
 end;
 $$;
 
@@ -5001,15 +5067,15 @@ CREATE OR REPLACE FUNCTION "private"."savings_goal_rows"("gid" "uuid", "viewer" 
   select
     g.id,
     g.event_id,
-    coalesce(ev.title, g.name),
+    g.name,
     g.tracks,
     g.currency::text,
     g.target_cents,
     g.split,
+    -- A plan's goal counts down to the plan, once it has a time: a poll's days are only options.
     case
       when ev.id is null then g.due_on
-      when ev.status <> 'cancelled' then
-        coalesce((ev.starts_at at time zone ev.timezone)::date, ev.window_start)
+      when ev.status <> 'cancelled' then (ev.starts_at at time zone ev.timezone)::date
     end,
     g.people_open,
     g.total_open,
@@ -5083,7 +5149,7 @@ begin
     when data_exception then
       raise exception using message = 'invalid_savings_goal', detail = 'The goal is not valid', errcode = '22023';
   end;
-  if split not in ('equal', 'exact') or char_length(name) > 120 then
+  if split not in ('equal', 'exact') then
     raise exception using message = 'invalid_savings_goal', detail = 'The goal is not valid', errcode = '22023';
   end if;
   return next;
@@ -6984,7 +7050,11 @@ begin
   if goal.tracks is null or goal.tracks not in ('amount', 'percent') then
     raise exception using message = 'invalid_savings_goal', detail = 'Pick how the goal is tracked', errcode = '22023';
   end if;
-  goal.name := coalesce(settings.name, btrim(plan.title));
+  goal.name := coalesce(btrim(plan.title), settings.name);
+  if plan.id is null then
+    perform private.check_savings_name(settings.name);
+    perform private.check_savings_day(settings.due_on);
+  end if;
   if goal.name is null then
     raise exception using message = 'savings_name_required', detail = 'Give the goal a name', errcode = '22023';
   end if;
@@ -7018,7 +7088,8 @@ begin
   perform private.notify(
     array(select p.user_id from public.savings_goal_people p where p.goal_id = goal.id),
     'savings.created',
-    jsonb_build_object('goal_id', goal.id, 'group_id', gid, 'event_id', goal.event_id, 'name', goal.name),
+    jsonb_build_object('goal_id', goal.id, 'group_id', gid, 'event_id', goal.event_id,
+      'name', goal.name, 'tracks', goal.tracks),
     uid
   );
   return goal.id;
@@ -11358,31 +11429,50 @@ declare
   settings record;
   was_people boolean := goal.people_open;
   was_total boolean := goal.total_open;
+  lost uuid[];
   facts jsonb;
 begin
   select * into settings from private.savings_settings(payload);
   if goal.tracks = 'amount' then
     goal.target_cents := private.savings_target(settings.target_cents);
   end if;
+  if goal.event_id is null then
+    if settings.name is not null and settings.name <> goal.name then
+      perform private.check_savings_name(settings.name);
+      goal.name := settings.name;
+    end if;
+    if settings.due_on is distinct from goal.due_on then
+      perform private.check_savings_day(settings.due_on);
+      goal.due_on := settings.due_on;
+    end if;
+  end if;
 
   update public.savings_goals g
-  set name = coalesce(settings.name, g.name),
+  set name = goal.name,
       target_cents = goal.target_cents,
       split = settings.split,
-      due_on = case when g.event_id is null then settings.due_on end,
+      due_on = goal.due_on,
       people_open = settings.people_open,
       total_open = settings.total_open,
       updated_at = clock_timestamp()
   where g.id = goal.id
   returning * into goal;
-  perform private.save_savings_people(goal, payload -> 'people');
+  lost := private.save_savings_people(goal, payload -> 'people');
+  facts := jsonb_build_object('name', goal.name, 'event_id', goal.event_id);
+
+  -- Their number went with them, so they hear about it. Someone who had entered none lost nothing.
+  perform private.notify(
+    lost,
+    'savings.removed',
+    facts || jsonb_build_object('goal_id', goal.id, 'group_id', goal.group_id),
+    auth.uid()
+  );
 
   if goal.people_open = was_people and goal.total_open = was_total then
     return;
   end if;
 
-  facts := jsonb_build_object(
-    'name', goal.name, 'event_id', goal.event_id,
+  facts := facts || jsonb_build_object(
     'people_open', goal.people_open, 'total_open', goal.total_open
   );
   perform private.log_activity(goal.group_id, auth.uid(), 'savings.visibility_changed', goal.id, facts);
@@ -13246,6 +13336,10 @@ CREATE OR REPLACE TRIGGER "events_notify_created" AFTER INSERT ON "public"."even
 
 
 
+CREATE OR REPLACE TRIGGER "events_rename_savings" AFTER UPDATE OF "title" ON "public"."events" FOR EACH ROW WHEN (("old"."title" IS DISTINCT FROM "new"."title")) EXECUTE FUNCTION "private"."rename_plan_savings"();
+
+
+
 CREATE OR REPLACE TRIGGER "events_require_open_group" BEFORE INSERT OR UPDATE ON "public"."events" FOR EACH ROW EXECUTE FUNCTION "private"."guard_open_group_write"();
 
 
@@ -14525,6 +14619,14 @@ GRANT ALL ON FUNCTION "private"."check_request"() TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "private"."check_savings_day"("due_on" "date") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "private"."check_savings_name"("name" "text") FROM PUBLIC;
+
+
+
 REVOKE ALL ON FUNCTION "private"."claim_placeholder"("ph" "uuid", "acct" "uuid", "announce" boolean) FROM PUBLIC;
 
 
@@ -15033,6 +15135,10 @@ REVOKE ALL ON FUNCTION "private"."referenced_in_group"("gid" "uuid", "uid" "uuid
 
 
 REVOKE ALL ON FUNCTION "private"."release_held_invites"() FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "private"."rename_plan_savings"() FROM PUBLIC;
 
 
 
