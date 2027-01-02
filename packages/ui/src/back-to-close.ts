@@ -6,7 +6,8 @@ import { useEffect, useEffectEvent } from 'react'
  *
  * Each open layer has one extra history entry with the page's own address. Going back lands on
  * the entry below, which closes the top layer. A layer that closes any other way steps back off
- * its entry, so the history is left as it was found.
+ * its entry, so the history is left as it was found. What remains is a dead entry ahead, which the
+ * browser's forward button can still reach: landing on one steps straight back off it.
  *
  * The router never hears about these entries: they are written with the native `pushState` (the
  * router wraps the one on `window.history`) and their `popstate` stops here. Before the router
@@ -31,11 +32,12 @@ interface Entry {
 
 /** Open layers, the top one last. */
 const open: Layer[] = []
-/** The entry last known to be current; no page while the router has written one since. */
+/** The entry last known to be current: the page on screen and its open layers. */
 let at: Entry = { page: '', depth: 0 }
 let listening = false
 let timer: ReturnType<typeof setTimeout> | undefined
-let traversal: { done: Promise<void>; land: () => void } | null = null
+/** A step back of our own on its way, and the page it was taken from. */
+let traversal: { done: Promise<void>; land: () => void; from: string } | null = null
 
 function currentEntry(): Entry {
   const state = window.history.state as Record<string, unknown> | null
@@ -47,14 +49,24 @@ function onPopState(event: PopStateEvent) {
   const from = at
   at = currentEntry()
   if (traversal) {
-    event.stopImmediatePropagation()
+    // Back on the page on screen there is nothing to tell. Anywhere else the router has to follow.
+    if (at.page === traversal.from) event.stopImmediatePropagation()
     traversal.land()
     return
   }
-  // Another page: the router's business.
-  if (at.page !== from.page) return
+  // Another page is the router's business, except a dead entry, left ahead by a sheet or a form
+  // that is gone: off it again before anyone sees it.
+  if (at.page !== from.page) {
+    if (at.depth === 0) return
+    event.stopImmediatePropagation()
+    void stepBack(at.depth, from.page)
+    return
+  }
   event.stopImmediatePropagation()
-  if (at.depth >= from.depth) return
+  if (at.depth >= from.depth) {
+    schedule()
+    return
+  }
   if (open.length > at.depth) {
     for (const layer of open.slice(at.depth).reverse()) layer.close()
     // A layer may stay (a dialog that is saving, a form that asks first): it gets its entry back.
@@ -73,8 +85,8 @@ function listen() {
   window.addEventListener('popstate', onPopState, true)
 }
 
-/** Steps back over `count` entries and resolves once there. */
-function stepBack(count: number): Promise<void> {
+/** Steps back over `count` entries, from the page `from` is the key of, and resolves once there. */
+function stepBack(count: number, from = at.page): Promise<void> {
   let land = () => {}
   const done = new Promise<void>((resolve) => {
     const giveUp = setTimeout(() => land(), LANDING_MS)
@@ -85,7 +97,7 @@ function stepBack(count: number): Promise<void> {
       resolve()
     }
   })
-  traversal = { done, land }
+  traversal = { done, land, from }
   window.history.go(-count)
   return done
 }
@@ -119,6 +131,11 @@ export function watchBackEntries() {
   schedule()
 }
 
+/** Tells this module the router has just written a page entry, by its key. */
+export function pageChanged(key: string) {
+  at = { page: key, depth: 0 }
+}
+
 /**
  * Steps off the entries of open layers, for code about to navigate. Layers still open afterwards
  * get theirs back on the new entry.
@@ -127,11 +144,8 @@ export async function leaveBackEntries(): Promise<void> {
   if (typeof window === 'undefined' || !listening) return
   clearTimeout(timer)
   if (traversal) await traversal.done
-  const { depth } = currentEntry()
-  if (depth > 0) await stepBack(depth)
-  // The caller is about to write an entry this has no part in: whatever it is, going back from it
-  // is not going back within a page.
-  at = { page: '', depth: 0 }
+  at = currentEntry()
+  if (at.depth > 0) await stepBack(at.depth)
   if (open.length > 0) schedule(50)
 }
 

@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { leaveBackEntries } from './back-to-close'
+import { leaveBackEntries, pageChanged } from './back-to-close'
 import { Sheet, SheetContent } from './sheet'
 
 const settled = () => new Promise((resolve) => setTimeout(resolve, 30))
@@ -12,9 +12,17 @@ const depth = () => (window.history.state as { potluckLayer?: number } | null)?.
 const routerSaw = vi.fn()
 let pages = 0
 
-async function goTo(path: string) {
+async function goTo(path: string, replace = false) {
   await leaveBackEntries()
-  window.history.pushState({ __TSR_key: `page-${++pages}` }, '', path)
+  const key = `page-${++pages}`
+  window.history[replace ? 'replaceState' : 'pushState']({ __TSR_key: key }, '', path)
+  pageChanged(key)
+}
+
+async function goForward() {
+  window.history.forward()
+  await settled()
+  await settled()
 }
 
 async function goBack() {
@@ -121,6 +129,46 @@ describe('going back with something open', () => {
     await goTo('/linked')
     await goBack()
     expect(window.location.pathname).toBe('/page')
+    expect(routerSaw).toHaveBeenCalledOnce()
+  })
+
+  it('steps off a dead entry reached with forward, so the next back is one page', async () => {
+    render(<Nested />)
+    await openSheet('first')
+    await goBack()
+    await gone('First')
+    await goForward()
+    expect(depth()).toBe(0)
+    expect(routerSaw).not.toHaveBeenCalled()
+    await goBack()
+    expect(window.location.pathname).toBe('/before')
+  })
+
+  it('does not bring back a form that saved and was replaced', async () => {
+    const { unmount } = render(<Nested />)
+    await openSheet('first')
+    // Saving leaves the form for another page, in its place.
+    await goTo('/saved', true)
+    unmount()
+    await settled()
+    await goForward()
+    expect(window.location.pathname).toBe('/saved')
+    expect(routerSaw).not.toHaveBeenCalled()
+  })
+
+  it('tells the router when a dead entry is reached from another page', async () => {
+    const { unmount } = render(<Nested />)
+    await openSheet('first')
+    await goTo('/saved', true)
+    unmount()
+    await settled()
+    await goBack()
+    expect(window.location.pathname).toBe('/before')
+    routerSaw.mockClear()
+    window.history.go(2)
+    await settled()
+    await settled()
+    expect(window.location.pathname).toBe('/saved')
     expect(routerSaw).toHaveBeenCalledOnce()
   })
 
