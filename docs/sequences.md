@@ -664,7 +664,7 @@ sequenceDiagram
   DB->>DB: manageable_event: owner, admin or creator
   DB->>DB: status polling or scheduled (reschedule)
   DB->>DB: update events: scheduled, starts_at,<br/>ends_at = starts_at + duration, reminder_sent_at = null
-  DB->>DB: first time only: event_rsvps, the caller is going<br/>(unless they replied, or replies are closed)
+  DB->>DB: first time only: event_rsvps, the caller is going<br/>(unless they replied), also after the RSVP deadline
   DB->>DB: trigger: activity event.scheduled
   DB->>DB: trigger: notifications event.scheduled to members
   DB->>E: notify (push)

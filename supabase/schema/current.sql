@@ -2439,7 +2439,11 @@ begin
 
   perform private.require_group_open(gid);
 
-  if deadline is not null and deadline <= now() then
+  if deadline is not null and deadline <= now() and not (
+    tg_op = 'INSERT'
+    and row ->> 'user_id' = auth.uid()::text
+    and row ->> 'event_id' = coalesce(current_setting('potluck.locking_in', true), '')
+  ) then
     raise exception using message = 'rsvp_closed', detail = 'RSVPs for this plan are closed', errcode = '23514';
   end if;
   return coalesce(new, old);
@@ -9864,10 +9868,12 @@ begin
   where e.id = ev.id
   returning * into ev;
 
-  if was = 'polling' and private.rsvp_open(ev.id) then
+  if was = 'polling' then
+    perform set_config('potluck.locking_in', ev.id::text, true);
     insert into public.event_rsvps (event_id, user_id, status)
     values (ev.id, (select auth.uid()), 'going')
     on conflict (event_id, user_id) do nothing;
+    perform set_config('potluck.locking_in', '', true);
   end if;
 
   return ev;

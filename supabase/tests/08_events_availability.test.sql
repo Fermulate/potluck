@@ -1,7 +1,7 @@
 -- Events RLS, set_availability, request_availability, best_slots,
 -- create_event, schedule_event, cancel_event, RSVPs, my_timeline.
 begin;
-select plan(77);
+select plan(88);
 
 select tests.create_user('owner');
 select tests.create_user('admin');
@@ -427,6 +427,56 @@ select is(
   'their own earlier reply is left alone'
 );
 
+-- Locking in after the RSVP deadline still answers for whoever does it, and only for them.
+select tests.login('m1');
+insert into public.events (group_id, title)
+values (tests.id('g'), 'Late'), (tests.id('g'), 'Late, replied'), (tests.id('g'), 'Late, open');
+select tests.remember('late', (select id from public.events where title = 'Late'));
+select tests.remember('late_replied', (select id from public.events where title = 'Late, replied'));
+select tests.remember('late_open', (select id from public.events where title = 'Late, open'));
+insert into public.event_rsvps (event_id, status) values (tests.id('late_replied'), 'declined');
+reset role;
+update public.events set rsvp_deadline = now() - interval '1 hour'
+where id in (tests.id('late'), tests.id('late_replied'), tests.id('late_open'));
+
+select tests.login('m1');
+select throws_ok(
+  $$ insert into public.event_rsvps (event_id, status) values (tests.id('late'), 'going') $$,
+  '23514', 'rsvp_closed', 'the organizer cannot reply directly after the deadline'
+);
+select lives_ok($$ select schedule_event(tests.id('late'), pg_temp.at(1, '10:00')) $$, 'but can lock it in');
+select is(
+  (select array_agg((r.user_id, r.status)::text) from public.event_rsvps r where r.event_id = tests.id('late')),
+  array[(tests.uid('m1'), 'going'::public.rsvp_status)::text],
+  'which marks them, and nobody else, as going'
+);
+select throws_ok(
+  $$ update public.event_rsvps set status = 'maybe' where event_id = tests.id('late') and user_id = tests.uid('m1') $$,
+  '23514', 'rsvp_closed', 'that reply cannot be changed afterwards'
+);
+select throws_ok(
+  $$ insert into public.event_rsvps (event_id, status) values (tests.id('late_open'), 'going') $$,
+  '23514', 'rsvp_closed', 'and locking in one plan opens no other'
+);
+select set_config('potluck.locking_in', tests.id('late_open')::text, true);
+select throws_ok(
+  $$ insert into public.event_rsvps (event_id, status) values (tests.id('late_open'), 'going') $$,
+  '42501', null, 'the policy refuses a direct reply even with the setting in place'
+);
+select set_config('potluck.locking_in', '', true);
+select lives_ok($$ select schedule_event(tests.id('late_replied'), pg_temp.at(1, '10:00')) $$, 'a plan they declined locks in too');
+select is(
+  (select r.status from public.event_rsvps r where r.event_id = tests.id('late_replied') and r.user_id = tests.uid('m1')),
+  'declined'::public.rsvp_status,
+  'and the reply they gave before the deadline stands'
+);
+select tests.login('m2');
+select throws_ok(
+  $$ insert into public.event_rsvps (event_id, status) values (tests.id('late'), 'going') $$,
+  '23514', 'rsvp_closed', 'everyone else stays bound by the deadline'
+);
+reset role;
+
 -- Archived groups take no new plans and no edits.
 update public.groups set archived_at = now() where id = tests.id('g');
 select tests.login('m1');
@@ -434,6 +484,16 @@ select throws_ok($$ select create_event(pg_temp.plan('Too late')) $$, '23514', '
 select throws_ok(
   $$ update public.events set title = 'Too late' where id = tests.id('poll') $$,
   '23514', 'group_archived', 'and no edits to the ones it has'
+);
+select throws_ok(
+  $$ select schedule_event(tests.id('late_open'), pg_temp.at(1, '10:00')) $$,
+  '23514', 'group_archived', 'nor can a time be locked in'
+);
+reset role;
+select is(
+  (select count(*)::int from public.event_rsvps r where r.event_id = tests.id('late_open')),
+  0,
+  'so nobody is marked as going there'
 );
 
 select * from finish();
