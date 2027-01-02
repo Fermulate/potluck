@@ -108,6 +108,11 @@ export const notifications = {
       created: {
         title: 'A ahorrar',
         body: '{actor} puso una meta para {goal}, y tienes una parte',
+        bodyIn: '{actor} puso una meta para {goal}, y participas',
+      },
+      removed: {
+        title: 'Ya no participas en {goal}',
+        body: '{actor} te quitó de esta meta de ahorro. Lo que anotaste se ha borrado.',
       },
       visibility_changed: { title: 'Más gente puede ver el progreso de {goal}' },
     },
@@ -254,7 +259,7 @@ export const settings = {
       },
       plans: {
         label: 'Planes',
-        hint: 'Planes nuevos, horarios cerrados, cancelaciones y solicitudes de disponibilidad.',
+        hint: 'Planes nuevos, horarios cerrados, cancelaciones, solicitudes de disponibilidad y metas de ahorro.',
         about: 'planes',
       },
       reminders: {
