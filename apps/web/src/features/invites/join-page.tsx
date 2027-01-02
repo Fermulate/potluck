@@ -18,6 +18,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { motion } from 'motion/react'
 import { useState, type ReactNode } from 'react'
 import { GroupCover, GroupTile } from '@/features/groups/group-bits'
+import { rememberInvite } from './invite-memory'
 import { Wordmark } from '@/features/shell/brand'
 import { needsOnboarding, signOut, useSession } from '@/lib/auth'
 import { errorMessage, isNotFoundError } from '@/lib/errors'
@@ -269,7 +270,7 @@ export function JoinPage({ code }: { code: string }) {
         ) : (
           <>
             <Button asChild size="lg" block>
-              <Link to="/sign-up" search={{ redirect: here }}>
+              <Link to="/sign-up" search={{ redirect: here }} onClick={() => rememberInvite(code)}>
                 {seat ? t('people.claim.signUp') : t('invites.join.signUpToJoin')}
               </Link>
             </Button>

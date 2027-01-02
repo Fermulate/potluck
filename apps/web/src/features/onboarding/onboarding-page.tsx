@@ -15,6 +15,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { Link2, Plus } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { AvatarPicker } from '@/features/me/avatar-picker'
+import { takeInvite } from '@/features/invites/invite-memory'
 import { inviteCodeFrom, inviteCodeFromPaste } from '@/features/invites/join-notice'
 import { CurrencyField, TimezoneField } from '@/features/me/profile-fields'
 import { Wordmark } from '@/features/shell/brand'
@@ -155,7 +156,8 @@ export function OnboardingPage({ userId, redirect }: { userId: string; redirect:
     if (error) throw error
     if (goingSomewhere) {
       const code = inviteCodeFrom(redirect)
-      const groupId = code ? await joinFromInvite(code) : null
+      // The address alone is no proof that they saw the invite: anyone can write a sign-up link.
+      const groupId = code && takeInvite(code) ? await joinFromInvite(code) : null
       if (groupId) {
         await navigate({ to: '/groups/$groupId', params: { groupId }, replace: true })
       } else {
