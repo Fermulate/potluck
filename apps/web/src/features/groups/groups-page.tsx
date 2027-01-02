@@ -13,7 +13,8 @@ import { Link } from '@tanstack/react-router'
 import { ChartColumn, ChevronDown, Plus, Search, UsersRound } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useState } from 'react'
-import { errorMessage } from '@/lib/errors'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 import { CreateGroupSheet } from './create-group-sheet'
 import { GroupCover, GroupTile, ViewerBalance } from './group-bits'
 import { tripDatesLabel } from './group-format'
@@ -121,7 +122,9 @@ export function GroupsPage({
   createOpen: boolean
   onCreateOpenChange: (open: boolean) => void
 }) {
-  const { data, isPending, error, refetch } = useMyGroups()
+  const groups = useMyGroups()
+  const { data, isPending } = groups
+  const problem = loadProblem(groups)
   const [showArchived, setShowArchived] = useState(false)
   useAllGroupsRealtime()
 
@@ -176,18 +179,10 @@ export function GroupsPage({
         <h2 id="groups-yours" className="sr-only">
           {t('groups.yours')}
         </h2>
-        {isPending ? (
+        {problem ? (
+          <LoadProblem query={problem} />
+        ) : isPending ? (
           <GroupsSkeleton />
-        ) : error ? (
-          <EmptyState
-            title={t('groups.loadError')}
-            description={errorMessage(error)}
-            action={
-              <Button variant="secondary" onClick={() => void refetch()}>
-                {t('common.retry')}
-              </Button>
-            }
-          />
         ) : active.length === 0 ? (
           <EmptyState
             illustration="🍽️"

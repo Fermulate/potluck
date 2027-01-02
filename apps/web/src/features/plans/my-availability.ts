@@ -167,15 +167,16 @@ class MyTimes {
   private writeCache(value: Times) {
     this.queryClient.setQueryData<PlanAvailabilityRow[]>(
       plansKeys.availability(this.eventId),
-      (rows) => [
-        ...(rows ?? []).filter((r) => r.user_id !== this.userId),
-        ...[...value].map(([slot, level]) => ({
-          event_id: this.eventId,
-          user_id: this.userId,
-          slot_start: slot,
-          level,
-        })),
-      ],
+      (rows) =>
+        rows && [
+          ...rows.filter((r) => r.user_id !== this.userId),
+          ...[...value].map(([slot, level]) => ({
+            event_id: this.eventId,
+            user_id: this.userId,
+            slot_start: slot,
+            level,
+          })),
+        ],
     )
   }
 

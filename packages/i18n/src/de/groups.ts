@@ -8,7 +8,6 @@ export const groups = {
   yours: 'Deine Gruppen',
   showArchived: 'Archivierte zeigen ({count})',
   hideArchived: 'Archivierte ausblenden',
-  loadError: 'Deine Gruppen wurden nicht geladen.',
   colors: {
     tomato: 'Tomate',
     saffron: 'Safran',

@@ -279,6 +279,25 @@ describe('useMyAvailability', () => {
       expect(cached()).toEqual([slotA, slotB])
     })
 
+    it('leaves the next visit to load everyone when the plan is no longer cached', async () => {
+      const queryKey = plansKeys.availability(EVENT)
+      client.removeQueries({ queryKey })
+      await comeBack()
+      calls[0]!.deferred.resolve()
+      await flush()
+      const everyone: PlanAvailabilityRow[] = [
+        { event_id: EVENT, user_id: 'ben', slot_start: slotA, level: 'yes' },
+        { event_id: EVENT, user_id: 'me', slot_start: slotA, level: 'yes' },
+      ]
+      const visit = client.fetchQuery({
+        queryKey,
+        queryFn: async () => everyone,
+        staleTime: 30_000,
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(await visit).toEqual(everyone)
+    })
+
     it('never sends them for somebody else who signs in', async () => {
       signedIn = 'ben'
       await comeBack()

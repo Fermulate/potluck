@@ -5,7 +5,6 @@ export const groups = {
   yours: 'Your groups',
   showArchived: 'Show archived ({count})',
   hideArchived: 'Hide archived',
-  loadError: 'Your groups did not load.',
   colors: {
     tomato: 'Tomato',
     saffron: 'Saffron',

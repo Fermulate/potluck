@@ -157,6 +157,7 @@ export function PlanForm({ groups, groupId, onGroupChange, timeZone, viewerId }:
   const navigate = useNavigate()
   const [today] = useState(() => dayKey(Date.now(), timeZone))
   const members = useQuery(planQueries.members(supabase, groupId))
+  const membersProblem = loadProblem(members)
 
   const [title, setTitle] = useState('')
   const [emoji, setEmoji] = useState(EMOJIS[0]!)
@@ -197,7 +198,7 @@ export function PlanForm({ groups, groupId, onGroupChange, timeZone, viewerId }:
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!members.isSuccess) return
+    if (!members.data) return
     const parsed = eventCreateSchema.safeParse({
       group_id: groupId,
       title,
@@ -449,12 +450,10 @@ export function PlanForm({ groups, groupId, onGroupChange, timeZone, viewerId }:
         <p className="-mt-1 text-sm text-mute">
           {t('events.create.whoLabel')} {t('events.create.whoHint')}
         </p>
-        {members.isPending ? (
+        {membersProblem ? (
+          <LoadProblem inline query={membersProblem} />
+        ) : members.isPending ? (
           <Skeleton className="h-32" />
-        ) : members.isError ? (
-          <p role="alert" className="text-sm font-semibold text-tomato-ink">
-            {planErrorMessage(members.error)}
-          </p>
         ) : (
           <WhoList members={others} selected={selected} onChange={setSelected} />
         )}
@@ -471,7 +470,7 @@ export function PlanForm({ groups, groupId, onGroupChange, timeZone, viewerId }:
         )}
 
         <p className="text-sm text-mute">{t('events.create.fixedNote')}</p>
-        <Button type="submit" size="lg" block loading={submitting} disabled={!members.isSuccess}>
+        <Button type="submit" size="lg" block loading={submitting} disabled={!members.data}>
           {t('events.create.submit')}
         </Button>
       </div>

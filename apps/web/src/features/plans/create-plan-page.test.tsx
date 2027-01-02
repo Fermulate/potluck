@@ -1,9 +1,10 @@
 import type * as Api from '@potluck/api'
 import type { PlanMember } from '@potluck/api'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { t } from '@potluck/i18n'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Radix measures controls with ResizeObserver, which jsdom lacks.
 globalThis.ResizeObserver ??= class {
@@ -62,6 +63,7 @@ function renderForm() {
 }
 
 describe('PlanForm', () => {
+  afterEach(() => onlineManager.setOnline(true))
   beforeEach(() => {
     createPlanEvent.mockReset().mockResolvedValue({ id: 'new-event' })
     navigate.mockReset()
@@ -175,6 +177,25 @@ describe('PlanForm', () => {
       expect(screen.getByRole('button', { name: 'Start the poll' })).toBeDisabled(),
     )
     expect(createPlanEvent).not.toHaveBeenCalled()
+  })
+
+  it('loads the members again on request and keeps what was typed', async () => {
+    loadMembers = vi.fn(async () => members).mockRejectedValueOnce(new Error('offline'))
+    renderForm()
+    fireEvent.change(screen.getByLabelText("What's the plan?"), {
+      target: { value: 'Taco night' },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Ben Ortiz')).toBeInTheDocument()
+    expect(screen.getByLabelText("What's the plan?")).toHaveValue('Taco night')
+    fireEvent.click(screen.getByRole('button', { name: 'Start the poll' }))
+    await waitFor(() => expect(createPlanEvent).toHaveBeenCalledTimes(1))
+  })
+
+  it('says it is offline instead of loading the members forever', async () => {
+    onlineManager.setOnline(false)
+    renderForm()
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('errors.network'))
   })
 
   it('shows the error and blocks the poll when members fail to load', async () => {
