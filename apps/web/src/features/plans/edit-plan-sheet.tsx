@@ -4,8 +4,18 @@ import { t } from '@potluck/i18n'
 import { Button, Field, Input, Sheet, SheetContent, TextArea, toast } from '@potluck/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type FormEvent } from 'react'
+import { useDiscardGuard } from '@/features/shell/use-discard-guard'
 import { supabase } from '@/lib/supabase'
 import { planErrorMessage } from './format'
+
+const FIELDS = ['title', 'location', 'description'] as const
+type Details = Record<(typeof FIELDS)[number], string>
+
+const detailsOf = (event: PlanEventWithGroup): Details => ({
+  title: event.title,
+  location: event.location ?? '',
+  description: event.description ?? '',
+})
 
 /** Changes what a plan is called, where it is and its details, never its days or hours. */
 export function EditPlanSheet({
@@ -19,6 +29,19 @@ export function EditPlanSheet({
 }) {
   const formId = useId()
   const queryClient = useQueryClient()
+  // What was typed since the sheet opened; until then the form shows the plan as it is now.
+  const [draft, setDraft] = useState<Details | null>(null)
+  const saved = detailsOf(event)
+  const close = () => {
+    setDraft(null)
+    onOpenChange(false)
+  }
+  const guard = useDiscardGuard({
+    dirty: open && !!draft && FIELDS.some((field) => draft[field].trim() !== saved[field].trim()),
+    title: t('expenses.form.discardChangesTitle'),
+    onClose: close,
+    inSheet: true,
+  })
   const save = useMutation({
     mutationFn: (details: Parameters<typeof updatePlanDetails>[2]) =>
       updatePlanDetails(supabase, event.id, details),
@@ -36,11 +59,11 @@ export function EditPlanSheet({
         void queryClient.invalidateQueries({ queryKey })
       }
       toast.success(t('events.edit.saved'))
-      onOpenChange(false)
+      close()
     },
   })
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={(next) => (next ? onOpenChange(true) : guard.close())}>
       <SheetContent
         title={t('events.edit.title')}
         closeLabel={t('common.close')}
@@ -53,35 +76,37 @@ export function EditPlanSheet({
         {open && (
           <DetailsForm
             id={formId}
-            event={event}
+            draft={draft ?? saved}
+            onChange={setDraft}
             error={save.isError ? planErrorMessage(save.error) : null}
             onSave={save.mutate}
           />
         )}
       </SheetContent>
+      {guard.dialog}
     </Sheet>
   )
 }
 
-/** Mounted with the sheet, so it always starts from the plan as it is now. */
 function DetailsForm({
   id,
-  event,
+  draft,
+  onChange,
   error,
   onSave,
 }: {
   id: string
-  event: PlanEventWithGroup
+  draft: Details
+  onChange: (draft: Details) => void
   error: string | null
   onSave: (details: { title: string; description: string | null; location: string | null }) => void
 }) {
-  const [title, setTitle] = useState(event.title)
-  const [location, setLocation] = useState(event.location ?? '')
-  const [description, setDescription] = useState(event.description ?? '')
+  const { title, location, description } = draft
+  const set = (patch: Partial<Details>) => onChange({ ...draft, ...patch })
   const [titleError, setTitleError] = useState<string>()
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    const parsed = eventDetailsSchema.safeParse({ title, location, description })
+    const parsed = eventDetailsSchema.safeParse(draft)
     // The fields stop typing at their limits, so only an empty title is left to refuse.
     if (!parsed.success) {
       setTitleError(t('errors.validation.required'))
@@ -95,7 +120,7 @@ function DetailsForm({
         <Input
           value={title}
           onChange={(e) => {
-            setTitle(e.target.value)
+            set({ title: e.target.value })
             setTitleError(undefined)
           }}
           maxLength={120}
@@ -104,7 +129,7 @@ function DetailsForm({
       <Field label={t('events.create.locationLabel')} hint={t('common.optional')}>
         <Input
           value={location}
-          onChange={(e) => setLocation(e.target.value)}
+          onChange={(e) => set({ location: e.target.value })}
           placeholder={t('events.create.locationPlaceholder')}
           maxLength={200}
         />
@@ -112,7 +137,7 @@ function DetailsForm({
       <Field label={t('events.create.descriptionLabel')} hint={t('common.optional')}>
         <TextArea
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(e) => set({ description: e.target.value })}
           placeholder={t('events.create.descriptionPlaceholder')}
           rows={4}
           maxLength={2000}

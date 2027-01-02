@@ -262,6 +262,8 @@ export const bestTime = {
   others: 'Outras opções',
   noAnswers:
     'Nenhuma resposta ainda. Os melhores horários aparecem aqui conforme as pessoas pintam.',
+  noneAllIn:
+    'Todos responderam e nenhum horário serve para gente suficiente. Talvez uma nova enquete com outros dias.',
 } satisfies Translation<typeof en.bestTime>
 
 export const rsvp = {

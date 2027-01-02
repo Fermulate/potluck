@@ -95,6 +95,36 @@ describe('EventPage while polling', () => {
     expect(db().rpcArgs('best_slots')).toEqual([{ event_id: 'ev-1', limit: 5 }])
   })
 
+  it('asks before the changes typed in the edit sheet are dropped, each time', async () => {
+    renderEvent()
+    const edit = await screen.findByRole('button', { name: t('events.edit.title') })
+    const sheet = () => screen.findByRole('dialog', { name: t('events.edit.title') })
+    const close = async () =>
+      fireEvent.click(within(await sheet()).getByRole('button', { name: t('common.close') }))
+    const ask = () => screen.findByRole('dialog', { name: t('expenses.form.discardChangesTitle') })
+    const gone = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    // Nothing typed: no question.
+    fireEvent.click(edit)
+    await close()
+    await gone()
+
+    for (const name of ['Burrito night', 'Soup night']) {
+      fireEvent.click(edit)
+      const title = within(await sheet()).getByLabelText(t('events.create.titleLabel'))
+      expect(title).toHaveValue('Taco night')
+      fireEvent.change(title, { target: { value: name } })
+      await close()
+      fireEvent.click(within(await ask()).getByRole('button', { name: t('common.keepEditing') }))
+      await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1))
+      expect(title).toHaveValue(name)
+      await close()
+      fireEvent.click(within(await ask()).getByRole('button', { name: t('common.discard') }))
+      await gone()
+    }
+    expect(rowsOf('events')[0]).toMatchObject({ title: 'Taco night' })
+  })
+
   it('lets the organizer rename the plan, and change nothing about when it is', async () => {
     renderEvent()
     fireEvent.click(await screen.findByRole('button', { name: t('events.edit.title') }))

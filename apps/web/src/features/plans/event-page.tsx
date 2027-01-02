@@ -50,7 +50,8 @@ import { NudgePanel } from './nudge-panel'
 import { PlanExpenses } from './plan-expenses'
 import { RsvpPanel } from './rsvp-panel'
 import { ScheduledHero } from './scheduled-hero'
-import { mySlots, useEventRealtime, useMyAvailability, type SaveState } from './use-event'
+import { mySlots, useMyAvailability, type SaveState } from './my-availability'
+import { useEventRealtime } from './use-event'
 import { useViewer } from './viewer'
 
 const STATUS_TONE = {
@@ -602,6 +603,7 @@ function PollingBody({
       members={people}
       timeZone={timeZone}
       answered={heatRows.length > 0}
+      allIn={members.every((m) => m.deleted || responded.has(m.userId))}
       canLock={canLock}
       onLock={onLock}
       // Outline the slot on the heatmap only. Hovering or scrolling past a card must not

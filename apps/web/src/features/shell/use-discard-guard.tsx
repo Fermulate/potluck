@@ -12,10 +12,13 @@ export function useDiscardGuard({
   dirty,
   title,
   onClose,
+  inSheet = false,
 }: {
   dirty: boolean
   title: string
   onClose: () => void
+  /** The form is in a sheet, which already closes on back: pass `close` to its `onOpenChange`. */
+  inSheet?: boolean
 }): { close: () => void; release: () => void; dialog: ReactNode } {
   const canGoBack = useCanGoBack()
   const goBack = useGoBack()
@@ -25,6 +28,11 @@ export function useDiscardGuard({
   // The save that releases the form navigates right away, before the next render.
   const free = useRef(false)
   const guarded = dirty && !released
+  // Nothing typed any more, like a sheet that closed: the next entry is asked about again.
+  if (!dirty && released) setReleased(false)
+  useEffect(() => {
+    if (!dirty) free.current = false
+  }, [dirty])
   const release = () => {
     free.current = true
     setReleased(true)
@@ -47,7 +55,7 @@ export function useDiscardGuard({
     go()
   }
 
-  useBackToClose(guarded, () => void leaveBy(canGoBack ? goBack : onClose))
+  useBackToClose(guarded && !inSheet, () => void leaveBy(canGoBack ? goBack : onClose))
   useBlocker({
     shouldBlockFn: async ({ action }) => {
       if (action !== 'PUSH' || free.current) return false

@@ -263,6 +263,8 @@ export const bestTime = {
   none: 'Noch passt keine Zeit für genug Leute. Ein kleiner Stups könnte helfen.',
   others: 'Weitere Kandidaten',
   noAnswers: 'Noch keine Antworten. Die besten Zeiten erscheinen hier, sobald jemand malt.',
+  noneAllIn:
+    'Alle haben geantwortet, und keine Zeit passt für genug Leute. Vielleicht klappt es mit einer neuen Umfrage und anderen Tagen.',
 } satisfies Translation<typeof en.bestTime>
 
 export const rsvp = {

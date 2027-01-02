@@ -13,6 +13,8 @@ export interface BestTimesProps {
   timeZone: string
   /** Whether anyone has given times yet: before that there is nothing to rank or miss. */
   answered: boolean
+  /** Everyone asked has given their times: nobody is left to nudge. */
+  allIn?: boolean
   canLock: boolean
   onLock: (startsAt: string) => Promise<unknown>
   /** Called with the slot being looked at, so the heatmap can outline it. */
@@ -28,6 +30,7 @@ export function BestTimes({
   members,
   timeZone,
   answered,
+  allIn = false,
   canLock,
   onLock,
   onPreview,
@@ -56,7 +59,11 @@ export function BestTimes({
           {t('bestTime.title')}
         </p>
         <p className="flourish text-2xl leading-tight">
-          {answered ? t('bestTime.none') : t('bestTime.noAnswers')}
+          {!answered
+            ? t('bestTime.noAnswers')
+            : allIn
+              ? t('bestTime.noneAllIn')
+              : t('bestTime.none')}
         </p>
       </Card>
     )

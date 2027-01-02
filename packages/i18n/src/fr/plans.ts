@@ -262,6 +262,8 @@ export const bestTime = {
   none: 'Aucun horaire ne convient encore à assez de monde. Une petite relance peut aider.',
   others: 'Les suivants',
   noAnswers: 'Pas encore de réponse. Les meilleurs horaires apparaîtront ici au fil des réponses.',
+  noneAllIn:
+    "Tout le monde a répondu et aucun horaire ne convient à assez de monde. Essaie un nouveau sondage avec d'autres jours.",
 } satisfies Translation<typeof en.bestTime>
 
 export const rsvp = {

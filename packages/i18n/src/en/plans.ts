@@ -374,6 +374,8 @@ export const bestTime = {
   none: 'No time works for enough people yet. A nudge might help.',
   others: 'Runners up',
   noAnswers: 'No answers yet. Best times show up here as people paint.',
+  noneAllIn:
+    'Everyone has answered, and no time works for enough people. A new poll with other days might.',
 } as const
 
 export const rsvp = {

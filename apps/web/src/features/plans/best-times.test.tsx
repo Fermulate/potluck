@@ -1,4 +1,5 @@
 import type { PlanBestSlot, PlanMember } from '@potluck/api'
+import { t } from '@potluck/i18n'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { BestTimes } from './best-times'
@@ -46,6 +47,25 @@ describe('BestTimes', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Lock it in' }).at(-1)!)
 
     await waitFor(() => expect(onLock).toHaveBeenCalledWith('2026-06-12T23:00:00+00:00'))
+  })
+
+  it('suggests a nudge only while somebody is still to answer', () => {
+    const none = (allIn: boolean) => (
+      <BestTimes
+        answered
+        allIn={allIn}
+        slots={[]}
+        members={members}
+        timeZone="UTC"
+        canLock
+        onLock={vi.fn()}
+      />
+    )
+    const { rerender } = render(none(false))
+    expect(screen.getByText(t('bestTime.none'))).toBeInTheDocument()
+    rerender(none(true))
+    expect(screen.queryByText(t('bestTime.none'))).not.toBeInTheDocument()
+    expect(screen.getByText(t('bestTime.noneAllIn'))).toBeInTheDocument()
   })
 
   it('lets organizers pick a runner up', async () => {
