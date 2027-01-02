@@ -15,6 +15,7 @@ import {
   formatSaved,
   formatStep,
   savingsErrorMessage,
+  seenByMore,
   shareOf,
   whoSees,
 } from './format'
@@ -49,7 +50,12 @@ function ProgressForm({ onOpenChange, groupId, goal, person, onReached }: Progre
   const nameOf = useNameOf(groupId)
   const online = useOnline()
   const formId = useId()
-  const save = useSaveProgress(groupId, goal)
+  // Who sees the number, as the sheet said when it opened: it never changes under someone typing.
+  // Null takes the goal as it is now, for the second look after more people can see it.
+  const [shown, setShown] = useState<SavingsGoal | null>(goal)
+  if (shown === null) setShown(goal)
+  const told = shown ?? goal
+  const save = useSaveProgress(groupId, goal, told)
   const refresh = useRefreshSavings(groupId)
   const previous = person.saved ?? 0
   const share = shareOf(goal, person)
@@ -67,6 +73,11 @@ function ProgressForm({ onOpenChange, groupId, goal, person, onReached }: Progre
   const field = useCallback((input: HTMLInputElement | null) => input?.select(), [])
 
   const submit = async () => {
+    if (seenByMore(told, goal)) {
+      setShown(goal)
+      setError(t('savings.update.changed'))
+      return
+    }
     const saved = value
     setBusy(true)
     setError(null)
@@ -91,8 +102,9 @@ function ProgressForm({ onOpenChange, groupId, goal, person, onReached }: Progre
       if (together || (previous < share && saved >= share)) onReached()
     } catch (cause) {
       if (errorCode(cause) === 'savings_visibility_changed') {
-        // The line about who sees it updates with the goal; the number waits for another yes.
+        // It changed this very moment: the same second look, once the goal is fresh.
         await refresh()
+        setShown(null)
         setError(t('savings.update.changed'))
       } else {
         setError(savingsErrorMessage(cause))
@@ -136,12 +148,12 @@ function ProgressForm({ onOpenChange, groupId, goal, person, onReached }: Progre
         }}
       >
         <p className="flex items-start gap-2 text-sm text-mute">
-          {goal.peopleOpen ? (
+          {told.peopleOpen ? (
             <Eye aria-hidden className="mt-0.5 size-4 shrink-0" />
           ) : (
             <EyeOff aria-hidden className="mt-0.5 size-4 shrink-0" />
           )}
-          {whoSees(goal, viewerId, nameOf)}
+          {whoSees(told, viewerId, nameOf)}
         </p>
 
         {goal.currency ? (

@@ -74,6 +74,16 @@ export function whoSees(goal: SavingsGoal, viewerId: string, nameOf: NameOf): st
   return `${line} ${total}`
 }
 
+/** Whether a number entered now reaches someone it would not have reached in `told`. */
+export function seenByMore(told: SavingsGoal, now: SavingsGoal): boolean {
+  if (told.peopleOpen) return false
+  return (
+    now.peopleOpen ||
+    (now.totalOpen && !told.totalOpen) ||
+    now.organizers.some((id) => !told.organizers.includes(id))
+  )
+}
+
 /** Both visibility settings in one line. */
 export function visibilityLine({
   peopleOpen,

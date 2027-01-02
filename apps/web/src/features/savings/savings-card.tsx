@@ -233,7 +233,7 @@ function MyProgress({
           : null
   return (
     <div className="flex flex-col gap-3 rounded-[0.875rem] bg-sunken p-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm text-mute">{t('savings.yours.label')}</p>
           <p className="tabular font-bold">{line}</p>
@@ -318,9 +318,10 @@ function PeopleProgress({
                 size="sm"
               />
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <p className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="truncate font-semibold">{name}</span>
-                  <span className="shrink-0 tabular text-mute">{text}</span>
+                {/* Two long amounts take a line of their own rather than run off a phone. */}
+                <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+                  <span className="max-w-full truncate font-semibold">{name}</span>
+                  <span className="tabular text-mute">{text}</span>
                 </p>
                 <ProgressBar
                   size="sm"
