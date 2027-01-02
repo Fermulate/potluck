@@ -1,4 +1,5 @@
 import { PlanError } from '@potluck/api'
+import { QueryObserver } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { authCallsTo, resetDb, respondAuth } from '@/test/supabase'
 import { isNotFoundError } from './errors'
@@ -62,6 +63,19 @@ describe('two-step sign in turned on from another device', () => {
     await Promise.allSettled([read('mfa-a'), read('mfa-b')])
     expect(shouldRetry(0, refused)).toBe(false)
     await vi.waitFor(() => expect(authCallsTo('refreshSession')).toHaveLength(1))
+  })
+
+  it('reads again when this session gave the code itself and only its token was old', async () => {
+    const access_token = `x.${btoa(JSON.stringify({ aal: 'aal2' }))}.x`
+    respondAuth('refreshSession', { data: { session: { access_token } } })
+    let asked = 0
+    const options = {
+      queryKey: ['mfa-own'],
+      queryFn: () => (++asked === 1 ? Promise.reject(refused) : Promise.resolve('read')),
+    }
+    const stop = new QueryObserver(queryClient, options).subscribe(() => undefined)
+    await vi.waitFor(() => expect(queryClient.getQueryData(['mfa-own'])).toBe('read'))
+    stop()
   })
 })
 

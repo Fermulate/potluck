@@ -278,16 +278,18 @@ export function needsSecondFactor(session: Session | null): boolean {
   return verified && assuranceLevel(session) !== 'aal2'
 }
 
-let asking: Promise<unknown> | null = null
+let asking: Promise<boolean> | null = null
 
 /**
  * The server wants a code this session never gave: two-step sign in was turned on from another
  * device, which the stored session does not know yet. Refreshing it brings the new factor in,
- * and the `TOKEN_REFRESHED` event then leads to the code screen (`useAuthRedirects`).
+ * and the `TOKEN_REFRESHED` event then leads to the code screen (`useAuthRedirects`). Answers
+ * true when no code is owed after all: this very session was the one that gave it.
  */
-export function askForSecondFactor(): Promise<unknown> {
+export function askForSecondFactor(): Promise<boolean> {
   asking ??= loadSupabase()
     .then((supabase) => supabase.auth.refreshSession())
+    .then(({ data }) => !!data.session && assuranceLevel(data.session) === 'aal2')
     .finally(() => {
       asking = null
     })

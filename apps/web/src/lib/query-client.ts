@@ -30,7 +30,15 @@ export function shouldRetry(failureCount: number, error: unknown): boolean {
  */
 function onError(error: unknown) {
   if (isSessionEnded(error)) void endEndedSession()
-  if (owesSecondFactor(error)) void askForSecondFactor().catch(() => undefined)
+  if (owesSecondFactor(error)) {
+    void askForSecondFactor()
+      .then((done) => {
+        if (!done) return
+        // Only the token was old: what it was refused can be read now.
+        void queryClient.invalidateQueries({ predicate: (query) => query.state.status === 'error' })
+      })
+      .catch(() => undefined)
+  }
 }
 
 export const queryClient = new QueryClient({
