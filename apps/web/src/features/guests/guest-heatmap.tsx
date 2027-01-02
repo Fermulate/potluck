@@ -137,7 +137,7 @@ export function GuestHeatmap({
           )
         }}
       />
-      <HeatLegend />
+      <HeatLegend showMine={!!mine && mine.size > 0} />
     </div>
   )
 }

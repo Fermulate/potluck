@@ -174,7 +174,7 @@ export const darkColors: ThemeColors = {
  */
 export const heat = {
   light: ['#f1e9db', '#f9dccf', '#f4ab95', '#ee7a5d', '#e8492f'],
-  dark: ['#26201b', '#4a2a21', '#7e3828', '#c44a31', '#ff6a4d'],
+  dark: ['#3a322a', '#5c2f23', '#86392a', '#c44a31', '#ff6a4d'],
 } as const satisfies Record<'light' | 'dark', readonly string[]>
 
 export const HEAT_STEPS = 5

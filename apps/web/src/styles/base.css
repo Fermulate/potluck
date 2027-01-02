@@ -135,6 +135,12 @@
   padding-top: env(safe-area-inset-top);
 }
 
+/* Always there, never in the way: for a mouse, which has no other way to scroll sideways. */
+@utility scrollbar-slim {
+  scrollbar-width: thin;
+  scrollbar-color: var(--pl-line-strong) transparent;
+}
+
 @utility scrollbar-none {
   scrollbar-width: none;
   &::-webkit-scrollbar {
