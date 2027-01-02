@@ -1,6 +1,44 @@
-import { Toaster as SonnerToaster, toast, type ToasterProps as SonnerToasterProps } from 'sonner'
+import {
+  Toaster as SonnerToaster,
+  toast as sonner,
+  type ToasterProps as SonnerToasterProps,
+} from 'sonner'
 
-export { toast }
+/** An error this recent still belongs to what is happening now ("Saved, but the files..."). */
+const FRESH_MS = 1000
+const errorsShown = new Map<string | number, number>()
+
+/**
+ * Takes away error messages that no longer hold: the next thing went through, or the page they
+ * were about is gone. An error shown in the same moment stays.
+ */
+export function dismissStaleErrors() {
+  for (const [id, shownAt] of errorsShown) {
+    if (Date.now() - shownAt < FRESH_MS) continue
+    errorsShown.delete(id)
+    sonner.dismiss(id)
+  }
+}
+
+/** Sonner's `toast`, where a success clears the errors before it. */
+export const toast: typeof sonner = Object.assign(
+  ((...args: Parameters<typeof sonner>) => sonner(...args)) as typeof sonner,
+  sonner,
+  {
+    error: (...args: Parameters<typeof sonner.error>) => {
+      const id = sonner.error(...args)
+      errorsShown.set(id, Date.now())
+      return id
+    },
+    success: (...args: Parameters<typeof sonner.success>) => {
+      dismissStaleErrors()
+      return sonner.success(...args)
+    },
+  },
+)
+
+/** On phones, clear of the tab bar with its raised button, and of a form's save button. */
+const MOBILE_OFFSET = { left: 12, right: 12, bottom: 'calc(6.25rem + env(safe-area-inset-bottom))' }
 
 export interface ToasterProps extends Omit<SonnerToasterProps, 'containerAriaLabel'> {
   /** Accessible name of the notifications region, e.g. "Notifications". */
@@ -16,10 +54,10 @@ export function Toaster({ label, theme = 'light', ...props }: ToasterProps) {
     <SonnerToaster
       containerAriaLabel={label}
       theme={theme}
-      position="top-center"
+      position="bottom-center"
       gap={8}
       offset={16}
-      mobileOffset={12}
+      mobileOffset={MOBILE_OFFSET}
       toastOptions={{
         unstyled: true,
         classNames: {

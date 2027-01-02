@@ -12,6 +12,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
+import { useBackToClose } from './back-to-close'
 import { IconButton } from './button'
 import { cn } from './cn'
 import { useIsDesktop, usePrefersReducedMotion } from './hooks'
@@ -38,8 +39,8 @@ export interface SheetProps {
 
 /**
  * Modal root. Controlled (`open` + `onOpenChange`) or uncontrolled
- * (`defaultOpen`, plus a `SheetTrigger`). Focus is trapped and restored, Escape
- * and the scrim close it.
+ * (`defaultOpen`, plus a `SheetTrigger`). Focus is trapped and restored, Escape,
+ * the scrim and going back close it.
  */
 export function Sheet({ open: openProp, defaultOpen = false, onOpenChange, children }: SheetProps) {
   const [uncontrolled, setUncontrolled] = useState(defaultOpen)
@@ -126,6 +127,9 @@ export function SheetContent({
     }
   }
   const draggable = asSheet && !reduced && dismissible
+  useBackToClose(open, () => {
+    if (dismissible) setOpen(false)
+  })
 
   const startDrag = (event: ReactPointerEvent) => {
     if (draggable) dragControls.start(event)

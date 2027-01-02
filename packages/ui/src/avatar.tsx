@@ -71,6 +71,8 @@ export const Avatar = forwardRef<HTMLSpanElement, AvatarProps>(function Avatar(
 export interface AvatarStackPerson {
   id: string
   name: string
+  /** Picks the fallback color instead of `id`, where the real id is not known. */
+  seed?: string
   src?: string | null
 }
 
@@ -124,7 +126,7 @@ export function AvatarStack({
               : { type: 'spring', stiffness: 380, damping: 26, delay: animate ? i * 0.06 : 0 }
           }
         >
-          <Avatar name={p.name} seed={p.id} src={p.src} size={size} ring />
+          <Avatar name={p.name} seed={p.seed ?? p.id} src={p.src} size={size} ring />
         </motion.span>
       ))}
       {extra > 0 && (
