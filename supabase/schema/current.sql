@@ -585,9 +585,15 @@ CREATE OR REPLACE FUNCTION "private"."check_savings_day"("due_on" "date") RETURN
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
+declare
+  today date := private.local_today(auth.uid());
 begin
-  if due_on < private.local_today(auth.uid()) then
+  if due_on < today then
     raise exception using message = 'savings_day_passed', detail = 'That day has already passed', errcode = '22023';
+  end if;
+  -- Also 'infinity', and a year with a digit too many.
+  if due_on > today + interval '10 years' then
+    raise exception using message = 'savings_day_too_far', detail = 'That day is more than 10 years away', errcode = '22023';
   end if;
 end;
 $$;
@@ -1993,15 +1999,20 @@ CREATE OR REPLACE FUNCTION "private"."forget_savings_progress"() RETURNS "trigge
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
+declare
+  goals uuid[];
 begin
   if tg_table_name = 'profiles' then
-    with gone as (
-      delete from public.savings_goal_people p where p.user_id = new.id returning p.goal_id
-    )
+    goals := array(
+      select g.id from public.savings_goals g
+      where g.id in (select p.goal_id from public.savings_goal_people p where p.user_id = new.id)
+      order by g.id
+      for no key update
+    );
+    delete from public.savings_goal_people p where p.user_id = new.id and p.goal_id = any (goals);
     update public.savings_goals g
     set updated_at = clock_timestamp()
-    from gone
-    where g.id = gone.goal_id and (g.people_open or g.total_open);
+    where g.id = any (goals) and (g.people_open or g.total_open);
   else
     delete from public.savings_goal_people p
     using public.savings_goals g
@@ -5141,10 +5152,10 @@ begin
   begin
     name := nullif(btrim(payload ->> 'name'), '');
     target_cents := (payload ->> 'target_cents')::bigint;
-    split := coalesce(payload ->> 'split', 'equal');
+    split := payload ->> 'split';
     due_on := (payload ->> 'due_on')::date;
-    people_open := coalesce((payload ->> 'people_open')::boolean, true);
-    total_open := coalesce((payload ->> 'total_open')::boolean, true);
+    people_open := (payload ->> 'people_open')::boolean;
+    total_open := (payload ->> 'total_open')::boolean;
   exception
     when data_exception then
       raise exception using message = 'invalid_savings_goal', detail = 'The goal is not valid', errcode = '22023';
@@ -5888,6 +5899,26 @@ $$;
 
 
 ALTER FUNCTION "private"."try_uuid"("value" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "private"."unlink_plan_savings"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  update public.activity a
+  set data = a.data || '{"event_id": null}'
+  where a.group_id = old.group_id and a.verb like 'savings.%' and a.data ->> 'event_id' = old.id::text;
+  update public.notifications n
+  set data = n.data || '{"event_id": null}'
+  where n.user_id in (select m.user_id from public.group_members m where m.group_id = old.group_id)
+    and n.type like 'savings.%' and n.data ->> 'event_id' = old.id::text;
+  return null;
+end;
+$$;
+
+
+ALTER FUNCTION "private"."unlink_plan_savings"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "private"."unsubscribe_token"("uid" "uuid", "category" "text") RETURNS "text"
@@ -7040,9 +7071,12 @@ begin
 
   select * into settings from private.savings_settings(payload);
   if payload ->> 'event_id' is not null then
-    select * into plan from public.events e where e.id = eid and e.group_id = gid;
+    select * into plan from public.events e where e.id = eid and e.group_id = gid for share;
     if plan.id is null then
       raise exception using message = 'event_not_in_group', detail = 'That plan is not in this group', errcode = '23514';
+    end if;
+    if plan.status in ('cancelled', 'done') then
+      raise exception using message = 'savings_plan_closed', detail = 'This plan is over or was called off', errcode = '23514';
     end if;
   end if;
 
@@ -7071,9 +7105,9 @@ begin
       group_id, event_id, name, tracks, currency, target_cents, split, due_on,
       people_open, total_open, created_by
     ) values (
-      gid, plan.id, goal.name, goal.tracks, goal.currency, goal.target_cents, settings.split,
+      gid, plan.id, goal.name, goal.tracks, goal.currency, goal.target_cents, coalesce(settings.split, 'equal'),
       case when plan.id is null then settings.due_on end,
-      settings.people_open, settings.total_open, uid
+      coalesce(settings.people_open, true), coalesce(settings.total_open, true), uid
     )
     returning * into goal;
   exception
@@ -11441,7 +11475,7 @@ begin
       perform private.check_savings_name(settings.name);
       goal.name := settings.name;
     end if;
-    if settings.due_on is distinct from goal.due_on then
+    if payload ? 'due_on' and settings.due_on is distinct from goal.due_on then
       perform private.check_savings_day(settings.due_on);
       goal.due_on := settings.due_on;
     end if;
@@ -11450,10 +11484,10 @@ begin
   update public.savings_goals g
   set name = goal.name,
       target_cents = goal.target_cents,
-      split = settings.split,
+      split = coalesce(settings.split, g.split),
       due_on = goal.due_on,
-      people_open = settings.people_open,
-      total_open = settings.total_open,
+      people_open = coalesce(settings.people_open, g.people_open),
+      total_open = coalesce(settings.total_open, g.total_open),
       updated_at = clock_timestamp()
   where g.id = goal.id
   returning * into goal;
@@ -13345,6 +13379,10 @@ CREATE OR REPLACE TRIGGER "events_require_open_group" BEFORE INSERT OR UPDATE ON
 
 
 CREATE OR REPLACE TRIGGER "events_set_updated_at" BEFORE UPDATE ON "public"."events" FOR EACH ROW EXECUTE FUNCTION "private"."set_updated_at"();
+
+
+
+CREATE OR REPLACE TRIGGER "events_unlink_savings" AFTER DELETE ON "public"."events" FOR EACH ROW EXECUTE FUNCTION "private"."unlink_plan_savings"();
 
 
 
@@ -15255,6 +15293,10 @@ REVOKE ALL ON FUNCTION "private"."track_former_members"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "private"."try_uuid"("value" "text") TO "anon";
 GRANT ALL ON FUNCTION "private"."try_uuid"("value" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "private"."try_uuid"("value" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "private"."unlink_plan_savings"() FROM PUBLIC;
 
 
 

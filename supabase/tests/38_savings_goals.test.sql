@@ -2,7 +2,7 @@
 -- visibility combination and through every path, who may write, and what happens when people,
 -- plans and groups come and go.
 begin;
-select plan(165);
+select plan(174);
 
 -- ava owns the group, bo is an admin, cam makes the goal, mia has a share, nik has none, and
 -- lee had a share but left. sam is a seat (not on Potluck yet). zed was never in the group.
@@ -104,7 +104,10 @@ from (values
   ('{"name": "x", "tracks": "amount", "currency": "dollars", "target_cents": 5}', '22023', 'invalid_currency', 'amounts need a currency'),
   ('{"name": "x", "tracks": "percent", "people": []}', '22023', 'splits_required', 'somebody has to be in it'),
   (jsonb_build_object('name', repeat('x', 61), 'tracks', 'percent'), '22023', 'savings_name_too_long', 'a typed name stops at 60 characters'),
-  ('{"name": "x", "tracks": "percent", "due_on": "2020-01-01"}', '22023', 'savings_day_passed', 'a day to be ready by is still to come')
+  ('{"name": "x", "tracks": "percent", "due_on": "2020-01-01"}', '22023', 'savings_day_passed', 'a day to be ready by is still to come'),
+  ('{"name": "x", "tracks": "percent", "due_on": "infinity"}', '22023', 'savings_day_too_far', 'and one that comes at all'),
+  ('{"name": "x", "tracks": "percent", "due_on": "20270-03-01"}', '22023', 'savings_day_too_far', 'not one typed with a digit too many'),
+  (jsonb_build_object('name', 'x', 'tracks', 'percent', 'due_on', current_date + 3660), '22023', 'savings_day_too_far', 'ten years is the limit')
 ) as x (payload, state, code, why);
 select throws_ok(
   $$ select public.create_savings_goal(jsonb_build_object('group_id', tests.id('g'), 'name', 'x', 'tracks', 'amount',
@@ -135,6 +138,15 @@ select throws_ok(
     'tracks', 'percent', 'people', tests.people('cam'))) $$,
   '23514', 'event_not_in_group', 'the plan is one of the group''s'
 );
+reset role;
+insert into public.events (id, group_id, title, window_start, window_end, timezone, created_by, status)
+select gen_random_uuid(), tests.id('g'), 'Was ' || st, current_date + 1, current_date + 2, 'UTC', tests.uid('cam'), st::public.event_status
+from unnest(array['cancelled', 'done']) st;
+select tests.login('cam');
+select throws_ok(
+  format($$ select public.create_savings_goal(jsonb_build_object('group_id', tests.id('g'), 'event_id', %L, 'tracks', 'percent', 'people', tests.people('cam'))) $$, e.id),
+  '23514', 'savings_plan_closed', 'nothing to save up for once a plan is ' || e.status
+) from public.events e where e.group_id = tests.id('g') and e.status in ('cancelled', 'done') order by e.title;
 select tests.login('zed');
 select throws_ok(
   $$ select public.create_savings_goal(jsonb_build_object('group_id', tests.id('g'), 'name', 'x', 'tracks', 'percent', 'people', tests.people('zed'))) $$,
@@ -310,8 +322,8 @@ select ok(
   'an organizer''s backup has what they see on screen'
 );
 select is(
-  (select count(*)::int from public.activity where data::text ~ ': "?(7411|9973|3209|45276|24683|5557|100003)\M')
-    + (select count(*)::int from public.notifications where data::text ~ ': "?(7411|9973|3209|45276|24683|5557|100003)\M'),
+  (select count(*)::int from public.activity where group_id = tests.id('g') and data::text ~ ': "?(7411|9973|3209|45276|24683|5557|100003)\M')
+    + (select count(*)::int from public.notifications where data ->> 'group_id' = tests.id('g')::text and data::text ~ ': "?(7411|9973|3209|45276|24683|5557|100003)\M'),
   0, 'the feed and the inbox never carry a number, hidden or not'
 );
 select is(
@@ -358,6 +370,11 @@ select is(
   (select format('%s %s %s', target_cents, saved, uncovered_cents) from public.group_savings_goals(tests.id('g')) where id = tests.id('goal')),
   '90000 45277 0', 'the target is covered again and every number is still there'
 );
+select lives_ok($$ select public.update_savings_goal(tests.id('goal'), tests.settings() - 'people_open' - 'total_open' - 'split') $$, 'settings may be left out');
+select results_eq(
+  $$ select people_open, total_open, split from public.group_savings_goals(tests.id('g')) where id = tests.id('goal') $$,
+  $$ values (false, false, 'equal') $$, 'what is left out stays as it was: hidden stays hidden'
+);
 select throws_ok($$ select public.update_savings_goal(tests.id('goal'), '[]') $$, '22023', 'invalid_savings_goal', 'settings are an object');
 
 -- Opening up what people entered under a stricter promise.
@@ -367,12 +384,12 @@ select throws_ok($$ select public.update_savings_goal(tests.id('goal'), tests.se
   '23514', 'savings_reveal_unconfirmed', 'the total too');
 reset role;
 select is(tests.sees_as('mia'), 'total=- ava=- cam=- mia=24684 sam=-', 'and nothing opened up meanwhile');
-select is((select count(*)::int from public.notifications where type = 'savings.visibility_changed'), 0, 'nobody was told of a change that did not happen');
+select is((select count(*)::int from public.notifications where type = 'savings.visibility_changed' and data ->> 'goal_id' = tests.id('goal')::text), 0, 'nobody was told of a change that did not happen');
 select tests.login('bo');
 select lives_ok($$ select public.update_savings_goal(tests.id('goal'), tests.settings('{"total_open": true, "confirm_reveal": true}')) $$, 'with a yes it opens up');
 reset role;
 select results_eq(
-  $$ select user_id, data - 'actor_id' from public.notifications where type = 'savings.visibility_changed' order by 1 $$,
+  $$ select user_id, data - 'actor_id' from public.notifications where type = 'savings.visibility_changed' and data ->> 'goal_id' = tests.id('goal')::text order by 1 $$,
   $$ select u, jsonb_build_object('goal_id', tests.id('goal'), 'group_id', tests.id('g'), 'event_id', tests.id('ev'),
        'name', 'Lake weekend', 'people_open', false, 'total_open', true)
      from unnest(array[tests.uid('ava'), tests.uid('cam'), tests.uid('mia')]) u order by 1 $$,
@@ -387,7 +404,7 @@ select lives_ok($$ select public.set_savings_progress(tests.id('goal'), 24683, t
 select tests.login('bo');
 select lives_ok($$ select public.update_savings_goal(tests.id('goal'), tests.settings()) $$, 'closing it again needs no yes');
 reset role;
-select is((select count(*)::int from public.notifications where type = 'savings.visibility_changed'), 3, 'and no news');
+select is((select count(*)::int from public.notifications where type = 'savings.visibility_changed' and data ->> 'goal_id' = tests.id('goal')::text), 3, 'and no news');
 select is((select count(*)::int from public.activity where verb = 'savings.visibility_changed' and subject_id = tests.id('goal')), 2, 'the feed records both changes');
 
 -- Exact shares, and taking someone out.
@@ -402,7 +419,7 @@ select lives_ok(
 reset role;
 select is(tests.sees_as('cam'), 'total=37865 cam=9973 mia=24683 sam=3209', 'whoever was taken out is gone, number included');
 select results_eq(
-  $$ select user_id, data from public.notifications where type = 'savings.removed' $$,
+  $$ select user_id, data from public.notifications where type = 'savings.removed' and data ->> 'goal_id' = tests.id('goal')::text $$,
   $$ values (tests.uid('ava'), jsonb_build_object('goal_id', tests.id('goal'), 'group_id', tests.id('g'), 'event_id', tests.id('ev'),
        'name', 'Lake weekend', 'actor_id', tests.uid('cam'))) $$,
   'and is told, without the number'
@@ -453,6 +470,15 @@ select results_eq(
   $$ values (null::uuid, 'Lake week', 37865::bigint) $$, 'the goal stays with the group, numbers and name included'
 );
 reset role;
+select is(
+  (select count(*)::int from public.activity where data ->> 'event_id' = tests.id('ev')::text and verb like 'savings.%')
+    + (select count(*)::int from public.notifications where data ->> 'event_id' = tests.id('ev')::text and type like 'savings.%' and user_id <> tests.uid('lee')),
+  0, 'news about the goal no longer points at the plan'
+);
+select ok(
+  (select count(*) >= 3 from public.notifications where data ->> 'goal_id' = tests.id('goal')::text and data ->> 'event_id' is null),
+  'it is all still there, and opens the group''s goals'
+);
 
 -- People ------------------------------------------------------------------------
 

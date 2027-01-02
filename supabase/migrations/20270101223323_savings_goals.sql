@@ -12,7 +12,7 @@
 -- 2. Reading: private.savings_goal_rows, public.group_savings_goals.
 -- 3. Writing: create_savings_goal, update_savings_goal, set_savings_progress, delete_savings_goal.
 -- 4. Keeping up: people who leave or close their account take their number with them, and a plan's
---    goal is renamed with the plan.
+--    goal is renamed with the plan, and its news stops pointing at a plan that was deleted.
 -- 5. Redefined (bodies from schema/current.sql, as noted above each): private.claim_request,
 --    private.finish_request (a third kind), private.export_group (savings_goals in the backup).
 
@@ -271,7 +271,8 @@ end;
 $$;
 
 -- The settings a client may send, checked. Create and update share it; each ignores the keys it
--- does not take.
+-- does not take. A setting that was left out is null here: create fills in its default, update
+-- keeps what the goal has, so an incomplete payload never opens up a hidden goal.
 create function private.savings_settings(payload jsonb)
 returns table (
   name text,
@@ -293,10 +294,10 @@ begin
   begin
     name := nullif(btrim(payload ->> 'name'), '');
     target_cents := (payload ->> 'target_cents')::bigint;
-    split := coalesce(payload ->> 'split', 'equal');
+    split := payload ->> 'split';
     due_on := (payload ->> 'due_on')::date;
-    people_open := coalesce((payload ->> 'people_open')::boolean, true);
-    total_open := coalesce((payload ->> 'total_open')::boolean, true);
+    people_open := (payload ->> 'people_open')::boolean;
+    total_open := (payload ->> 'total_open')::boolean;
   exception
     when data_exception then
       raise exception using message = 'invalid_savings_goal', detail = 'The goal is not valid', errcode = '22023';
@@ -330,9 +331,15 @@ stable
 security definer
 set search_path = ''
 as $$
+declare
+  today date := private.local_today(auth.uid());
 begin
-  if due_on < private.local_today(auth.uid()) then
+  if due_on < today then
     raise exception using message = 'savings_day_passed', detail = 'That day has already passed', errcode = '22023';
+  end if;
+  -- Also 'infinity', and a year with a digit too many.
+  if due_on > today + interval '10 years' then
+    raise exception using message = 'savings_day_too_far', detail = 'That day is more than 10 years away', errcode = '22023';
   end if;
 end;
 $$;
@@ -475,9 +482,12 @@ begin
 
   select * into settings from private.savings_settings(payload);
   if payload ->> 'event_id' is not null then
-    select * into plan from public.events e where e.id = eid and e.group_id = gid;
+    select * into plan from public.events e where e.id = eid and e.group_id = gid for share;
     if plan.id is null then
       raise exception using message = 'event_not_in_group', detail = 'That plan is not in this group', errcode = '23514';
+    end if;
+    if plan.status in ('cancelled', 'done') then
+      raise exception using message = 'savings_plan_closed', detail = 'This plan is over or was called off', errcode = '23514';
     end if;
   end if;
 
@@ -506,9 +516,9 @@ begin
       group_id, event_id, name, tracks, currency, target_cents, split, due_on,
       people_open, total_open, created_by
     ) values (
-      gid, plan.id, goal.name, goal.tracks, goal.currency, goal.target_cents, settings.split,
+      gid, plan.id, goal.name, goal.tracks, goal.currency, goal.target_cents, coalesce(settings.split, 'equal'),
       case when plan.id is null then settings.due_on end,
-      settings.people_open, settings.total_open, uid
+      coalesce(settings.people_open, true), coalesce(settings.total_open, true), uid
     )
     returning * into goal;
   exception
@@ -545,8 +555,8 @@ begin
 end;
 $$;
 
--- Everything an organizer may change, sent whole: name, target_cents, split, people, due_on,
--- people_open, total_open. How it is tracked and the currency stay: numbers people entered would
+-- What an organizer may change: name, target_cents, split, people, due_on, people_open,
+-- total_open. A goal is saved with its target and people; any other setting left out stays as it is. How it is tracked and the currency stay: numbers people entered would
 -- change meaning under them.
 --
 -- Opening up progress that was for organizers only shows the group numbers people entered under
@@ -576,7 +586,7 @@ begin
       perform private.check_savings_name(settings.name);
       goal.name := settings.name;
     end if;
-    if settings.due_on is distinct from goal.due_on then
+    if payload ? 'due_on' and settings.due_on is distinct from goal.due_on then
       perform private.check_savings_day(settings.due_on);
       goal.due_on := settings.due_on;
     end if;
@@ -585,10 +595,10 @@ begin
   update public.savings_goals g
   set name = goal.name,
       target_cents = goal.target_cents,
-      split = settings.split,
+      split = coalesce(settings.split, g.split),
       due_on = goal.due_on,
-      people_open = settings.people_open,
-      total_open = settings.total_open,
+      people_open = coalesce(settings.people_open, g.people_open),
+      total_open = coalesce(settings.total_open, g.total_open),
       updated_at = clock_timestamp()
   where g.id = goal.id
   returning * into goal;
@@ -733,22 +743,28 @@ on conflict (type) do nothing;
 -- Whoever leaves, is removed or closes their account stops counting and nobody keeps their
 -- number. Claiming a seat rewrites the id in place and never comes through here. Leaving shows up in
 -- the feed, which open screens follow; closing an account that still owes money does not, so that
--- moves the goal row, under the same rule as new progress.
+-- moves the goal row, under the same rule as new progress. Goal rows before the people in them, as
+-- in every other write here.
 create function private.forget_savings_progress()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  goals uuid[];
 begin
   if tg_table_name = 'profiles' then
-    with gone as (
-      delete from public.savings_goal_people p where p.user_id = new.id returning p.goal_id
-    )
+    goals := array(
+      select g.id from public.savings_goals g
+      where g.id in (select p.goal_id from public.savings_goal_people p where p.user_id = new.id)
+      order by g.id
+      for no key update
+    );
+    delete from public.savings_goal_people p where p.user_id = new.id and p.goal_id = any (goals);
     update public.savings_goals g
     set updated_at = clock_timestamp()
-    from gone
-    where g.id = gone.goal_id and (g.people_open or g.total_open);
+    where g.id = any (goals) and (g.people_open or g.total_open);
   else
     delete from public.savings_goal_people p
     using public.savings_goals g
@@ -790,6 +806,31 @@ create trigger events_rename_savings
   after update of title on public.events
   for each row when (old.title is distinct from new.title)
   execute function private.rename_plan_savings();
+
+-- News about a goal links to its plan. Once the plan is deleted it opens the group's goals instead,
+-- where the goal lives on. By plan rather than by goal: the goal may have been deleted before it.
+create function private.unlink_plan_savings()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.activity a
+  set data = a.data || '{"event_id": null}'
+  where a.group_id = old.group_id and a.verb like 'savings.%' and a.data ->> 'event_id' = old.id::text;
+  update public.notifications n
+  set data = n.data || '{"event_id": null}'
+  where n.user_id in (select m.user_id from public.group_members m where m.group_id = old.group_id)
+    and n.type like 'savings.%' and n.data ->> 'event_id' = old.id::text;
+  return null;
+end;
+$$;
+revoke execute on function private.unlink_plan_savings() from public, anon, authenticated;
+
+create trigger events_unlink_savings
+  after delete on public.events
+  for each row execute function private.unlink_plan_savings();
 
 -- 5. Backup ------------------------------------------------------------------
 
