@@ -21,7 +21,11 @@ vi.mock('./viewer', () => ({
   useViewer: () => ({ userId: 'me', timeZone: 'UTC', profile: undefined }),
 }))
 vi.mock('./plan-expenses', () => ({ PlanExpenses: () => null }))
-vi.mock('@/features/savings/plan-savings', () => ({ PlanSavings: () => null }))
+vi.mock('@/features/savings/plan-savings', () => ({
+  PlanSavings: () => null,
+  StartPlanSavings: () => null,
+}))
+vi.mock('@/features/savings/use-savings', () => ({ useGroupSavings: () => ({}) }))
 vi.mock('./use-event', async (importOriginal) => ({
   ...(await importOriginal<typeof UseEvent>()),
   useEventRealtime: () => {},

@@ -34,6 +34,23 @@ describe('describeNotification', () => {
     )
     expect(made.body).toBe('Ben set a goal for Lake weekend, and you have a share')
     expect(made.target).toEqual({ to: '/plans/$eventId', params: { eventId: 'ev-1' } })
+    const percent = row('savings.created', {
+      actor_id: 'u-ben',
+      group_id: 'g-1',
+      name: 'Trail maps',
+      tracks: 'percent',
+    })
+    expect(describeNotification(percent, ctx).body).toBe(
+      'Ben set a goal for Trail maps, and you are in',
+    )
+    const removed = describeNotification(
+      row('savings.removed', { actor_id: 'u-ben', group_id: 'g-1', name: 'Trail maps' }),
+      ctx,
+    )
+    expect(removed.title).toBe('You are out of Trail maps')
+    expect(removed.body).toBe(
+      'Ben took you out of this savings goal. The progress you entered is gone.',
+    )
     const opened = describeNotification(
       row('savings.visibility_changed', {
         group_id: 'g-1',

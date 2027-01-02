@@ -10,7 +10,7 @@ import { renderWithProviders } from '@/test/render'
 import { db, emitChange, resetDb } from '@/test/supabase'
 import { formatDay, whoSees } from './format'
 import { GroupSavings, StartGroupSavings } from './group-savings'
-import { PlanSavings } from './plan-savings'
+import { PlanSavings, StartPlanSavings } from './plan-savings'
 import { useGroupSavings } from './use-savings'
 
 vi.mock('@/lib/supabase', () => import('@/test/supabase'))
@@ -68,7 +68,7 @@ const hidden = {
   ],
 }
 
-function seed(goals: unknown[]) {
+function seed(goals: unknown[], rsvps: Record<string, unknown>[] = []) {
   const people = [
     member(VIEWER, 'Ava Chen', 'owner'),
     member('u-ben', 'Ben Ortiz', 'admin'),
@@ -78,6 +78,7 @@ function seed(goals: unknown[]) {
   return resetDb({
     tables: {
       ...groupTables(group({ members: people })),
+      event_rsvps: rsvps,
       profiles: [
         viewerProfile,
         ...people.slice(1).map((p) => ({
@@ -92,13 +93,19 @@ function seed(goals: unknown[]) {
   }).respond('rpc:group_savings_goals', { data: goals })
 }
 
-function renderPlan(props: Partial<Parameters<typeof PlanSavings>[0]> = {}) {
-  renderWithProviders(
+function PlanHarness({ readOnly = false }: { readOnly?: boolean }) {
+  const goals = useGroupSavings('g-hike')
+  return (
     <>
-      <PlanSavings groupId="g-hike" event={event} readOnly={false} open {...props} />
+      {!readOnly && <StartPlanSavings groupId="g-hike" event={event} goals={goals} />}
+      <PlanSavings groupId="g-hike" event={event} goals={goals} readOnly={readOnly} />
       <Toaster label="Notifications" />
-    </>,
+    </>
   )
+}
+
+function renderPlan(props: { readOnly?: boolean } = {}) {
+  renderWithProviders(<PlanHarness {...props} />)
 }
 
 function GroupHarness({ readOnly = false }: { readOnly?: boolean }) {
@@ -133,7 +140,6 @@ describe('a plan with a goal', () => {
       name: t('savings.people.personLabel', { name: 'Ben' }),
     })
     expect(ben).toHaveAttribute('aria-valuenow', '100')
-    expect(goal.getByText(new RegExp(t('savings.trackerNote')))).toBeInTheDocument()
   })
 
   it('says what is hidden instead of showing a number that is not there', async () => {
@@ -182,6 +188,33 @@ describe('a plan with a goal', () => {
     expect(goal.getByText(t('savings.total.reached'))).toBeInTheDocument()
   })
 
+  it('keeps the day when only organizers see the total of a percent goal', async () => {
+    const thisYear = `${new Date().getFullYear()}-12-31`
+    seed([
+      row({
+        ...hidden,
+        tracks: 'percent',
+        currency: null,
+        target_cents: null,
+        due_on: thisYear,
+        people_open: false,
+        total_open: false,
+        saved: null,
+      }),
+    ])
+    renderPlan()
+    expect(within(await card()).getByText('By Dec 31')).toBeInTheDocument()
+  })
+
+  it('looks up the name of someone who just joined', async () => {
+    renderPlan()
+    await card()
+    const reads = () => db().queries('profiles').length
+    const before = reads()
+    emitChange('activity', 'INSERT', { verb: 'member.joined' })
+    await waitFor(() => expect(reads()).toBeGreaterThan(before))
+  })
+
   it('refetches when the goal moves or someone leaves, not for other news', async () => {
     renderPlan()
     await card()
@@ -208,43 +241,78 @@ describe('a plan with a goal', () => {
 })
 
 describe('updating progress', () => {
-  it('adds an amount in two taps and undoes it from the toast', async () => {
+  const openUpdate = async () => {
+    await user.click(within(await card()).getByRole('button', { name: t('savings.update.action') }))
+    return within(await screen.findByRole('dialog'))
+  }
+  const amount = (sheet: Awaited<ReturnType<typeof openUpdate>>) =>
+    sheet.getByRole('textbox', { name: t('savings.update.amountLabel') })
+
+  it('adds to the number in the box, saves only on Save, and can undo it', async () => {
     db().respond('rpc:set_savings_progress', { data: null })
     renderPlan()
-    await user.click(within(await card()).getByRole('button', { name: t('savings.update.action') }))
-    const sheet = within(await screen.findByRole('dialog', { name: t('savings.update.title') }))
+    const sheet = await openUpdate()
     expect(sheet.getByText(t('savings.sees.everyone'))).toBeInTheDocument()
+    expect(amount(sheet)).toHaveFocus()
+    await user.type(amount(sheet), '30')
+    await user.click(sheet.getByRole('button', { name: 'Add $50' }))
+    expect(amount(sheet)).toHaveValue('80')
     await user.click(sheet.getByRole('button', { name: 'Add $20' }))
+    expect(amount(sheet)).toHaveValue('100')
+    expect(db().rpcArgs('set_savings_progress')).toHaveLength(0)
+    await user.click(sheet.getByRole('button', { name: t('common.save') }))
     await user.click(await screen.findByRole('button', { name: t('common.undo') }))
     await waitFor(() => expect(db().rpcArgs('set_savings_progress')).toHaveLength(2))
     expect(db().rpcArgs('set_savings_progress')).toEqual([
-      { goal_id: 'goal-1', saved: 6000, people_open: true, total_open: true },
+      { goal_id: 'goal-1', saved: 10000, people_open: true, total_open: true },
       { goal_id: 'goal-1', saved: 4000, people_open: true, total_open: true },
     ])
   })
 
-  it('takes a typed number, and the whole share in one tap', async () => {
+  it('saves only a number that changes something, and reads an empty box as zero', async () => {
     db().respond('rpc:set_savings_progress', { data: null })
     renderPlan()
-    const goal = within(await card())
-    await user.click(goal.getByRole('button', { name: t('savings.update.action') }))
-    const field = await screen.findByRole('textbox', { name: t('savings.update.amountLabel') })
-    await user.clear(field)
-    expect(screen.getByRole('button', { name: t('common.save') })).toBeDisabled()
-    await user.type(field, '12.5')
-    await user.click(screen.getByRole('button', { name: t('common.save') }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    await user.click(goal.getByRole('button', { name: t('savings.update.action') }))
-    await user.click(await screen.findByRole('button', { name: t('savings.update.all') }))
-    await waitFor(() => expect(db().rpcArgs('set_savings_progress')).toHaveLength(2))
-    expect(db().rpcArgs('set_savings_progress')).toMatchObject([{ saved: 1250 }, { saved: 25000 }])
+    const sheet = await openUpdate()
+    const save = sheet.getByRole('button', { name: t('common.save') })
+    expect(save).toBeDisabled()
+    await user.click(sheet.getByRole('button', { name: t('savings.update.all') }))
+    expect(amount(sheet)).toHaveValue('250')
+    await user.type(amount(sheet), '40')
+    expect(save).toBeDisabled()
+    await user.clear(amount(sheet))
+    await user.click(save)
+    await waitFor(() => expect(db().rpcArgs('set_savings_progress')).toMatchObject([{ saved: 0 }]))
+  })
+
+  it('offers to undo the latest update only', async () => {
+    db().respond('rpc:set_savings_progress', { data: null })
+    renderPlan()
+    for (const add of ['Add $20', 'Add $50']) {
+      const sheet = await openUpdate()
+      await user.click(sheet.getByRole('button', { name: add }))
+      await user.click(sheet.getByRole('button', { name: t('common.save') }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    }
+    await screen.findByText(t('savings.update.saved', { saved: '$90.00', share: '$250.00' }))
+    expect(screen.getAllByRole('button', { name: t('common.undo') })).toHaveLength(1)
+  })
+
+  it('says the target is reached, once, when one person covers the rest', async () => {
+    db().respond('rpc:set_savings_progress', { data: null })
+    renderPlan()
+    const sheet = await openUpdate()
+    await user.type(amount(sheet), '700')
+    await user.click(sheet.getByRole('button', { name: t('common.save') }))
+    expect(await screen.findByText(t('savings.total.reached'))).toBeInTheDocument()
+    expect(screen.queryByText(t('savings.yours.done'))).toBeNull()
   })
 
   it('keeps the number back when more people can see it than it said', async () => {
     db().respond('rpc:set_savings_progress', { error: { message: 'savings_visibility_changed' } })
     renderPlan()
-    await user.click(within(await card()).getByRole('button', { name: t('savings.update.action') }))
-    await user.click(await screen.findByRole('button', { name: 'Add $20' }))
+    const sheet = await openUpdate()
+    await user.click(sheet.getByRole('button', { name: 'Add $20' }))
+    await user.click(sheet.getByRole('button', { name: t('common.save') }))
     expect(await screen.findByRole('alert')).toHaveTextContent(t('savings.update.changed'))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
@@ -266,6 +334,9 @@ describe('updating progress', () => {
     await user.click(goal.getByRole('button', { name: t('savings.update.action') }))
     const slider = await screen.findByRole('slider', { name: t('savings.update.percentLabel') })
     expect(slider).toHaveAttribute('aria-valuetext', '40%')
+    expect(slider).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: t('savings.update.all') }))
+    expect(slider).toHaveAttribute('aria-valuetext', '100%')
     await user.click(screen.getByRole('button', { name: t('common.save') }))
     expect(await screen.findByRole('alert')).toHaveTextContent(t('savings.errors.group_archived'))
   })
@@ -285,6 +356,10 @@ describe('updating progress', () => {
       await screen.findByRole('dialog', { name: t('savings.update.titleFor', { name: 'Sam' }) }),
     ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: t('savings.update.allFor') }))
+    await user.click(screen.getByRole('button', { name: t('common.save') }))
+    expect(
+      await screen.findByText(t('savings.update.doneFor', { name: 'Sam' })),
+    ).toBeInTheDocument()
     await waitFor(() =>
       expect(db().rpcArgs('set_savings_progress')).toMatchObject([
         { user_id: 'u-sam', saved: 25000 },
@@ -301,7 +376,11 @@ describe('making a goal', () => {
     const sheet = within(await screen.findByRole('dialog', { name: t('savings.form.createTitle') }))
     await user.click(sheet.getByRole('button', { name: t('savings.form.create') }))
     expect(await sheet.findByText(t('savings.form.targetRequired'))).toBeInTheDocument()
-    await user.type(sheet.getByRole('textbox', { name: t('savings.form.targetLabel') }), '1000')
+    const target = sheet.getByRole('textbox', { name: t('savings.form.targetLabel') })
+    await user.type(target, '0.03')
+    await user.click(sheet.getByRole('button', { name: t('savings.form.create') }))
+    expect(await sheet.findByText(t('savings.form.shareMissing'))).toBeInTheDocument()
+    await user.type(target, '1000')
     expect(sheet.getByText('4 people, $250.00 each')).toBeInTheDocument()
     await user.click(sheet.getByRole('button', { name: t('savings.form.create') }))
     await waitFor(() => expect(db().rpcArgs('create_savings_goal')).toHaveLength(1))
@@ -322,11 +401,24 @@ describe('making a goal', () => {
     })
   })
 
-  it('offers nothing for a plan that is over, or in an archived group', async () => {
-    seed([])
-    renderPlan({ open: false })
-    await waitFor(() => expect(db().rpcArgs('group_savings_goals')).not.toHaveLength(0))
-    expect(screen.queryByRole('button', { name: t('savings.startPlan') })).toBeNull()
+  it('puts the cursor on the target, and leaves out whoever cannot come', async () => {
+    seed(
+      [],
+      [
+        { event_id: 'ev-1', user_id: 'u-cleo', status: 'declined', updated_at: '2026-11-01' },
+        { event_id: 'ev-1', user_id: 'u-ben', status: 'maybe', updated_at: '2026-11-01' },
+      ],
+    )
+    renderPlan()
+    await user.click(await screen.findByRole('button', { name: t('savings.startPlan') }))
+    const sheet = within(await screen.findByRole('dialog'))
+    expect(await sheet.findByRole('textbox', { name: t('savings.form.targetLabel') })).toHaveFocus()
+    expect(sheet.getByText('3 people, equal shares')).toBeInTheDocument()
+    await user.click(
+      sheet.getByRole('button', { name: `${t('savings.form.change')}: ${t('savings.form.who')}` }),
+    )
+    expect(sheet.getByRole('checkbox', { name: 'Cleo' })).not.toBeChecked()
+    expect(sheet.getByRole('checkbox', { name: 'Ben' })).toBeChecked()
   })
 
   it('hands out exact shares and says what is left over', async () => {
@@ -346,7 +438,21 @@ describe('making a goal', () => {
     await user.type(ben, '30')
     expect(sheet.getByText(t('savings.form.left', { amount: '$20.00' }))).toBeInTheDocument()
     await user.click(sheet.getByRole('button', { name: t('savings.form.create') }))
+    await waitFor(() =>
+      expect(sheet.getByText(t('savings.form.left', { amount: '$20.00' }))).toHaveFocus(),
+    )
     expect(db().rpcArgs('create_savings_goal')).toHaveLength(0)
+    await user.type(ben, '0')
+    await user.type(
+      sheet.getByRole('textbox', { name: t('savings.form.shareOf', { name: 'You' }) }),
+      '100',
+    )
+    await user.click(sheet.getByRole('button', { name: t('savings.form.create') }))
+    expect(await sheet.findByText(t('savings.form.shareMissing'))).toBeInTheDocument()
+    await user.type(
+      sheet.getByRole('textbox', { name: t('savings.form.shareOf', { name: 'You' }) }),
+      '50',
+    )
     await user.clear(ben)
     await user.type(ben, '50')
     await user.click(sheet.getByRole('button', { name: t('savings.form.create') }))
@@ -391,7 +497,8 @@ describe('making a goal', () => {
     expect(sheet.getByText(t('savings.form.addsUp'))).toBeInTheDocument()
     await user.click(people.getByRole('radio', organizers))
     expect(sheet.queryByText(t('savings.form.addsUp'))).toBeNull()
-    expect(sheet.getByText(t('savings.visibility.allHidden'))).toBeInTheDocument()
+    // The switches and the preview say it; one more sentence would only repeat them.
+    expect(sheet.queryByText(t('savings.visibility.allHidden'))).toBeNull()
     await user.click(total.getByRole('radio', { name: t('savings.form.everyone') }))
     expect(sheet.getByText(t('savings.form.givesAway'))).toBeInTheDocument()
   })
@@ -431,6 +538,19 @@ describe('changing a goal', () => {
     ])
   })
 
+  it('starts exact shares from what is equal now, not from when the goal was made', async () => {
+    renderPlan()
+    const sheet = await edit()
+    await user.type(sheet.getByRole('textbox', { name: t('savings.form.targetLabel') }), '2000')
+    await user.click(
+      sheet.getByRole('button', { name: `${t('savings.form.change')}: ${t('savings.form.who')}` }),
+    )
+    await user.click(sheet.getByRole('radio', { name: t('savings.form.split.exact') }))
+    expect(
+      sheet.getByRole('textbox', { name: t('savings.form.shareOf', { name: 'Ben' }) }),
+    ).toHaveValue('500')
+  })
+
   it('warns that taking someone out drops their number', async () => {
     renderPlan()
     const sheet = await edit()
@@ -464,11 +584,49 @@ describe("a group's goals", () => {
     renderWithProviders(<GroupHarness />)
     const link = await screen.findByRole('link', { name: /Lake weekend/ })
     expect(link).toHaveAttribute('href', '/plans/ev-1')
-    expect(link).toHaveTextContent('Your progress: $40.00 of $250.00')
+    expect(link).toHaveAccessibleName('Lake weekend You: $40.00 of $250.00')
     expect(screen.getByRole('heading', { name: 'New sofa' })).toBeInTheDocument()
     expect(screen.getAllByText(t('savings.trackerNote'))).toHaveLength(1)
+    // One "?" for the section, none on the cards.
+    expect(screen.getAllByRole('button', { name: t('help.topics.savingsGoals') })).toHaveLength(1)
     expect(screen.queryByRole('button', { name: t('savings.startGroup') })).toBeNull()
     expect(screen.getByRole('button', { name: t('savings.newGoal') })).toBeInTheDocument()
+  })
+
+  it('shows your own progress in a row that has the total too', async () => {
+    seed([row()])
+    renderWithProviders(<GroupHarness />)
+    expect(await screen.findByRole('link', { name: /Lake weekend/ })).toHaveAccessibleName(
+      'Lake weekend $340.00 of $1,000.00 You: $40.00 of $250.00',
+    )
+  })
+
+  it('takes no day that has passed, except the one a goal already had', async () => {
+    seed([row({ id: 'goal-2', event_id: null, name: 'New sofa', due_on: '2026-01-10' })]).respond(
+      'rpc:update_savings_goal',
+      { data: null },
+    )
+    renderWithProviders(<GroupHarness />)
+    await user.click(
+      await screen.findByRole('button', { name: t('savings.editNamed', { name: 'New sofa' }) }),
+    )
+    const sheet = within(await screen.findByRole('dialog'))
+    const due = sheet.getByLabelText(t('savings.form.dueLabel'))
+    const save = sheet.getByRole('button', { name: t('common.save') })
+    expect(sheet.getByRole('textbox', { name: t('savings.form.nameLabel') })).toHaveAttribute(
+      'maxlength',
+      '60',
+    )
+    await user.type(due, '2026-01-11')
+    await user.click(save)
+    expect(await sheet.findByText(t('savings.form.duePassed'))).toBeInTheDocument()
+    await user.type(due, '2026-01-10')
+    await user.click(save)
+    await waitFor(() =>
+      expect(db().rpcArgs('update_savings_goal')).toMatchObject([
+        { payload: { due_on: '2026-01-10' } },
+      ]),
+    )
   })
 
   it('needs a name when there is no plan to name it after', async () => {

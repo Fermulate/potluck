@@ -1,4 +1,10 @@
-import { savingsKeys, savingsQueries, setSavingsProgress, type SavingsGoal } from '@potluck/api'
+import {
+  moneyKeys,
+  savingsKeys,
+  savingsQueries,
+  setSavingsProgress,
+  type SavingsGoal,
+} from '@potluck/api'
 import { t } from '@potluck/i18n'
 import { toast } from '@potluck/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -30,6 +36,8 @@ export function useGroupSavings(groupId: string) {
       // A deleted goal, and people who join or leave, show up in the feed.
       if (payload.table === 'activity' && !/^(savings|member|event)\./.test(verb ?? '')) return
       refresh()
+      // Someone new needs a name on their row, and a place in the goal form.
+      if (verb?.startsWith('member.')) bump(moneyKeys.people(), moneyKeys.groupInfo(groupId))
     },
     refresh,
   )
@@ -50,6 +58,9 @@ export function useRefreshSavings(groupId: string) {
   )
 }
 
+/** One toast for every update: a newer one takes the place, and the Undo, of the one before. */
+const PROGRESS_TOAST = 'savings-progress'
+
 /**
  * Saves one person's number and offers to undo it. Throws when it did not save. `goal` is the one
  * on screen, so a number (or its undo) never lands where more people can see it than it said.
@@ -61,13 +72,14 @@ export function useSaveProgress(groupId: string, goal: SavingsGoal) {
       await setSavingsProgress(supabase, goal, input.saved, input.userId)
       await refresh()
       toast.success(input.message, {
+        id: PROGRESS_TOAST,
         duration: 8000,
         action: {
           label: t('common.undo'),
           onClick: () => {
             setSavingsProgress(supabase, goal, input.previous, input.userId)
               .then(() => {
-                toast(t('savings.update.undone'))
+                toast(t('savings.update.undone'), { id: PROGRESS_TOAST, action: undefined })
                 return refresh()
               })
               .catch((error: unknown) => toast.error(savingsErrorMessage(error)))

@@ -1,7 +1,8 @@
-import type { SavingsGoal, SavingsPerson } from '@potluck/api'
+import { moneyKeys, type SavingsGoal, type SavingsPerson } from '@potluck/api'
 import { dayKey, minorUnits, savingsPercent, weeklySavings } from '@potluck/core'
 import { t } from '@potluck/i18n'
-import { Avatar, Button, Card, Confetti, IconButton, ProgressBar, toast } from '@potluck/ui'
+import { Avatar, Button, Card, Confetti, IconButton, ProgressBar } from '@potluck/ui'
+import { useIsFetching } from '@tanstack/react-query'
 import { Eye, EyeOff, Pencil, PiggyBank } from 'lucide-react'
 import { useState } from 'react'
 import { useNameOf, usePeople } from '@/features/expenses/money-data'
@@ -10,6 +11,7 @@ import { useNow } from '@/features/plans/use-now'
 import { useViewer } from '@/features/plans/viewer'
 import { avatarSrc } from '@/lib/queries'
 import {
+  doneLine,
   formatDay,
   formatPercent,
   formatSaved,
@@ -56,32 +58,24 @@ export function SavingsCard({ groupId, goal, readOnly, title }: SavingsCardProps
     setUpdating(person)
     setSheetOpen(true)
   }
-  // Reaching your share or the whole target, once, when it happens.
-  const celebrate = (person: SavingsPerson, saved: number) => {
-    const before = person.saved ?? 0
-    const reached = (from: number, to: number, all: number) => from < all && to >= all
-    const together =
-      goal.tracks === 'amount' &&
-      goal.saved !== null &&
-      reached(goal.saved, goal.saved - before + saved, targetOf(goal))
-    if (together) toast.success(t('savings.total.reached'))
-    if (together || reached(before, saved, shareOf(goal, person))) setParty((n) => n + 1)
-  }
-
   return (
     <>
       <Card asChild padding="roomy">
         <section aria-labelledby={goalHeadingId(goal.id)} className="flex flex-col gap-5">
-          <div className="flex items-center gap-2">
-            <PiggyBank aria-hidden className="size-5 shrink-0 text-saffron-ink" />
+          <div className="flex items-start gap-2">
+            <PiggyBank aria-hidden className="mt-1 size-5 shrink-0 text-saffron-ink" />
             <Heading
               id={goalHeadingId(goal.id)}
               tabIndex={-1}
-              className="min-w-0 text-xl font-bold tracking-tight text-balance wrap-anywhere"
+              title={title}
+              className="line-clamp-2 min-w-0 text-xl font-bold tracking-tight wrap-anywhere"
             >
               {title ?? t('savings.title')}
             </Heading>
-            <GoodToKnow topic="savingsGoals" tip="savingsGoals" align="start" />
+            {/* In a list the heading above has it, once for all of them. */}
+            {!title && (
+              <GoodToKnow topic="savingsGoals" tip="savingsGoals" align="start" className="mt-1" />
+            )}
             {canEdit && (
               <IconButton
                 label={title ? t('savings.editNamed', { name: title }) : t('savings.edit')}
@@ -125,11 +119,15 @@ export function SavingsCard({ groupId, goal, readOnly, title }: SavingsCardProps
                 <p className="text-sm font-semibold text-olive-ink">{t('savings.total.reached')}</p>
               )}
             </div>
+          ) : goal.targetCents !== null ? (
+            <p className="tabular text-mute">
+              {t('savings.total.goal', { target: formatSaved(goal, goal.targetCents) })}
+              {goal.dueOn && ` ${t('savings.total.by', { date: formatDay(goal.dueOn, today) })}`}
+            </p>
           ) : (
-            goal.targetCents !== null && (
+            goal.dueOn && (
               <p className="tabular text-mute">
-                {t('savings.total.goal', { target: formatSaved(goal, goal.targetCents) })}
-                {goal.dueOn && ` ${t('savings.total.by', { date: formatDay(goal.dueOn, today) })}`}
+                {t('savings.total.due', { date: formatDay(goal.dueOn, today) })}
               </p>
             )
           )}
@@ -148,6 +146,7 @@ export function SavingsCard({ groupId, goal, readOnly, title }: SavingsCardProps
               goal={goal}
               person={mine}
               today={today}
+              together={percent !== null && percent >= 100}
               onUpdate={readOnly ? undefined : () => update(mine)}
             />
           ) : (
@@ -171,7 +170,6 @@ export function SavingsCard({ groupId, goal, readOnly, title }: SavingsCardProps
               {visibilityLine(goal)}
               {!(goal.peopleOpen && goal.totalOpen) &&
                 ` ${t('savings.visibility.organizers', { names })}`}
-              {!title && <span className="mt-1 block">{t('savings.trackerNote')}</span>}
             </span>
           </p>
         </section>
@@ -183,7 +181,7 @@ export function SavingsCard({ groupId, goal, readOnly, title }: SavingsCardProps
           groupId={groupId}
           goal={goal}
           person={goal.people.find((p) => p.userId === updating.userId) ?? updating}
-          onSaved={(saved) => celebrate(updating, saved)}
+          onReached={() => setParty((n) => n + 1)}
         />
       )}
       {canEdit && (
@@ -198,11 +196,14 @@ function MyProgress({
   goal,
   person,
   today,
+  together,
   onUpdate,
 }: {
   goal: SavingsGoal
   person: SavingsPerson
   today: string
+  /** The card already says the target is reached. */
+  together: boolean
   onUpdate?: () => void
 }) {
   const saved = person.saved ?? 0
@@ -220,7 +221,9 @@ function MyProgress({
     saved > share
       ? t('savings.yours.extra', { amount: formatSaved(goal, saved - share) })
       : saved === share
-        ? t('savings.yours.done')
+        ? together
+          ? null
+          : doneLine(goal, null)
         : weekly !== null && goal.dueOn
           ? t('savings.yours.weekly', {
               amount: formatStep(goal, weekly),
@@ -276,8 +279,14 @@ function PeopleProgress({
   const people = usePeople()
   const nameOf = useNameOf()
   const [all, setAll] = useState(false)
+  // Someone who just joined has no name here for a moment: their row waits for it.
+  const naming = useIsFetching({ queryKey: moneyKeys.people() }) > 0
   const rows = goal.people
-    .flatMap((p) => (p.saved === null || p.userId === viewerId ? [] : [{ ...p, saved: p.saved }]))
+    .flatMap((p) =>
+      p.saved === null || p.userId === viewerId || (naming && !people.has(p.userId))
+        ? []
+        : [{ ...p, saved: p.saved }],
+    )
     .sort((a, b) => nameOf(a.userId).localeCompare(nameOf(b.userId)))
   if (rows.length === 0) return null
   // Never a button that only uncovers one more.

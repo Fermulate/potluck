@@ -5,8 +5,9 @@ import { Button, Card, ProgressBar } from '@potluck/ui'
 import { Link } from '@tanstack/react-router'
 import { ChevronRight, PiggyBank, Plus } from 'lucide-react'
 import { useState } from 'react'
+import { GoodToKnow } from '@/features/help/help'
 import { useUserId } from '@/lib/auth'
-import { formatSaved, shareOf, targetOf } from './format'
+import { progressText, shareOf, targetOf } from './format'
 import { GoalSheet } from './goal-sheet'
 import { SavingsCard } from './savings-card'
 
@@ -56,7 +57,10 @@ export function GroupSavings({
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3 px-1">
-        <h3 className="text-lg font-bold">{t('savings.listTitle')}</h3>
+        <div className="flex items-center gap-2">
+          <h3 className="text-lg font-bold">{t('savings.listTitle')}</h3>
+          <GoodToKnow topic="savingsGoals" tip="savingsGoals" align="start" />
+        </div>
         {!readOnly && (
           <Button
             variant="ghost"
@@ -90,48 +94,50 @@ export function GroupSavings({
   )
 }
 
-/** The overall number when the viewer may see it, their own otherwise. */
+/**
+ * A plan's goal in one row: everyone together when the viewer may see it, and always their own
+ * progress. The bar shows the first of the two; the words say both, so it stays out of the
+ * link's name.
+ */
 function PlanGoalRow({ goal }: { goal: SavingsGoal }) {
   const viewerId = useUserId()
   const mine = goal.people.find((p) => p.userId === viewerId)
-  const shown =
-    goal.saved !== null
-      ? { saved: goal.saved, target: targetOf(goal), label: t('savings.total.label') }
-      : mine && mine.saved !== null
-        ? { saved: mine.saved, target: shareOf(goal, mine), label: t('savings.yours.label') }
-        : null
-  const text =
-    shown &&
-    (goal.currency
-      ? t('savings.total.amount', {
-          saved: formatSaved(goal, shown.saved),
-          target: formatSaved(goal, shown.target),
-        })
-      : formatSaved(goal, shown.saved))
-  const percent = shown ? savingsPercent(shown.saved, shown.target) : 0
+  const own =
+    mine && mine.saved !== null ? { saved: mine.saved, target: shareOf(goal, mine) } : null
+  const total = goal.saved === null ? null : { saved: goal.saved, target: targetOf(goal) }
+  const bar = total ?? own
+  const percent = bar ? savingsPercent(bar.saved, bar.target) : 0
   return (
     <Link
       to="/plans/$eventId"
       params={{ eventId: goal.eventId! }}
       className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-sunken/60"
     >
-      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <span className="truncate font-semibold">{goal.name}</span>
-        {shown && (
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="truncate font-semibold">{goal.name}</div>
+        {bar && (
           <>
-            <ProgressBar
-              size="sm"
-              value={percent / 100}
-              tone={percent >= 100 ? 'olive' : 'saffron'}
-              label={shown.label}
-              valueText={text ?? undefined}
-            />
-            <span className="tabular text-sm text-mute">
-              {goal.saved === null ? `${shown.label}: ${text}` : text}
-            </span>
+            <div aria-hidden>
+              <ProgressBar
+                size="sm"
+                value={percent / 100}
+                tone={percent >= 100 ? 'olive' : 'saffron'}
+                label={goal.name}
+              />
+            </div>
+            <div className="flex flex-wrap justify-between gap-x-3 tabular text-sm text-mute">
+              {total && <div>{progressText(goal, total.saved, total.target)}</div>}
+              {own && (
+                <div>
+                  {t('savings.yours.short', {
+                    progress: progressText(goal, own.saved, own.target),
+                  })}
+                </div>
+              )}
+            </div>
           </>
         )}
-      </span>
+      </div>
       <ChevronRight aria-hidden className="size-5 shrink-0 text-mute" />
     </Link>
   )

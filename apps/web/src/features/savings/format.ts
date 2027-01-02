@@ -22,7 +22,7 @@ export function formatStep(goal: Pick<SavingsGoal, 'currency'>, value: number): 
 
 /** A goal's day, with the year only when it is not this one. */
 export function formatDay(day: string, today: string): string {
-  const style = day.slice(0, 4) === today.slice(0, 4) ? 'dayMonth' : 'medium'
+  const style = day.slice(0, 4) === today.slice(0, 4) ? 'dayMonth' : 'dayMonthYear'
   return formatDate(day, { timeZone: 'UTC', style })
 }
 
@@ -76,6 +76,30 @@ export function visibilityLine({
 
 export function savingsErrorMessage(error: unknown): string {
   return errorMessage(error, 'savings.errors')
+}
+
+/** Said when someone is all the way there. `name` is for someone else, null for the viewer. */
+export function doneLine(goal: Pick<SavingsGoal, 'tracks'>, name: string | null): string {
+  if (goal.tracks === 'percent') {
+    return name === null
+      ? t('savings.yours.donePercent')
+      : t('savings.update.donePercentFor', { name })
+  }
+  return name === null ? t('savings.yours.done') : t('savings.update.doneFor', { name })
+}
+
+/** How far someone or everyone is, in words: "$120.00 of $250.00", or "40%". */
+export function progressText(
+  goal: Pick<SavingsGoal, 'currency'>,
+  saved: number,
+  target: number,
+): string {
+  return goal.currency
+    ? t('savings.total.amount', {
+        saved: formatSaved(goal, saved),
+        target: formatSaved(goal, target),
+      })
+    : formatPercent(saved)
 }
 
 /** The heading of a goal's card. */

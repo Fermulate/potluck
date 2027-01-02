@@ -284,7 +284,18 @@ export function describeNotification(n: NotificationRow, ctx: DescribeContext): 
     case 'savings.created':
       return {
         title: t('notifications.types.savings.created.title'),
-        body: t('notifications.types.savings.created.body', { actor, goal: str(d.name) ?? '' }),
+        // Nobody has a share when a goal tracks percent only.
+        body:
+          d.tracks === 'percent'
+            ? t('notifications.types.savings.created.bodyIn', { actor, goal: str(d.name) ?? '' })
+            : t('notifications.types.savings.created.body', { actor, goal: str(d.name) ?? '' }),
+        kind: 'plan',
+        target: toSavings(),
+      }
+    case 'savings.removed':
+      return {
+        title: t('notifications.types.savings.removed.title', { goal: str(d.name) ?? '' }),
+        body: t('notifications.types.savings.removed.body', { actor }),
         kind: 'plan',
         target: toSavings(),
       }

@@ -1,13 +1,14 @@
 import {
   createSavingsGoal,
   deleteSavingsGoal,
+  planQueries,
   updateSavingsGoal,
   type MoneyMember,
   type SavingsGoal,
   type SavingsSplit,
   type SavingsTracks,
 } from '@potluck/api'
-import { splitEqual } from '@potluck/core'
+import { splitEqual, weeklySavings } from '@potluck/core'
 import { formatMoney, intlLocale, t } from '@potluck/i18n'
 import {
   Avatar,
@@ -24,6 +25,7 @@ import {
   Skeleton,
   toast,
 } from '@potluck/ui'
+import { useQuery } from '@tanstack/react-query'
 import { Check, X } from 'lucide-react'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { CompactMoneyInput } from '@/features/expenses/form/compact-inputs'
@@ -55,16 +57,23 @@ interface GoalSheetProps {
 export function GoalSheet(props: GoalSheetProps) {
   const session = useOpenCount(props.open)
   const group = useMoneyGroup(props.groupId).data
+  // Who said they cannot come to the plan. A poll has no answers yet, and the form opens without
+  // them if they do not load.
+  const planId = props.event?.id
+  const rsvps = useQuery({ ...planQueries.rsvps(supabase, planId ?? ''), enabled: !!planId })
   const title = props.goal ? t('savings.form.editTitle') : t('savings.form.createTitle')
   return (
     <Sheet open={props.open} onOpenChange={props.onOpenChange}>
-      {group ? (
+      {group && !(planId && rsvps.isPending) ? (
         <GoalForm
           key={session}
           {...props}
           title={title}
           groupCurrency={group.currency}
           members={group.members.filter((m) => !m.deleted_at)}
+          notComing={(rsvps.data ?? [])
+            .filter((a) => a.status === 'declined')
+            .map((a) => a.user_id)}
         />
       ) : (
         <SheetContent title={title} closeLabel={t('common.close')}>
@@ -75,7 +84,10 @@ export function GoalSheet(props: GoalSheetProps) {
   )
 }
 
-type Problem = 'name' | 'target' | 'people'
+type Problem = 'name' | 'target' | 'people' | 'due'
+
+/** As the database has it (`private.check_savings_name`). */
+const NAME_MAX = 60
 
 function GoalForm({
   onOpenChange,
@@ -85,7 +97,14 @@ function GoalForm({
   title,
   groupCurrency,
   members,
-}: GoalSheetProps & { title: string; groupCurrency: string; members: MoneyMember[] }) {
+  notComing,
+}: GoalSheetProps & {
+  title: string
+  groupCurrency: string
+  members: MoneyMember[]
+  /** Left out of a new goal until someone ticks them. */
+  notComing: string[]
+}) {
   const { userId, timeZone } = useViewer()
   const nameOf = useNameOf()
   const online = useOnline()
@@ -100,10 +119,17 @@ function GoalForm({
   const [dueOn, setDueOn] = useState(goal?.dueOn ?? '')
   const [split, setSplit] = useState<SavingsSplit>(goal?.split ?? 'equal')
   const [picked, setPicked] = useState(
-    () => new Set(goal ? goal.people.map((p) => p.userId) : members.map((m) => m.id)),
+    () =>
+      new Set(
+        goal
+          ? goal.people.map((p) => p.userId)
+          : members.map((m) => m.id).filter((id) => !notComing.includes(id)),
+      ),
   )
   const [exact, setExact] = useState<Record<string, number | null>>(() =>
-    Object.fromEntries((goal?.people ?? []).map((p) => [p.userId, p.shareCents])),
+    Object.fromEntries(
+      (goal?.split === 'exact' ? goal.people : []).map((p) => [p.userId, p.shareCents]),
+    ),
   )
   const [peopleOpen, setPeopleOpen] = useState(goal?.peopleOpen ?? true)
   const [totalOpen, setTotalOpen] = useState(goal?.totalOpen ?? true)
@@ -114,8 +140,9 @@ function GoalForm({
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // A new goal may have been made even though the reply never came. The fields hold still so
-  // trying again (same request id) gets that goal back, not one that differs from the screen.
+  // A new goal may have been made even though the reply never came. The fields hold still, as
+  // while it is being saved, so trying again (same request id) gets that goal back, not one that
+  // differs from the screen.
   const [unreached, setUnreached] = useState(false)
 
   const forPlan = !!(event ?? goal?.eventId)
@@ -131,10 +158,33 @@ function GoalForm({
     goal?.organizers ??
     members.filter((m) => m.role !== 'member' || m.id === userId).map((m) => m.id)
 
+  const today = todayIn(timeZone)
+
+  // Every equal share needs at least one cent; an exact one needs a number.
+  const unshared =
+    amounts &&
+    !!target &&
+    (split === 'equal' ? target < ids.length : left === 0 && ids.some((id) => !exact[id]))
+  // What is wrong with who is in, said next to the heading so it shows however long the list is.
+  const handingOut = amounts && split === 'exact' && left !== 0
+  const peopleProblem =
+    ids.length === 0
+      ? t('savings.form.peopleRequired')
+      : handingOut
+        ? left > 0
+          ? t('savings.form.left', { amount: money(left) })
+          : t('savings.form.over', { amount: money(-left) })
+        : split === 'exact' && unshared
+          ? t('savings.form.shareMissing')
+          : null
+  // A goal whose day has passed since can keep it.
+  const duePassed = !!dueOn && dueOn < today && dueOn !== goal?.dueOn
+
   const check = (): Problem | null => {
     if (!forPlan && !name.trim()) return 'name'
-    if (amounts && !target) return 'target'
-    if (ids.length === 0 || (amounts && split === 'exact' && left !== 0)) return 'people'
+    if (amounts && (!target || (split === 'equal' && unshared))) return 'target'
+    if (peopleProblem) return 'people'
+    if (!forPlan && duePassed) return 'due'
     return null
   }
 
@@ -143,7 +193,13 @@ function GoalForm({
     setProblem(found)
     setError(null)
     if (found) {
-      if (found !== 'people') document.getElementById(`${formId}-${found}`)?.focus()
+      // After the list has opened up, when that is where the problem is.
+      setTimeout(() => {
+        const spot = document.getElementById(`${formId}-${found}`)
+        // The line about shares sticks to the top, so bring the list under it back too.
+        if (found === 'people') scrollSheetTo(spot?.closest('[role="group"]'))
+        spot?.focus()
+      })
       return
     }
     const settings = {
@@ -229,7 +285,7 @@ function GoalForm({
           if (online && !busy) void submit()
         }}
       >
-        <fieldset disabled={unreached} className="contents">
+        <fieldset disabled={unreached || (busy && !goal)} className="contents">
           {!forPlan && (
             <Field
               id={`${formId}-name`}
@@ -240,7 +296,7 @@ function GoalForm({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={t('savings.form.namePlaceholder')}
-                maxLength={120}
+                maxLength={NAME_MAX}
                 autoFocus={!goal}
               />
             </Field>
@@ -267,9 +323,15 @@ function GoalForm({
             <Field
               id={`${formId}-target`}
               label={t('savings.form.targetLabel')}
-              error={problem === 'target' && !target && t('savings.form.targetRequired')}
+              error={
+                problem === 'target' &&
+                (!target
+                  ? t('savings.form.targetRequired')
+                  : split === 'equal' && unshared && t('savings.form.shareMissing'))
+              }
             >
               <MoneyInput
+                autoFocus={!goal && forPlan}
                 value={target}
                 onValueChange={setTarget}
                 currency={currency}
@@ -277,7 +339,7 @@ function GoalForm({
                 // People's numbers are in this currency, so it stays once the goal exists.
                 onCurrencyPress={goal ? undefined : () => setPickingCurrency(true)}
                 currencyButtonLabel={`${t('savings.form.currencyLabel')}, ${currency}`}
-                className="w-full rounded-input bg-sunken py-5"
+                className="w-full rounded-input bg-sunken px-4 py-5"
               />
             </Field>
           )}
@@ -292,6 +354,8 @@ function GoalForm({
               money,
             })}
             forceOpen={problem === 'people'}
+            problem={problem === 'people' || handingOut ? peopleProblem : null}
+            problemId={`${formId}-people`}
           >
             {amounts && (
               <SegmentedControl<SavingsSplit>
@@ -300,7 +364,8 @@ function GoalForm({
                 label={t('savings.form.split.label')}
                 value={split}
                 onValueChange={(next) => {
-                  if (next === 'exact' && ids.every((id) => !exact[id])) setExact(equalShares)
+                  // Shares that no longer fit the target or the people start over from equal ones.
+                  if (next === 'exact' && left !== 0) setExact(equalShares)
                   setSplit(next)
                 }}
                 options={[
@@ -351,18 +416,6 @@ function GoalForm({
                 )
               })}
             </ul>
-            {amounts && split === 'exact' && left !== 0 && (
-              <p role="status" className="text-right text-sm font-semibold text-tomato-ink">
-                {left > 0
-                  ? t('savings.form.left', { amount: money(left) })
-                  : t('savings.form.over', { amount: money(-left) })}
-              </p>
-            )}
-            {problem === 'people' && ids.length === 0 && (
-              <p role="alert" className="text-sm font-medium text-tomato-ink">
-                {t('savings.form.peopleRequired')}
-              </p>
-            )}
             {goal?.people.some((p) => !!p.saved && !picked.has(p.userId)) && (
               <p role="status" className="text-sm text-mute">
                 {t('savings.form.takenOut')}
@@ -371,10 +424,20 @@ function GoalForm({
           </Disclosure>
 
           {!forPlan && (
-            <Field label={t('savings.form.dueLabel')} hint={t('savings.form.dueHint')}>
+            <Field
+              id={`${formId}-due`}
+              label={t('savings.form.dueLabel')}
+              hint={
+                // No weekly pace for the last two weeks, so no promise of one either.
+                !dueOn || weeklySavings(1, today, dueOn) !== null
+                  ? t('savings.form.dueHint')
+                  : t('common.optional')
+              }
+              error={problem === 'due' && duePassed && t('savings.form.duePassed')}
+            >
               <Input
                 type="date"
-                min={todayIn(timeZone)}
+                min={today}
                 value={dueOn}
                 onChange={(e) => setDueOn(e.target.value)}
               />
@@ -385,6 +448,8 @@ function GoalForm({
             label={t('savings.form.visibility')}
             help={<GoodToKnow topic="savingsVisibility" tip="savingsVisibility" align="start" />}
             summary={visibilityLine({ peopleOpen, totalOpen })}
+            // The switches and the preview say it then.
+            summaryWhenOpen={false}
           >
             <AudienceSetting
               label={t('savings.form.peopleSetting')}
@@ -436,7 +501,7 @@ function GoalForm({
         onOpenChange={setPickingCurrency}
         value={currency}
         groupCurrency={groupCurrency}
-        spentAt={todayIn(timeZone)}
+        spentAt={today}
         onSelect={setCurrency}
       />
       <ConfirmDialog
@@ -462,6 +527,15 @@ function GoalForm({
       />
     </SheetContent>
   )
+}
+
+/** Scrolls the sheet's own body, and nothing around it, so that `part` starts at its top. */
+function scrollSheetTo(part: Element | null | undefined) {
+  let body = part?.parentElement
+  while (body && getComputedStyle(body).overflowY !== 'auto') body = body.parentElement
+  if (part && body) {
+    body.scrollTop += part.getBoundingClientRect().top - body.getBoundingClientRect().top
+  }
 }
 
 function peopleSummary({
@@ -491,14 +565,22 @@ function peopleSummary({
 function Disclosure({
   label,
   summary,
+  summaryWhenOpen = true,
   help,
   forceOpen = false,
+  problem = null,
+  problemId,
   children,
 }: {
   label: string
   summary: string
+  summaryWhenOpen?: boolean
   help?: ReactNode
   forceOpen?: boolean
+  /** What keeps the form from saving. Takes the summary's place and stays in view. */
+  problem?: string | null
+  /** Id of that line, for moving there. */
+  problemId?: string
   children: ReactNode
 }) {
   const [opened, setOpened] = useState(false)
@@ -506,13 +588,29 @@ function Disclosure({
   const id = useId()
   return (
     <div role="group" aria-labelledby={id} className="flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-3">
+      <div
+        className={cn(
+          'flex items-start justify-between gap-3 bg-card',
+          problem && open && 'sticky top-0 z-10 py-2',
+        )}
+      >
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-sm font-semibold">
             <span id={id}>{label}</span>
             {help}
           </div>
-          <p className="mt-0.5 text-sm text-mute">{summary}</p>
+          {problem ? (
+            <p
+              id={problemId}
+              tabIndex={-1}
+              role="status"
+              className="mt-0.5 scroll-mt-10 text-sm font-semibold text-tomato-ink outline-none"
+            >
+              {problem}
+            </p>
+          ) : (
+            (!open || summaryWhenOpen) && <p className="mt-0.5 text-sm text-mute">{summary}</p>
+          )}
         </div>
         {!open && (
           <Button

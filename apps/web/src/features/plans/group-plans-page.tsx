@@ -141,8 +141,6 @@ export function GroupPlansPage({ groupId }: { groupId: string }) {
         </Appear>
       )}
 
-      {savings}
-
       <section className="flex flex-col gap-3">
         <h3 className="px-1 text-lg font-bold">{t('events.sections.groupTimeline')}</h3>
         {days.length > 0 ? (
@@ -157,6 +155,8 @@ export function GroupPlansPage({ groupId }: { groupId: string }) {
           <p className="flourish text-xl text-mute">{t('timeline.empty.body')}</p>
         )}
       </section>
+
+      {savings}
 
       {past.length > 0 && (
         <section className="flex flex-col gap-3">

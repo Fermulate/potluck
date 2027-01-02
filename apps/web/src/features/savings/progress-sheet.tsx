@@ -3,13 +3,14 @@ import { savingsSteps } from '@potluck/core'
 import { intlLocale, t } from '@potluck/i18n'
 import { Button, MoneyInput, Sheet, SheetContent } from '@potluck/ui'
 import { Eye, EyeOff } from 'lucide-react'
-import { useId, useState, type FormEvent } from 'react'
+import { useCallback, useId, useState, type FormEvent } from 'react'
 import { useNameOf } from '@/features/expenses/money-data'
 import { OfflineSaveNote } from '@/features/shell/offline'
 import { useUserId } from '@/lib/auth'
 import { errorCode } from '@/lib/errors'
 import { useOnline } from '@/lib/online'
 import {
+  doneLine,
   formatPercent,
   formatSaved,
   formatStep,
@@ -26,12 +27,13 @@ interface ProgressSheetProps {
   goal: SavingsGoal
   /** Whose number: the viewer's, or someone's who is not on Potluck yet. */
   person: SavingsPerson
-  /** Called after a save with the new number. */
-  onSaved: (saved: number) => void
+  /** Called after a save that got them, or everyone together, all the way. */
+  onReached: () => void
 }
 
 /**
- * Update a number: one tap on an amount to add, or type it. Who is going to see it is said first.
+ * Update a number: type it, or tap an amount to add to it, then save. Who is going to see it is
+ * said first.
  */
 export function ProgressSheet(props: ProgressSheetProps) {
   const session = useOpenCount(props.open)
@@ -42,7 +44,7 @@ export function ProgressSheet(props: ProgressSheetProps) {
   )
 }
 
-function ProgressForm({ onOpenChange, groupId, goal, person, onSaved }: ProgressSheetProps) {
+function ProgressForm({ onOpenChange, groupId, goal, person, onReached }: ProgressSheetProps) {
   const viewerId = useUserId()
   const nameOf = useNameOf()
   const online = useOnline()
@@ -55,26 +57,41 @@ function ProgressForm({ onOpenChange, groupId, goal, person, onSaved }: Progress
   const name = nameOf(person.userId)
   const amounts = goal.tracks === 'amount'
 
-  const [value, setValue] = useState<number | null>(previous || (amounts ? null : 0))
+  // An empty field reads as zero, and only a number that changes something can be saved.
+  const [typed, setTyped] = useState<number | null>(previous || (amounts ? null : 0))
+  const value = typed ?? 0
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const submit = async (saved: number) => {
+  // Typing replaces what is there; the amounts below add to it.
+  const field = useCallback((input: HTMLInputElement | null) => input?.select(), [])
+
+  const submit = async () => {
+    const saved = value
     setBusy(true)
     setError(null)
-    const done = saved >= share
-    const message = done
-      ? t('savings.yours.done')
-      : amounts
-        ? t('savings.update.saved', {
-            saved: formatSaved(goal, saved),
-            share: formatSaved(goal, share),
-          })
-        : t('savings.update.savedPercent', { percent: formatPercent(saved) })
+    // All the way counts once, when it happens: everyone's target first, then this share.
+    const target = goal.targetCents
+    const together =
+      target !== null &&
+      goal.saved !== null &&
+      goal.saved < target &&
+      goal.saved - previous + saved >= target
+    const reached = together || (previous < share && saved >= share)
+    const message = together
+      ? t('savings.total.reached')
+      : saved >= share
+        ? doneLine(goal, mine ? null : name)
+        : amounts
+          ? t('savings.update.saved', {
+              saved: formatSaved(goal, saved),
+              share: formatSaved(goal, share),
+            })
+          : t('savings.update.savedPercent', { percent: formatPercent(saved) })
     try {
       await save({ saved, previous, userId: mine ? undefined : person.userId, message })
       onOpenChange(false)
-      onSaved(saved)
+      if (reached) onReached()
     } catch (cause) {
       if (errorCode(cause) === 'savings_visibility_changed') {
         // The line about who sees it updates with the goal; the number waits for another yes.
@@ -97,7 +114,7 @@ function ProgressForm({ onOpenChange, groupId, goal, person, onSaved }: Progress
       : t('savings.update.percentTitleFor', { name })
 
   const steps = goal.currency ? savingsSteps(previous, share, goal.currency) : []
-  const disabled = busy || !online
+  const canSave = online && value !== previous
 
   return (
     <SheetContent
@@ -107,14 +124,7 @@ function ProgressForm({ onOpenChange, groupId, goal, person, onSaved }: Progress
       footer={
         <div className="flex flex-col gap-2">
           <OfflineSaveNote />
-          <Button
-            type="submit"
-            form={formId}
-            size="lg"
-            block
-            loading={busy}
-            disabled={!online || value === null}
-          >
+          <Button type="submit" form={formId} size="lg" block loading={busy} disabled={!canSave}>
             {t('common.save')}
           </Button>
         </div>
@@ -125,7 +135,7 @@ function ProgressForm({ onOpenChange, groupId, goal, person, onSaved }: Progress
         className="flex flex-col gap-5"
         onSubmit={(e: FormEvent) => {
           e.preventDefault()
-          if (value !== null && !disabled) void submit(value)
+          if (canSave && !busy) void submit()
         }}
       >
         <p className="flex items-start gap-2 text-sm text-mute">
@@ -140,8 +150,10 @@ function ProgressForm({ onOpenChange, groupId, goal, person, onSaved }: Progress
         {goal.currency ? (
           <div className="flex flex-col items-center gap-1 py-2">
             <MoneyInput
-              value={value}
-              onValueChange={setValue}
+              ref={field}
+              autoFocus
+              value={typed}
+              onValueChange={setTyped}
               currency={goal.currency}
               locale={intlLocale()}
               label={t('savings.update.amountLabel')}
@@ -154,17 +166,18 @@ function ProgressForm({ onOpenChange, groupId, goal, person, onSaved }: Progress
         ) : (
           <div className="flex flex-col items-center gap-3 py-2">
             <output className="tabular text-5xl leading-none font-extrabold" aria-hidden>
-              {formatPercent(value ?? 0)}
+              {formatPercent(value)}
             </output>
             <input
               type="range"
               min={0}
               max={100}
               step={5}
-              value={value ?? 0}
-              onChange={(e) => setValue(Number(e.target.value))}
+              autoFocus
+              value={value}
+              onChange={(e) => setTyped(Number(e.target.value))}
               aria-label={t('savings.update.percentLabel')}
-              aria-valuetext={formatPercent(value ?? 0)}
+              aria-valuetext={formatPercent(value)}
               className="h-11 w-full cursor-pointer accent-tomato"
             />
           </div>
@@ -173,17 +186,12 @@ function ProgressForm({ onOpenChange, groupId, goal, person, onSaved }: Progress
         {(steps.length > 0 || previous < share) && (
           <div className="flex flex-wrap justify-center gap-2">
             {steps.map((step) => (
-              <Button
-                key={step}
-                variant="secondary"
-                disabled={disabled}
-                onClick={() => void submit(previous + step)}
-              >
+              <Button key={step} variant="secondary" onClick={() => setTyped(value + step)}>
                 {t('savings.update.add', { amount: formatStep(goal, step) })}
               </Button>
             ))}
             {previous < share && (
-              <Button variant="secondary" disabled={disabled} onClick={() => void submit(share)}>
+              <Button variant="secondary" onClick={() => setTyped(share)}>
                 {mine ? t('savings.update.all') : t('savings.update.allFor')}
               </Button>
             )}
