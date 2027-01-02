@@ -1,4 +1,5 @@
 import { fetchGroupSavings, setSavingsProgress } from '@potluck/api'
+import { firstName } from '@potluck/core'
 import { formatMoney, t } from '@potluck/i18n'
 import { groupWith, pollIn } from './support/api'
 import { expect, test, unique } from './support/fixtures'
@@ -56,7 +57,8 @@ test('save up for a plan: hidden progress, an update with undo, then open to eve
   const update = his.getByRole('button', { name: t('savings.update.action') })
   await update.click()
   const sheet = member.getByRole('dialog', { name: t('savings.update.title') })
-  await expect(sheet.getByText(/^Only you and Ava\S* see this number\.$/)).toBeVisible()
+  const organizers = `${t('common.youLower')} ${t('common.and')} ${firstName(ava.name)}`
+  await expect(sheet.getByText(t('savings.sees.only', { names: organizers }))).toBeVisible()
   await sheet.getByRole('button', { name: t('savings.update.add', { amount: '$10' }) }).click()
   await sheet.getByRole('button', { name: t('common.save') }).click()
   await expect(his.getByText(of(1000, 10000))).toBeVisible()
