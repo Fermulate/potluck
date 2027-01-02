@@ -192,9 +192,14 @@ describe('NotificationPrefs', () => {
     await waitFor(() => expect(payments).toBeChecked())
   })
 
-  it('explains when the settings cannot load', async () => {
+  it('says in the closed row that the settings did not load, and stays closed', async () => {
     resetDb().respond('rpc:my_notification_prefs', { error: { message: 'not_authenticated' } })
     renderPrefs()
-    expect(await screen.findByText(t('errors.codes.not_authenticated'))).toBeInTheDocument()
+    const [line] = await screen.findAllByText(t('errors.codes.not_authenticated'))
+    expect(line).toBeVisible()
+    const retry = screen.getByText(t('common.retry'))
+    expect(retry).not.toBeVisible()
+    fireEvent.click(line!)
+    expect(retry).toBeVisible()
   })
 })

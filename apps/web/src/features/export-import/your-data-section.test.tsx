@@ -207,6 +207,21 @@ describe('YourDataSection', () => {
   })
 })
 
+describe('YourDataSection without friends loaded', () => {
+  it('says in the closed row that they did not load, and tries again inside', async () => {
+    renderInRouter(
+      <YourDataSection />,
+      seededClient((c) => c.removeQueries({ queryKey: groupKeys.friends(ME) })),
+    )
+    const [line] = await screen.findAllByText(t('errors.generic'))
+    expect(line).toBeVisible()
+    const retry = screen.getByText(t('common.retry'))
+    expect(retry).not.toBeVisible()
+    fireEvent.click(line!)
+    expect(retry).toBeVisible()
+  })
+})
+
 describe('GroupDataSection', () => {
   beforeEach(() => save.mockClear())
 

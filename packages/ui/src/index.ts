@@ -35,6 +35,7 @@ export {
   formatMoneyInput,
   MoneyInput,
   parseMoneyInput,
+  UnreadCount,
   useMoneyText,
   type MoneyProblem,
 } from './money-input'

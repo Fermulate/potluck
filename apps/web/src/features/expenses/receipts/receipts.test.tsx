@@ -1,8 +1,8 @@
-import { formatMoney, t } from '@potluck/i18n'
+import { formatMoney, setLocale, t } from '@potluck/i18n'
 import { Toaster } from '@potluck/ui'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as Ocr from './ocr'
 import { resetDb } from '@/test/supabase'
 import { initialDraft } from '../form/split-state'
@@ -47,12 +47,12 @@ beforeEach(() => {
 
 const photo = () => new File(['jpg'], 'dinner.jpg', { type: 'image/jpeg' })
 
-function renderScan({ canAttach = true, description = '' } = {}) {
+function renderScan({ canAttach = true, description = '', currency = 'USD' } = {}) {
   const onApply = vi.fn<(result: ScanResult) => void>()
   const view = renderWithClient(
     <>
       <ScanReceipt
-        currency="USD"
+        currency={currency}
         description={description}
         draft={initialDraft(['me', 'ben'])}
         memberIds={['me', 'ben']}
@@ -149,6 +149,80 @@ describe('ScanReceipt', () => {
       ['Burger', 1400],
       ['Fries', 500],
     ])
+  })
+
+  describe('a price typed one key at a time', () => {
+    afterEach(() => setLocale('en'))
+
+    /** Each key goes after what the field shows by then, like a caret at the end. */
+    const type = (input: HTMLInputElement, keys: string) => {
+      for (const key of keys) fireEvent.change(input, { target: { value: input.value + key } })
+    }
+    const clear = (input: HTMLInputElement) => fireEvent.change(input, { target: { value: '' } })
+
+    const open = async (text: string, currency: string) => {
+      ocr.text = text
+      const { onApply, pick } = renderScan({ currency })
+      await pick()
+      const sheet = await screen.findByRole('dialog', { name: t('expenses.scan.reviewTitle') })
+      const field = (name: string) =>
+        within(sheet).getByRole<HTMLInputElement>('textbox', {
+          name: `${t('expenses.itemized.itemAmount')}, ${name}`,
+        })
+      const use = () =>
+        fireEvent.click(within(sheet).getByRole('button', { name: t('expenses.scan.apply') }))
+      return { onApply, field, use }
+    }
+
+    it.each([
+      ['an item', () => 'Ramen', (r: ScanResult) => r.fill.draft?.items[0]?.amountCents],
+      ['the tax', () => t('expenses.itemized.tax'), (r: ScanResult) => r.fill.draft?.taxCents],
+      ['the tip', () => t('expenses.itemized.tip'), (r: ScanResult) => r.fill.draft?.tipCents],
+      [
+        'the discount',
+        () => t('expenses.itemized.discount'),
+        (r: ScanResult) => r.fill.draft?.discountCents,
+      ],
+    ])('reads 1,500 yen in %s', async (_what, label, read) => {
+      const { onApply, field, use } = await open(
+        'Ramen Bar\nRamen ¥2,000\nGyoza ¥9,000\nSubtotal ¥11,000\nDiscount -¥100\nTax ¥90\nTip ¥80\nTotal ¥11,070',
+        'JPY',
+      )
+      const input = field(label())
+      clear(input)
+      type(input, '1,5')
+      expect(input).toHaveValue('1,5')
+      use()
+      expect(onApply).not.toHaveBeenCalled()
+      expect(input).toHaveFocus()
+      expect(input).toBeInvalid()
+      type(input, '00')
+      expect(input).toHaveValue('1,500')
+      use()
+      expect(read(onApply.mock.calls[0]![0])).toBe(1500)
+    })
+
+    it('reads 1,500 yen in the total', async () => {
+      const { onApply, field, use } = await open('Ramen Bar\nTotal ¥2,000', 'JPY')
+      const input = field(t('expenses.scan.total'))
+      clear(input)
+      type(input, '1,500')
+      use()
+      expect(onApply.mock.calls[0]![0].fill.amount).toBe(1500)
+    })
+
+    it('reads 1,234.50 euros in French', async () => {
+      await setLocale('fr')
+      const { onApply, field, use } = await open('Chez Jo\nTOTAL 20,00', 'EUR')
+      const input = field(t('expenses.scan.total'))
+      clear(input)
+      type(input, '1,234')
+      expect(input).toHaveValue('1,234')
+      expect(input).toBeInvalid()
+      type(input, '.50')
+      use()
+      expect(onApply.mock.calls[0]![0].fill.amount).toBe(123450)
+    })
   })
 
   it('says when the items are far off a subtotal taken for the total', async () => {

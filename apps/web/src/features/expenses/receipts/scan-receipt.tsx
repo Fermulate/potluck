@@ -364,7 +364,10 @@ function Review({
     if (next.totalDerived && next.subtotalCents === null) next.totalCents = scanItemsTotal(next)
     onScan({ ...next, itemsMatch: receiptItemsMatch(next) })
   }
+  // Fields without an amount: empty, or text that is not one. They keep what was typed.
+  const [blank, setBlank] = useState<ReadonlySet<string>>(new Set())
   const price = (
+    key: string,
     label: string,
     cents: number | null,
     onChange: (cents: number) => void,
@@ -373,8 +376,14 @@ function Review({
     <CompactMoneyInput
       currency={currency}
       locale={locale}
-      value={cents}
+      value={blank.has(key) ? null : cents}
       onValueChange={(next, unread) => {
+        setBlank((keys) => {
+          const rest = new Set(keys)
+          if (next === null) rest.add(key)
+          else rest.delete(key)
+          return rest
+        })
         if (!unread) onChange(next ?? 0)
       }}
       aria-label={`${t('expenses.itemized.itemAmount')}, ${label}`}
@@ -450,7 +459,7 @@ function Review({
                   return (
                     <li key={i} className="flex items-center justify-between gap-3">
                       <span className="min-w-0 wrap-anywhere">{name}</span>
-                      {price(name, item.amountCents, (cents) =>
+                      {price(`item-${i}`, name, item.amountCents, (cents) =>
                         edit({
                           items: scan.items.map((x, j) =>
                             j === i ? { ...x, amountCents: cents } : x,
@@ -463,7 +472,7 @@ function Review({
                 {extras.map(([label, key]) => (
                   <li key={key} className="flex items-center justify-between gap-3 text-mute">
                     <span>{t(`expenses.itemized.${label}`)}</span>
-                    {price(t(`expenses.itemized.${label}`), scan[key], (cents) =>
+                    {price(key, t(`expenses.itemized.${label}`), scan[key], (cents) =>
                       edit({ [key]: cents }),
                     )}
                   </li>
@@ -480,6 +489,7 @@ function Review({
                 'total',
                 t('expenses.scan.total'),
                 price(
+                  'total',
                   t('expenses.scan.total'),
                   scan.totalCents,
                   (cents) => edit({ totalCents: cents, totalDerived: false }),

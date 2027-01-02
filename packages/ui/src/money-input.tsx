@@ -1,6 +1,16 @@
 import { minorUnits } from '@potluck/core'
 import { ChevronDown } from 'lucide-react'
-import { forwardRef, useEffect, useEffectEvent, useState, type ChangeEvent } from 'react'
+import {
+  createContext,
+  forwardRef,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useState,
+  type ChangeEvent,
+  type Dispatch,
+  type SetStateAction,
+} from 'react'
 import { cn } from './cn'
 import {
   formatDecimalInput,
@@ -43,6 +53,9 @@ export interface MoneyTextOptions {
 
 /** Why a money field has no amount, or did not take an edit. */
 export type MoneyProblem = DecimalProblem | 'tooBig'
+
+/** Give it a state setter to count the money fields inside whose text is not an amount. */
+export const UnreadCount = createContext<Dispatch<SetStateAction<number>> | null>(null)
 
 /**
  * The text state behind a money field. The text stays as typed; parent updates are followed, and
@@ -104,6 +117,12 @@ export function useMoneyText({ value, onValueChange, currency, locale, max }: Mo
     refused ?? (reading?.problem && (left || !reading.waiting) ? reading.problem : null)
   /** Something is typed that is not an amount: a form must not save as if it were empty. */
   const unread = text !== '' && units === null
+  const setCount = useContext(UnreadCount)
+  useEffect(() => {
+    if (!unread || !setCount) return
+    setCount((n) => n + 1)
+    return () => setCount((n) => n - 1)
+  }, [unread, setCount])
   return { text, onTextChange, onTextBlur, problem, unread }
 }
 

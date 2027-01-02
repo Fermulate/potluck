@@ -209,8 +209,6 @@ export const transfer = {
         'This is an export of what you share with one person, so it leaves others out. Export the whole group instead.',
       unmapped: 'Pick who {detail} is.',
     },
-    /** In the name menu: someone the file knows and the group does not. */
-    addPerson: 'Add {name} to the group',
   },
   /** The activity line for an import: "12 expenses and 3 payments". */
   summary: {

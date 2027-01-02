@@ -44,6 +44,7 @@ import {
   Skeleton,
   Switch,
   TextArea,
+  UnreadCount,
   cn,
   toast,
   useMediaQuery,
@@ -264,6 +265,8 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
   }
 
   const [amount, setAmount] = useState<number | null>(editing?.amount_cents ?? null)
+  // Money fields with text that is not an amount: typed work, though there is no number yet.
+  const [unread, setUnread] = useState(0)
   const [currency, setCurrency] = useState(editing?.currency ?? group.currency)
   const preset = props.mode === 'create' ? props.preset : undefined
   const [description, setDescription] = useState(
@@ -279,7 +282,7 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
   })
   const [currencyPicked, setCurrencyPicked] = useState(false)
   const [lastSettled, setLastSettled] = useState(!!editing)
-  const untouched = amount === null && description === '' && !currencyPicked
+  const untouched = amount === null && unread === 0 && description === '' && !currencyPicked
   if (!lastSettled && (lastCurrency.data !== undefined || !untouched)) {
     setLastSettled(true)
     if (untouched && lastCurrency.data) setCurrency(lastCurrency.data)
@@ -681,15 +684,25 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
     notes.trim(),
     attachments?.map((a) => a.key) ?? [],
     draft.items.map((item) => [item.name.trim(), item.amountCents]),
-    ...(editing ? [currency, category, payers, draft, refund, spentAt, recurrence] : []),
+    [
+      draft.taxCents,
+      draft.tipCents,
+      draft.discountCents,
+      ...Object.values(draft.exact),
+      ...Object.values(draft.adjust),
+    ].filter((cents) => cents !== null),
+    ...(editing ? [currency, category, payers, draft, refund, recurrence] : []),
+    // The next date moves by itself after a skip, so only a date other than that one counts.
+    editing && (template ? spentAt !== template.next_run_on : spentAt),
   ])
   const [blankEntry] = useState(entry)
   const guard = useDiscardGuard({
-    dirty: entry !== blankEntry,
+    dirty: entry !== blankEntry || unread > 0,
     title: editing ? t('expenses.form.discardChangesTitle') : t('expenses.form.discardTitle'),
     onClose: props.onClose,
   })
-  const typed = !!editing || amount !== null || description.trim() !== '' || notes.trim() !== ''
+  const typed =
+    !!editing || amount !== null || unread > 0 || description.trim() !== '' || notes.trim() !== ''
   useWarnBeforeUnload(unreached || (!online && typed))
 
   const onSubmit = (e?: FormEvent) => {
@@ -821,17 +834,19 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
                   error={amountError}
                   className="w-full items-center"
                 >
-                  <MoneyInput
-                    problemText={(problem, max) => amountProblem(problem, currency, max)}
-                    locale={intlLocale()}
-                    value={amount}
-                    onValueChange={setAmount}
-                    currency={currency}
-                    onCurrencyPress={() => setPickingCurrency(true)}
-                    currencyButtonLabel={`${t('expenses.fields.currency')}, ${currency}`}
-                    autoFocus={!editing}
-                    className="w-full"
-                  />
+                  <UnreadCount value={setUnread}>
+                    <MoneyInput
+                      problemText={(problem, max) => amountProblem(problem, currency, max)}
+                      locale={intlLocale()}
+                      value={amount}
+                      onValueChange={setAmount}
+                      currency={currency}
+                      onCurrencyPress={() => setPickingCurrency(true)}
+                      currencyButtonLabel={`${t('expenses.fields.currency')}, ${currency}`}
+                      autoFocus={!editing}
+                      className="w-full"
+                    />
+                  </UnreadCount>
                 </Field>
               )}
               {total > 0 && (
@@ -976,17 +991,19 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
                     {quickSplit}
                   </div>
                 )}
-                <SplitEditor
-                  members={splitMembers}
-                  viewerId={me}
-                  draft={draft}
-                  onChange={setDraft}
-                  amountCents={total}
-                  currency={currency}
-                  locale={intlLocale()}
-                  onAddPerson={canAddPerson ? () => setAddingPerson(true) : undefined}
-                  disabled={held}
-                />
+                <UnreadCount value={setUnread}>
+                  <SplitEditor
+                    members={splitMembers}
+                    viewerId={me}
+                    draft={draft}
+                    onChange={setDraft}
+                    amountCents={total}
+                    currency={currency}
+                    locale={intlLocale()}
+                    onAddPerson={canAddPerson ? () => setAddingPerson(true) : undefined}
+                    disabled={held}
+                  />
+                </UnreadCount>
                 {canAddPerson && (
                   <AddPlaceholderSheet
                     group={group}

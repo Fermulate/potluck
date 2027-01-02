@@ -1,8 +1,7 @@
 import { t } from '@potluck/i18n'
 import { Button, EmptyState } from '@potluck/ui'
 import { RotateCw } from 'lucide-react'
-import { errorMessage } from '@/lib/errors'
-import type { LoadState } from './load-state'
+import { isOffline, loadProblemText, type LoadState } from './load-state'
 
 /**
  * Shown instead of an endless skeleton when data cannot load: the offline line (the query runs
@@ -10,8 +9,7 @@ import type { LoadState } from './load-state'
  * `inline` is one line, for a part of a screen whose rest did load.
  */
 export function LoadProblem({ query, inline = false }: { query: LoadState; inline?: boolean }) {
-  const offline = query.isPending && query.fetchStatus === 'paused'
-  const message = offline ? t('errors.network') : errorMessage(query.error)
+  const message = loadProblemText(query)
   const retry = (
     <Button
       variant="secondary"
@@ -33,7 +31,7 @@ export function LoadProblem({ query, inline = false }: { query: LoadState; inlin
   }
   return (
     <div role="alert">
-      <EmptyState illustration={offline ? '📡' : '🧯'} title={message} action={retry} />
+      <EmptyState illustration={isOffline(query) ? '📡' : '🧯'} title={message} action={retry} />
     </div>
   )
 }

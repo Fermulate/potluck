@@ -5,6 +5,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Archive, FileSpreadsheet, Users } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Help } from '@/features/help/help'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem, loadProblemText } from '@/features/shell/load-state'
 import { useUserId } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
 import { useAccountExports } from './use-exports'
@@ -49,10 +51,14 @@ export function YourDataSection() {
   const friends = useQuery(friendsQueryOptions(supabase, viewerId))
   const [friendId, setFriendId] = useState('')
   const friend = friends.data?.find((f) => f.id === friendId)
+  const problem = loadProblem(friends)
 
   return (
     <section aria-label={t('transfer.yourData.title')}>
-      <MoreOptions label={t('transfer.yourData.title')} summary={t('transfer.yourData.summary')}>
+      <MoreOptions
+        label={t('transfer.yourData.title')}
+        summary={problem ? loadProblemText(problem) : t('transfer.yourData.summary')}
+      >
         <div className="flex items-start justify-between gap-3">
           <p className="text-sm text-mute">{t('transfer.yourData.intro')}</p>
           <Help topic="yourData" />
@@ -96,6 +102,7 @@ export function YourDataSection() {
               : t('transfer.yourData.friendHint')
           }
         >
+          {problem && <LoadProblem inline query={problem} />}
           {(friends.data?.length ?? 0) > 0 && (
             <>
               <Field

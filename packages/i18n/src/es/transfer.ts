@@ -215,7 +215,6 @@ export const transfer = {
         'Esta exportación es de lo que compartes con una persona, así que deja fuera a otras. Exporta el grupo entero.',
       unmapped: 'Elige quién es {detail}.',
     },
-    addPerson: 'Añadir a {name} al grupo',
   },
   summary: {
     expenses_one: '{count} gasto',

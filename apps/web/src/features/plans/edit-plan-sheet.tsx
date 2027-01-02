@@ -29,15 +29,16 @@ export function EditPlanSheet({
 }) {
   const formId = useId()
   const queryClient = useQueryClient()
-  // What was typed since the sheet opened; until then the form shows the plan as it is now.
-  const [draft, setDraft] = useState<Details | null>(null)
+  // What was typed since the sheet opened; a field left alone shows the plan as it is now.
+  const [typed, setTyped] = useState<Partial<Details>>({})
   const saved = detailsOf(event)
+  const draft = { ...saved, ...typed }
   const close = () => {
-    setDraft(null)
+    setTyped({})
     onOpenChange(false)
   }
   const guard = useDiscardGuard({
-    dirty: open && !!draft && FIELDS.some((field) => draft[field].trim() !== saved[field].trim()),
+    dirty: open && FIELDS.some((field) => draft[field].trim() !== saved[field].trim()),
     title: t('expenses.form.discardChangesTitle'),
     onClose: close,
     inSheet: true,
@@ -76,8 +77,8 @@ export function EditPlanSheet({
         {open && (
           <DetailsForm
             id={formId}
-            draft={draft ?? saved}
-            onChange={setDraft}
+            draft={draft}
+            onChange={(patch) => setTyped((before) => ({ ...before, ...patch }))}
             error={save.isError ? planErrorMessage(save.error) : null}
             onSave={save.mutate}
           />
@@ -97,12 +98,11 @@ function DetailsForm({
 }: {
   id: string
   draft: Details
-  onChange: (draft: Details) => void
+  onChange: (patch: Partial<Details>) => void
   error: string | null
   onSave: (details: { title: string; description: string | null; location: string | null }) => void
 }) {
   const { title, location, description } = draft
-  const set = (patch: Partial<Details>) => onChange({ ...draft, ...patch })
   const [titleError, setTitleError] = useState<string>()
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -120,7 +120,7 @@ function DetailsForm({
         <Input
           value={title}
           onChange={(e) => {
-            set({ title: e.target.value })
+            onChange({ title: e.target.value })
             setTitleError(undefined)
           }}
           maxLength={120}
@@ -129,7 +129,7 @@ function DetailsForm({
       <Field label={t('events.create.locationLabel')} hint={t('common.optional')}>
         <Input
           value={location}
-          onChange={(e) => set({ location: e.target.value })}
+          onChange={(e) => onChange({ location: e.target.value })}
           placeholder={t('events.create.locationPlaceholder')}
           maxLength={200}
         />
@@ -137,7 +137,7 @@ function DetailsForm({
       <Field label={t('events.create.descriptionLabel')} hint={t('common.optional')}>
         <TextArea
           value={description}
-          onChange={(e) => set({ description: e.target.value })}
+          onChange={(e) => onChange({ description: e.target.value })}
           placeholder={t('events.create.descriptionPlaceholder')}
           rows={4}
           maxLength={2000}

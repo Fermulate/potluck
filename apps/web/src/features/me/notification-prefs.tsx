@@ -22,7 +22,7 @@ import {
 import type { ReactNode } from 'react'
 import { useUserId } from '@/lib/auth'
 import { LoadProblem } from '@/features/shell/load-problem'
-import { loadProblem } from '@/features/shell/load-state'
+import { loadProblem, loadProblemText } from '@/features/shell/load-state'
 import { useFlag } from '@/lib/queries'
 import { supabase } from '@/lib/supabase'
 import type { PushState } from './use-web-push'
@@ -164,11 +164,12 @@ export function NotificationPrefs({ push }: { push?: DevicePush }) {
     <MoreOptions
       label={t('settings.notificationPrefs.title')}
       summary={
-        prefs.data
-          ? t('settings.notificationPrefs.summary', { on, total: rows.length })
-          : t('common.loading')
+        problem
+          ? loadProblemText(problem)
+          : prefs.data
+            ? t('settings.notificationPrefs.summary', { on, total: rows.length })
+            : t('common.loading')
       }
-      open={!!problem}
     >
       <p className="text-sm text-mute">
         {emailOn ? t('settings.notificationPrefs.hint') : t('settings.notificationPrefs.hintPush')}

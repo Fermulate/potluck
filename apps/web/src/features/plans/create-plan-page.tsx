@@ -188,7 +188,9 @@ export function PlanForm({ groups, groupId, onGroupChange, timeZone, viewerId }:
 
   // The plan form has no close button: back and links elsewhere are the ways out.
   const guard = useDiscardGuard({
-    dirty: [title, location, description, deadline].some((text) => text.trim() !== ''),
+    dirty:
+      !EMOJIS.includes(emoji) ||
+      [title, location, description, deadline].some((text) => text.trim() !== ''),
     title: t('events.create.discardTitle'),
     onClose: () => void navigate({ to: '/plans' }),
   })

@@ -1,3 +1,6 @@
+import { t } from '@potluck/i18n'
+import { errorMessage } from '@/lib/errors'
+
 export interface LoadState {
   data: unknown
   isPending: boolean
@@ -22,3 +25,10 @@ export function loadProblem(...queries: LoadState[]): LoadState | undefined {
   const [first] = all
   return first && { ...first, refetch: () => all.forEach((query) => void query.refetch()) }
 }
+
+/** Waiting for a connection, rather than failed. */
+export const isOffline = (query: LoadState) => query.isPending && query.fetchStatus === 'paused'
+
+/** What went wrong, in one line, for a `loadProblem`. */
+export const loadProblemText = (query: LoadState) =>
+  isOffline(query) ? t('errors.network') : errorMessage(query.error)

@@ -1,12 +1,12 @@
 import type * as AuthModule from '@/lib/auth'
 import { t } from '@potluck/i18n'
 import { Toaster } from '@potluck/ui'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { VIEWER } from '@/test/fixtures'
 import { planEvent, planMemberRows, viewerProfile } from '@/test/plan-fixtures'
 import { renderWithProviders } from '@/test/render'
-import { db, payloadOf, resetDb, rowsOf } from '@/test/supabase'
+import { db, emitChange, payloadOf, resetDb, rowsOf } from '@/test/supabase'
 import { EventPage } from './event-page'
 
 vi.mock('@/lib/supabase', () => import('@/test/supabase'))
@@ -123,6 +123,25 @@ describe('EventPage while polling', () => {
       await gone()
     }
     expect(rowsOf('events')[0]).toMatchObject({ title: 'Taco night' })
+  })
+
+  it('follows a change by someone else in the fields nobody typed in', async () => {
+    renderEvent()
+    fireEvent.click(await screen.findByRole('button', { name: t('events.edit.title') }))
+    const sheet = await screen.findByRole('dialog', { name: t('events.edit.title') })
+    const title = within(sheet).getByLabelText(t('events.create.titleLabel'))
+    fireEvent.change(title, { target: { value: 'Burrito night' } })
+    fireEvent.change(title, { target: { value: 'Taco night' } })
+
+    Object.assign(rowsOf('events')[0]!, { location: 'The new place' })
+    act(() => emitChange('events', 'UPDATE', { id: 'ev-1' }))
+    await waitFor(() =>
+      expect(within(sheet).getByLabelText(t('events.create.locationLabel'))).toHaveValue(
+        'The new place',
+      ),
+    )
+    fireEvent.click(within(sheet).getByRole('button', { name: t('common.close') }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('lets the organizer rename the plan, and change nothing about when it is', async () => {

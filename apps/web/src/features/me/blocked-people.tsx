@@ -8,7 +8,7 @@ import { errorMessage } from '@/lib/errors'
 import { avatarSrc } from '@/lib/queries'
 import { supabase } from '@/lib/supabase'
 import { LoadProblem } from '@/features/shell/load-problem'
-import { loadProblem } from '@/features/shell/load-state'
+import { loadProblem, loadProblemText } from '@/features/shell/load-state'
 
 /** Blocked people on the Me page, each with Unblock. Mounted on its own line in `me-page.tsx`. */
 export function BlockedPeopleSection() {
@@ -40,9 +40,13 @@ export function BlockedPeopleSection() {
       <MoreOptions
         label={t('settings.privacy.blocked')}
         summary={
-          blocks.data?.length
-            ? t('settings.privacy.blockedCount', { count: blocks.data.length })
-            : t('settings.privacy.noneBlocked')
+          problem
+            ? loadProblemText(problem)
+            : !blocks.data
+              ? t('common.loading')
+              : blocks.data.length > 0
+                ? t('settings.privacy.blockedCount', { count: blocks.data.length })
+                : t('settings.privacy.noneBlocked')
         }
       >
         {problem ? (
