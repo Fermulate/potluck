@@ -255,7 +255,7 @@ For every policy, test both sides: who can read or write, and who cannot. For ev
 3. No em or en dashes in copy. The voice notes are at the top of `en.ts` and in [design.md](design.md).
 4. In code: `t('expenses.paidSummary', { name, amount })`. A wrong key or a missing placeholder fails `pnpm typecheck`.
 
-Error codes from the database: `errorMessage(error, scope)` in `apps/web/src/lib/errors.ts` tries the screen's scope first (`expenses.errors.<code>` in `en/money.ts`, `events.errors.<code>` in `en/plans.ts`), then the auth codes, then `errors.codes.<code>` in `en/shell.ts`, then a generic message. Put the wording in the scope of the screen that shows it, or in `errors.codes` when several do. `apps/web/src/lib/server-codes.test.ts` fails when a code raised in any migration has no wording.
+Error codes from the database: `errorMessage(error, scope)` in `apps/web/src/lib/errors.ts` tries the screen's scope first (`expenses.errors.<code>` in `en/money.ts`, `events.errors.<code>` in `en/plans.ts`, `quickPolls.errors.<code>` in `en/quick-polls.ts`, `savings.errors.<code>` in `en/savings.ts`), then the auth codes, then `errors.codes.<code>` in `en/shell.ts`, then a generic message. Put the wording in the scope of the screen that shows it, or in `errors.codes` when several do. `apps/web/src/lib/server-codes.test.ts` fails when a code raised in any migration has no wording.
 
 A new namespace needs one line in `en.ts` to add it to the dictionary.
 

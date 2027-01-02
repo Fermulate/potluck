@@ -4084,7 +4084,7 @@
       "code": "duplicate_slot",
       "sqlstates": ["22023"],
       "raisedBy": ["private.grid_slots", "public.set_availability"],
-      "i18n": ["events.errors.duplicate_slot"]
+      "i18n": ["events.errors.duplicate_slot", "quickPolls.errors.duplicate_slot"]
     },
     {
       "code": "duplicate_user",
@@ -4191,6 +4191,7 @@
       "i18n": [
         "expenses.errors.group_archived",
         "events.errors.group_archived",
+        "savings.errors.group_archived",
         "errors.codes.group_archived"
       ]
     },
@@ -4464,67 +4465,67 @@
       "code": "invalid_quick_poll",
       "sqlstates": ["22023"],
       "raisedBy": ["public.create_quick_poll"],
-      "i18n": []
+      "i18n": ["quickPolls.errors.invalid_quick_poll"]
     },
     {
       "code": "invalid_quick_poll_duration",
       "sqlstates": ["22023"],
       "raisedBy": ["public.create_quick_poll"],
-      "i18n": []
+      "i18n": ["quickPolls.errors.invalid_quick_poll_duration"]
     },
     {
       "code": "invalid_quick_poll_hours",
       "sqlstates": ["22023"],
       "raisedBy": ["public.create_quick_poll"],
-      "i18n": []
+      "i18n": ["quickPolls.errors.invalid_quick_poll_hours"]
     },
     {
       "code": "invalid_quick_poll_name",
       "sqlstates": ["22023"],
       "raisedBy": ["public.set_quick_poll_availability"],
-      "i18n": []
+      "i18n": ["quickPolls.errors.invalid_quick_poll_name"]
     },
     {
       "code": "invalid_quick_poll_people",
       "sqlstates": ["22023"],
       "raisedBy": ["public.create_quick_poll"],
-      "i18n": []
+      "i18n": ["quickPolls.errors.invalid_quick_poll_people"]
     },
     {
       "code": "invalid_quick_poll_slot_minutes",
       "sqlstates": ["22023"],
       "raisedBy": ["public.create_quick_poll"],
-      "i18n": []
+      "i18n": ["quickPolls.errors.invalid_quick_poll_slot_minutes"]
     },
     {
       "code": "invalid_quick_poll_timezone",
       "sqlstates": ["22023"],
       "raisedBy": ["public.create_quick_poll"],
-      "i18n": []
+      "i18n": ["quickPolls.errors.invalid_quick_poll_timezone"]
     },
     {
       "code": "invalid_quick_poll_title",
       "sqlstates": ["22023"],
       "raisedBy": ["public.create_quick_poll"],
-      "i18n": []
+      "i18n": ["quickPolls.errors.invalid_quick_poll_title"]
     },
     {
       "code": "invalid_quick_poll_token",
       "sqlstates": ["22023"],
       "raisedBy": ["public.set_quick_poll_availability"],
-      "i18n": []
+      "i18n": ["quickPolls.errors.invalid_quick_poll_token"]
     },
     {
       "code": "invalid_quick_poll_ttl",
       "sqlstates": ["22023"],
       "raisedBy": ["public.create_quick_poll"],
-      "i18n": []
+      "i18n": ["quickPolls.errors.invalid_quick_poll_ttl"]
     },
     {
       "code": "invalid_quick_poll_window",
       "sqlstates": ["22023"],
       "raisedBy": ["public.create_quick_poll"],
-      "i18n": []
+      "i18n": ["quickPolls.errors.invalid_quick_poll_window"]
     },
     {
       "code": "invalid_receipt_path",
@@ -4548,25 +4549,25 @@
       "code": "invalid_savings_goal",
       "sqlstates": ["22023"],
       "raisedBy": ["private.savings_settings", "public.create_savings_goal"],
-      "i18n": []
+      "i18n": ["savings.errors.invalid_savings_goal"]
     },
     {
       "code": "invalid_savings_progress",
       "sqlstates": ["22023"],
       "raisedBy": ["public.set_savings_progress"],
-      "i18n": []
+      "i18n": ["savings.errors.invalid_savings_progress"]
     },
     {
       "code": "invalid_slot",
       "sqlstates": ["22023"],
       "raisedBy": ["private.grid_slots", "public.set_availability"],
-      "i18n": ["events.errors.invalid_slot"]
+      "i18n": ["events.errors.invalid_slot", "quickPolls.errors.invalid_slot"]
     },
     {
       "code": "invalid_slots",
       "sqlstates": ["22023"],
       "raisedBy": ["private.grid_slots", "public.set_availability"],
-      "i18n": ["events.errors.invalid_slots"]
+      "i18n": ["events.errors.invalid_slots", "quickPolls.errors.invalid_slots"]
     },
     {
       "code": "invalid_splits",
@@ -4741,6 +4742,8 @@
       "i18n": [
         "expenses.errors.not_allowed",
         "events.errors.not_allowed",
+        "quickPolls.errors.not_allowed",
+        "savings.errors.not_allowed",
         "errors.codes.not_allowed"
       ]
     },
@@ -4759,7 +4762,7 @@
       "code": "not_in_savings_goal",
       "sqlstates": ["23514"],
       "raisedBy": ["public.set_savings_progress"],
-      "i18n": []
+      "i18n": ["savings.errors.not_in_savings_goal"]
     },
     {
       "code": "note_too_long",
@@ -4859,19 +4862,19 @@
       "code": "quick_poll_closed",
       "sqlstates": ["23514"],
       "raisedBy": ["public.set_quick_poll_availability"],
-      "i18n": []
+      "i18n": ["quickPolls.errors.quick_poll_closed"]
     },
     {
       "code": "quick_poll_expired",
       "sqlstates": ["23514"],
       "raisedBy": ["public.set_quick_poll_availability"],
-      "i18n": []
+      "i18n": ["quickPolls.errors.quick_poll_expired"]
     },
     {
       "code": "quick_poll_full",
       "sqlstates": ["23514"],
       "raisedBy": ["public.set_quick_poll_availability"],
-      "i18n": []
+      "i18n": ["quickPolls.errors.quick_poll_full"]
     },
     {
       "code": "quick_poll_not_found",
@@ -4882,19 +4885,19 @@
         "public.quick_poll_preview",
         "public.set_quick_poll_availability"
       ],
-      "i18n": []
+      "i18n": ["quickPolls.errors.quick_poll_not_found"]
     },
     {
       "code": "quick_poll_rate_limited",
       "sqlstates": ["23514"],
       "raisedBy": ["public.create_quick_poll", "public.set_quick_poll_availability"],
-      "i18n": []
+      "i18n": ["quickPolls.errors.quick_poll_rate_limited"]
     },
     {
       "code": "quick_poll_slots_required",
       "sqlstates": ["22023"],
       "raisedBy": ["public.set_quick_poll_availability"],
-      "i18n": []
+      "i18n": ["quickPolls.errors.quick_poll_slots_required"]
     },
     {
       "code": "recurring_not_found",
@@ -4912,79 +4915,79 @@
       "code": "savings_day_passed",
       "sqlstates": ["22023"],
       "raisedBy": ["private.check_savings_day"],
-      "i18n": []
+      "i18n": ["savings.errors.savings_day_passed"]
     },
     {
       "code": "savings_day_too_far",
       "sqlstates": ["22023"],
       "raisedBy": ["private.check_savings_day"],
-      "i18n": []
+      "i18n": ["savings.errors.savings_day_too_far"]
     },
     {
       "code": "savings_goal_exists",
       "sqlstates": ["23514"],
       "raisedBy": ["public.create_savings_goal"],
-      "i18n": []
+      "i18n": ["savings.errors.savings_goal_exists"]
     },
     {
       "code": "savings_goal_not_found",
       "sqlstates": ["PT404"],
       "raisedBy": ["private.lock_savings_goal"],
-      "i18n": []
+      "i18n": ["savings.errors.savings_goal_not_found"]
     },
     {
       "code": "savings_name_required",
       "sqlstates": ["22023"],
       "raisedBy": ["public.create_savings_goal"],
-      "i18n": []
+      "i18n": ["savings.errors.savings_name_required"]
     },
     {
       "code": "savings_name_too_long",
       "sqlstates": ["22023"],
       "raisedBy": ["private.check_savings_name"],
-      "i18n": []
+      "i18n": ["savings.errors.savings_name_too_long"]
     },
     {
       "code": "savings_needs_group",
       "sqlstates": ["23514"],
       "raisedBy": ["public.create_savings_goal"],
-      "i18n": []
+      "i18n": ["savings.errors.savings_needs_group"]
     },
     {
       "code": "savings_person_not_in_group",
       "sqlstates": ["23514"],
       "raisedBy": ["private.save_savings_people"],
-      "i18n": []
+      "i18n": ["savings.errors.savings_person_not_in_group"]
     },
     {
       "code": "savings_plan_closed",
       "sqlstates": ["23514"],
       "raisedBy": ["public.create_savings_goal"],
-      "i18n": []
+      "i18n": ["savings.errors.savings_plan_closed"]
     },
     {
       "code": "savings_reveal_unconfirmed",
       "sqlstates": ["23514"],
       "raisedBy": ["public.update_savings_goal"],
-      "i18n": []
+      "i18n": ["savings.errors.savings_reveal_unconfirmed"]
     },
     {
       "code": "savings_share_missing",
       "sqlstates": ["22023"],
       "raisedBy": ["private.save_savings_people"],
-      "i18n": []
+      "i18n": ["savings.errors.savings_share_missing"]
     },
     {
       "code": "savings_target_required",
       "sqlstates": ["22023"],
       "raisedBy": ["private.savings_target"],
-      "i18n": []
+      "i18n": ["savings.errors.savings_target_required"]
     },
     {
       "code": "savings_visibility_changed",
       "sqlstates": ["23514"],
       "raisedBy": ["public.set_savings_progress"],
-      "i18n": []
+      "i18n": ["savings.errors.savings_visibility_changed"]
     },
     {
       "code": "session_ended",
@@ -5035,7 +5038,7 @@
       "code": "splits_required",
       "sqlstates": ["22023"],
       "raisedBy": ["private.compute_split_rows", "private.compute_splits", "private.save_expense"],
-      "i18n": ["expenses.errors.splits_required"]
+      "i18n": ["expenses.errors.splits_required", "savings.errors.splits_required"]
     },
     {
       "code": "splits_sum_mismatch",
@@ -5046,7 +5049,7 @@
         "private.save_expense",
         "public.update_recurring_expense"
       ],
-      "i18n": ["expenses.errors.splits_sum_mismatch"]
+      "i18n": ["expenses.errors.splits_sum_mismatch", "savings.errors.splits_sum_mismatch"]
     },
     {
       "code": "starts_at_required",
@@ -5107,7 +5110,13 @@
       "i18n": ["expenses.errors.zero_shares"]
     }
   ],
-  "errorScopes": ["expenses.errors", "events.errors", "errors.codes"],
+  "errorScopes": [
+    "expenses.errors",
+    "events.errors",
+    "quickPolls.errors",
+    "savings.errors",
+    "errors.codes"
+  ],
   "i18nNamespaces": [
     { "name": "account", "file": "packages/i18n/src/en/me.ts" },
     { "name": "activity", "file": "packages/i18n/src/en/money.ts" },
