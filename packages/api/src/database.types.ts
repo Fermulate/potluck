@@ -2589,6 +2589,7 @@ export type Database = {
           status: string
         }[]
       }
+      join_after_sign_up: { Args: { code: string }; Returns: string }
       leave_group: { Args: { group_id: string }; Returns: undefined }
       make_expense_recurring: {
         Args: { expense_id: string; recurrence: Database['public']['Enums']['recurrence'] }

@@ -1,6 +1,6 @@
--- create_invite, invite_preview, accept_invite.
+-- create_invite, invite_preview, accept_invite, join_after_sign_up.
 begin;
-select plan(30);
+select plan(38);
 
 select tests.create_user('owner', 'Olivia Owner');
 select tests.create_user('admin', 'Adam Admin');
@@ -145,5 +145,40 @@ select throws_ok(
 select tests.login('invited');
 select lives_ok($$ select accept_invite(current_setting('tests.code2')) $$, 'the right email can join (case-insensitive)');
 
+-- join_after_sign_up: in without another tap, unless a seat is saved there
+reset role;
+select tests.create_user('newbie', 'Nia New');
+select tests.create_user('second', 'Sol Second');
+select tests.login('owner');
+select tests.remember('open', (select id from create_invite(tests.id('g'))));
+reset role;
+select set_config('tests.open_link', (select code from public.group_invites where id = tests.id('open')), true);
+select tests.login('newbie');
+select is(join_after_sign_up(current_setting('tests.open_link')), tests.id('g'), 'a new account joins straight away');
+select is(join_after_sign_up(current_setting('tests.open_link')), tests.id('g'), 'joining again changes nothing');
+reset role;
+select is(
+  (select uses from public.group_invites where id = tests.id('open')), 1,
+  'and the link was used once'
+);
+select tests.login('owner');
+select tests.remember('seat', add_placeholder_member(tests.id('g'), 'Sol'));
+reset role;
+select set_config('tests.seat_link', (select code from public.group_invites where placeholder_id = tests.id('seat')), true);
+select tests.login('second');
+select is(join_after_sign_up(current_setting('tests.open_link')), null, 'a saved seat in the group leaves the choice to them');
+select is(join_after_sign_up(current_setting('tests.seat_link')), null, 'so does the seat''s own link');
+select is(accept_invite(current_setting('tests.seat_link')), tests.id('g'), 'and the seat can still be taken');
+select throws_ok(
+  $$ select join_after_sign_up('does-not-exist-123') $$,
+  'PT404', 'invite_not_found', 'unknown codes raise'
+);
+select tests.login_anon();
+select throws_ok(
+  $$ select join_after_sign_up(current_setting('tests.open_link')) $$,
+  '42501', null, 'anon cannot join'
+);
+
+reset role;
 select * from finish();
 rollback;

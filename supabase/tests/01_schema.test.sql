@@ -10,7 +10,7 @@
 --   new cron job              -> a cron.job check
 -- Count the assertions and update plan(N); finish() fails when it is off.
 begin;
-select plan(143);
+select plan(144);
 
 select tables_are('public', array[
   'profiles', 'friendships', 'blocks', 'reports',
@@ -124,6 +124,7 @@ select has_function('public', 'update_placeholder', array['uuid', 'text', 'text'
 select has_function('public', 'remind_placeholder', array['uuid'], 'remind_placeholder(user_id)');
 select has_function('public', 'remove_placeholder', array['uuid'], 'remove_placeholder(user_id)');
 select has_function('public', 'invite_preview_v2', array['text'], 'invite_preview_v2(code)');
+select has_function('public', 'join_after_sign_up', array['text'], 'join_after_sign_up(code)');
 select has_function('public', 'my_friend_link', array['boolean'], 'my_friend_link(rotate)');
 select has_function('public', 'create_friend_invite', array['text'], 'create_friend_invite(email)');
 select has_function('public', 'friend_invite_preview', array['text'], 'friend_invite_preview(code)');

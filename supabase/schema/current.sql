@@ -8670,6 +8670,41 @@ $$;
 ALTER FUNCTION "public"."invite_preview_v2"("code" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."join_after_sign_up"("code" "text") RETURNS "uuid"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+#variable_conflict use_column
+declare
+  uid uuid := private.require_user();
+  inv public.group_invites;
+begin
+  select * into inv from public.group_invites i where i.code = join_after_sign_up.code;
+  if inv.id is null then
+    raise exception using message = 'invite_not_found', detail = 'This invite link is not valid', errcode = 'PT404';
+  end if;
+
+  -- Already in: a seat saved for their email was taken over when they confirmed it.
+  if exists (select 1 from public.group_members m where m.group_id = inv.group_id and m.user_id = uid) then
+    return inv.group_id;
+  end if;
+
+  if inv.placeholder_id is not null or exists (
+    select 1 from public.group_members m
+    join public.profiles p on p.id = m.user_id
+    where m.group_id = inv.group_id and p.is_placeholder
+  ) then
+    return null;
+  end if;
+
+  return public.accept_invite(join_after_sign_up.code);
+end;
+$$;
+
+
+ALTER FUNCTION "public"."join_after_sign_up"("code" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."leave_group"("group_id" "uuid") RETURNS "void"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -15686,6 +15721,12 @@ REVOKE ALL ON FUNCTION "public"."invite_preview_v2"("code" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."invite_preview_v2"("code" "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."invite_preview_v2"("code" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."invite_preview_v2"("code" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."join_after_sign_up"("code" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."join_after_sign_up"("code" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."join_after_sign_up"("code" "text") TO "service_role";
 
 
 
