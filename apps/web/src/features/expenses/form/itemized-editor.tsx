@@ -179,7 +179,8 @@ export function ItemizedEditor({
             locale={locale}
             value={draft.taxCents}
             onValueChange={(taxCents) => onChange({ ...draft, taxCents })}
-            className="h-10 w-28"
+            className="w-28"
+            inputClassName="h-10"
           />
         </dd>
         <dt className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -220,7 +221,8 @@ export function ItemizedEditor({
             locale={locale}
             value={draft.tipCents}
             onValueChange={(tipCents) => onChange({ ...draft, tipCents, tipPercent: null })}
-            className="h-10 w-28"
+            className="w-28"
+            inputClassName="h-10"
           />
         </dd>
         <dt>
@@ -235,7 +237,8 @@ export function ItemizedEditor({
             locale={locale}
             value={draft.discountCents}
             onValueChange={(discountCents) => onChange({ ...draft, discountCents })}
-            className="h-10 w-28"
+            className="w-28"
+            inputClassName="h-10"
           />
         </dd>
         <dt className="border-t border-line-strong pt-2 font-bold">

@@ -7,6 +7,7 @@ import {
   Sheet,
   SheetContent,
   cn,
+  focusUnread,
   usePrefersReducedMotion,
 } from '@potluck/ui'
 import { motion } from 'motion/react'
@@ -138,6 +139,7 @@ export function ScanReceipt({
   const attachDraft = (photo: File, attach: boolean) => (attach ? draftFromFile(photo) : null)
 
   const apply = () => {
+    if (focusUnread(document.querySelector('[role="dialog"]'))) return
     if (state.phase !== 'review') return
     onApply({
       fill: fillFromScan(state.scan, state.choice, { draft, currency, memberIds }),
@@ -372,9 +374,12 @@ function Review({
       currency={currency}
       locale={locale}
       value={cents}
-      onValueChange={(next) => onChange(next ?? 0)}
+      onValueChange={(next, unread) => {
+        if (!unread) onChange(next ?? 0)
+      }}
       aria-label={`${t('expenses.itemized.itemAmount')}, ${label}`}
-      className={cn('h-9 w-24 shrink-0 bg-card text-right', className)}
+      className="w-24 shrink-0"
+      inputClassName={cn('h-9 bg-card text-right', className)}
     />
   )
 

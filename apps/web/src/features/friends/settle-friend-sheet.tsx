@@ -62,6 +62,8 @@ export function SettleFriendSheet({
   const [picks, setPicks] = useState<Record<string, Pick>>(() =>
     Object.fromEntries(total.settleable.map((row) => [row.groupId, fullPick(row, true)])),
   )
+  /** Why a typed amount is not read, per group. */
+  const [problems, setProblems] = useState<Record<string, string | null>>({})
   const pickOf = (row: FriendBalanceRow): Pick => picks[row.groupId] ?? fullPick(row, false)
   const name = firstName(friend.display_name)
   const groupOf = (id: string) => groups.find((g) => g.id === id)
@@ -181,7 +183,15 @@ export function SettleFriendSheet({
                           currency: row.currency,
                         })}
                         aria-invalid={bad || undefined}
-                        className="h-full border-0 bg-transparent px-3 pl-1"
+                        onProblem={(problem) =>
+                          setProblems((all) =>
+                            (all[row.groupId] ?? null) === problem
+                              ? all
+                              : { ...all, [row.groupId]: problem },
+                          )
+                        }
+                        className="h-full"
+                        inputClassName="h-full border-0 bg-transparent px-3 pl-1"
                         // As wide as the debt itself, which is the most that can go in.
                         style={{
                           width: `${Math.max(6, String(Math.abs(row.netCents)).length + 3)}ch`,
@@ -191,7 +201,7 @@ export function SettleFriendSheet({
                   </div>
                   {bad && (
                     <p role="alert" className="pl-9 text-sm font-medium text-tomato-ink">
-                      {t('friends.settle.upTo', { amount: full })}
+                      {problems[row.groupId] ?? t('friends.settle.upTo', { amount: full })}
                     </p>
                   )}
                 </li>

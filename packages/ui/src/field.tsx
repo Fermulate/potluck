@@ -3,6 +3,7 @@ import {
   forwardRef,
   useContext,
   useId,
+  useState,
   type InputHTMLAttributes,
   type ReactNode,
   type TextareaHTMLAttributes,
@@ -13,6 +14,8 @@ interface FieldIds {
   id: string
   describedBy: string | undefined
   invalid: boolean
+  /** For a control that can tell what is wrong with its text itself. Shown where errors are. */
+  setProblem: (problem: string | null) => void
 }
 
 const FieldContext = createContext<FieldIds | null>(null)
@@ -40,7 +43,7 @@ export interface FieldProps {
 export function Field({
   label,
   hint,
-  error,
+  error: given,
   hideLabel,
   aside,
   id,
@@ -48,12 +51,15 @@ export function Field({
   children,
 }: FieldProps) {
   const auto = useId()
+  const [problem, setProblem] = useState<string | null>(null)
+  // What the control cannot read comes first: "Enter an amount" under "12,50" yen explains nothing.
+  const error = problem ?? given
   const controlId = id ?? `f${auto}`
   const hintId = hint && !error ? `${controlId}-hint` : undefined
   const errorId = error ? `${controlId}-error` : undefined
   const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined
   return (
-    <FieldContext.Provider value={{ id: controlId, describedBy, invalid: !!error }}>
+    <FieldContext.Provider value={{ id: controlId, describedBy, invalid: !!error, setProblem }}>
       <div className={cn('flex flex-col gap-1.5', className)}>
         <div className={cn('flex items-baseline justify-between gap-3', hideLabel && 'sr-only')}>
           <label htmlFor={controlId} className="text-sm font-semibold text-ink">
@@ -68,7 +74,11 @@ export function Field({
           </p>
         )}
         {error && (
-          <p id={errorId} className="text-xs font-medium text-tomato-ink">
+          <p
+            id={errorId}
+            role={problem ? 'alert' : undefined}
+            className="text-xs font-medium text-tomato-ink"
+          >
             {error}
           </p>
         )}

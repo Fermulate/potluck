@@ -250,6 +250,24 @@ describe('ExpenseForm', () => {
     ])
   })
 
+  it('does not save a bill as if a line it cannot read were empty', async () => {
+    setup()
+    fireEvent.click(screen.getByRole('radio', { name: 'By item' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Price, Item 1' }), {
+      target: { value: '30' },
+    })
+    const tax = screen.getByLabelText('Tax')
+    fireEvent.change(tax, { target: { value: '1.234' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save expense' }))
+    expect(tax).toHaveFocus()
+    expect(tax).toBeInvalid()
+    expect(create).not.toHaveBeenCalled()
+    fireEvent.change(tax, { target: { value: '1.23' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save expense' }))
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
+    expect(create.mock.calls[0]![1]).toMatchObject({ amount_cents: 3123, tax_cents: 123 })
+  })
+
   it('uses the items total for an itemized bill', async () => {
     setup()
     fireEvent.click(screen.getByRole('radio', { name: 'By item' }))

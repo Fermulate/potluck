@@ -498,6 +498,12 @@ export const expenses = {
       'Vergleich die Preise mit dem Foto, oder nimm den Haken bei den Posten raus, um nur die Summe zu nehmen.',
     photoAlt: 'Der gescannte Beleg',
   },
+  amount: {
+    noDecimals: '{currency} hat keine Nachkommastellen.',
+    tooManyDecimals: 'Höchstens {digits} Nachkommastellen.',
+    unclear: 'Nicht eindeutig. Schreib den Betrag so: {example}.',
+    tooBig: 'Höchstens {amount}.',
+  },
 } satisfies Translation<typeof en.expenses>
 
 export const categories = {

@@ -2,7 +2,7 @@ export { Amount, formatMoney } from './amount'
 export type { AmountProps, AmountSign, AmountSurface, AmountTone } from './amount'
 export { Avatar, AvatarStack, initials } from './avatar'
 export type { AvatarProps, AvatarSize, AvatarStackPerson, AvatarStackProps } from './avatar'
-export { leaveBackEntries, useBackToClose, watchBackEntries } from './back-to-close'
+export { leaveBackEntries, pageChanged, useBackToClose, watchBackEntries } from './back-to-close'
 export { Badge, Chip } from './badge'
 export type { BadgeProps, BadgeTone, ChipProps } from './badge'
 export { Button, IconButton, buttonClassName } from './button'
@@ -28,8 +28,16 @@ export type { HelpLinkProps, HelpTipProps } from './help'
 export { useDelayedFlag, useIsDesktop, useMediaQuery, usePrefersReducedMotion } from './hooks'
 export { ListRow } from './list-row'
 export type { ListRowProps } from './list-row'
-export { formatDecimalInput, parseDecimalInput, sanitizeDecimalInput } from './decimal-input'
-export { formatMoneyInput, MoneyInput, parseMoneyInput, useMoneyText } from './money-input'
+export { formatDecimalInput, parseDecimalInput, readDecimalInput } from './decimal-input'
+export type { DecimalProblem, DecimalReading } from './decimal-input'
+export {
+  focusUnread,
+  formatMoneyInput,
+  MoneyInput,
+  parseMoneyInput,
+  useMoneyText,
+  type MoneyProblem,
+} from './money-input'
 export type { MoneyInputProps, MoneyTextOptions } from './money-input'
 export { AddButton, BADGE_CAP, badgeCount, BottomTabBar, SideRail } from './nav'
 export type {

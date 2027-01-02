@@ -498,6 +498,13 @@ export const expenses = {
     checkPrices: 'Check the prices against the photo, or untick the items to use the total only.',
     photoAlt: 'The receipt you scanned',
   },
+  amount: {
+    /** Why a typed amount is not read. One short line under the field. */
+    noDecimals: '{currency} has no decimals.',
+    tooManyDecimals: 'At most {digits} decimals.',
+    unclear: 'Not clear which amount. Type it like {example}.',
+    tooBig: 'The most is {amount}.',
+  },
 } as const
 
 export const categories = {

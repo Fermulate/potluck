@@ -487,6 +487,12 @@ export const expenses = {
     checkPrices: 'Confira os preços com a foto, ou desmarque os itens para usar só o total.',
     photoAlt: 'O recibo que você escaneou',
   },
+  amount: {
+    noDecimals: '{currency} não tem casas decimais.',
+    tooManyDecimals: 'No máximo {digits} casas decimais.',
+    unclear: 'Não está claro qual é o valor. Digite assim: {example}.',
+    tooBig: 'O máximo é {amount}.',
+  },
 } satisfies Translation<typeof en.expenses>
 
 export const categories = {

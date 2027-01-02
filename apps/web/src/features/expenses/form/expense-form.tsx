@@ -47,7 +47,9 @@ import {
   cn,
   toast,
   useMediaQuery,
+  focusUnread,
 } from '@potluck/ui'
+import { amountProblem } from './amount-problem'
 import { memberName } from '@/features/groups/people'
 import { AddPlaceholderSheet } from '@/features/groups/placeholders'
 import { Help } from '@/features/help/help'
@@ -694,6 +696,8 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
     e?.preventDefault()
     if (!online) return
     setSubmitted(true)
+    // Text that is not an amount (a tax of "12,5" yen) would count as an empty field.
+    if (focusUnread(document.getElementById(formId))) return
     if (!description.trim()) return
     if (!locked && (total <= 0 || !preview.ok || !payersCheck.ok || formerError)) return
     if (blockNote) return
@@ -818,6 +822,7 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
                   className="w-full items-center"
                 >
                   <MoneyInput
+                    problemText={(problem, max) => amountProblem(problem, currency, max)}
                     locale={intlLocale()}
                     value={amount}
                     onValueChange={setAmount}

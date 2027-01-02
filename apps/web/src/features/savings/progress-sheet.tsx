@@ -1,7 +1,8 @@
 import type { SavingsGoal, SavingsPerson } from '@potluck/api'
 import { savingsSteps } from '@potluck/core'
 import { intlLocale, t } from '@potluck/i18n'
-import { Button, MoneyInput, Sheet, SheetContent } from '@potluck/ui'
+import { Button, Field, focusUnread, MoneyInput, Sheet, SheetContent } from '@potluck/ui'
+import { amountProblem } from '@/features/expenses/form/amount-problem'
 import { Eye, EyeOff } from 'lucide-react'
 import { useCallback, useId, useState, type FormEvent } from 'react'
 import { useNameOf } from '@/features/expenses/money-data'
@@ -73,6 +74,7 @@ function ProgressForm({ onOpenChange, groupId, goal, person, onReached }: Progre
   const field = useCallback((input: HTMLInputElement | null) => input?.select(), [])
 
   const submit = async () => {
+    if (focusUnread(document.getElementById(formId))) return
     if (seenByMore(told, goal)) {
       setShown(goal)
       setError(t('savings.update.changed'))
@@ -158,16 +160,22 @@ function ProgressForm({ onOpenChange, groupId, goal, person, onReached }: Progre
 
         {goal.currency ? (
           <div className="flex flex-col items-center gap-1 py-2">
-            <MoneyInput
-              ref={field}
-              autoFocus
-              value={typed}
-              onValueChange={setTyped}
-              currency={goal.currency}
-              locale={intlLocale()}
+            <Field
               label={t('savings.update.amountLabel')}
-              className="w-full"
-            />
+              hideLabel
+              className="w-full items-center"
+            >
+              <MoneyInput
+                ref={field}
+                autoFocus
+                value={typed}
+                onValueChange={setTyped}
+                currency={goal.currency}
+                problemText={(problem, max) => amountProblem(problem, goal.currency!, max)}
+                locale={intlLocale()}
+                className="w-full"
+              />
+            </Field>
             <p className="tabular text-sm text-mute">
               {t('savings.update.ofShare', { share: formatSaved(goal, share) })}
             </p>

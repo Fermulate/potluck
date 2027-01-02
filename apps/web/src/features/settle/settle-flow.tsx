@@ -28,7 +28,9 @@ import {
   textWidth,
   toast,
   usePrefersReducedMotion,
+  focusUnread,
 } from '@potluck/ui'
+import { amountProblem } from '@/features/expenses/form/amount-problem'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftRight, Check, ChevronRight } from 'lucide-react'
 import { animate, motion } from 'motion/react'
@@ -415,6 +417,7 @@ export function PaymentForm({
     e?.preventDefault()
     if (!online) return
     setSubmitted(true)
+    if (focusUnread(formRef.current)) return
     if (problem || !amount) return
     if (!unreached) {
       owedWhenSent.current = owed
@@ -593,6 +596,7 @@ export function PaymentForm({
                   value={amount}
                   onValueChange={setAmount}
                   currency={currency}
+                  problemText={(problem, max) => amountProblem(problem, currency, max)}
                   locale={intlLocale()}
                   onCurrencyPress={() => setPickingCurrency(true)}
                   currencyButtonLabel={`${t('settle.currency')}, ${currency}`}
