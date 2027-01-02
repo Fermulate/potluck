@@ -7,7 +7,7 @@ const usd = (cents: number) => formatMoney(cents, 'USD')
 const of = (saved: number, share: number) =>
   t('savings.people.amount', { saved: usd(saved), share: usd(share) })
 
-test('save up for a plan: hidden progress, a two tap update with undo, then open to everyone', async ({
+test('save up for a plan: hidden progress, an update with undo, then open to everyone', async ({
   newUser,
   openAs,
 }) => {
@@ -25,7 +25,14 @@ test('save up for a plan: hidden progress, a two tap update with undo, then open
   await organizer.goto(`/plans/${plan.id}`)
   await organizer.getByRole('button', { name: t('savings.startPlan') }).click()
   const form = organizer.getByRole('dialog', { name: t('savings.form.createTitle') })
-  await form.getByLabel(t('savings.form.targetLabel')).fill('300')
+  const target = form.getByRole('textbox', { name: t('savings.form.targetLabel') })
+  await expect(target).toBeFocused()
+  // A long amount shrinks next to its currency instead of pushing it out of the sheet.
+  await target.fill('12345.67')
+  const chip = form.getByRole('button', { name: new RegExp(t('savings.form.currencyLabel')) })
+  const label = await form.getByText(t('savings.form.targetLabel')).boundingBox()
+  expect((await chip.boundingBox())!.x).toBeGreaterThan(label!.x)
+  await target.fill('300')
   await form.getByRole('button', { name: change(t('savings.form.visibility')) }).click()
   for (const setting of [t('savings.form.peopleSetting'), t('savings.form.totalSetting')]) {
     await form
@@ -33,14 +40,16 @@ test('save up for a plan: hidden progress, a two tap update with undo, then open
       .getByRole('radio', { name: t('savings.form.organizers') })
       .click()
   }
-  await expect(form.getByText(t('savings.visibility.allHidden'))).toBeVisible()
+  for (const what of [t('savings.form.previewPeople'), t('savings.form.previewTotal')]) {
+    await expect(form.getByText(t('savings.form.previewNot', { what }))).toBeVisible()
+  }
   await form.getByRole('button', { name: t('savings.form.create') }).click()
   const mine = organizer.getByRole('region', { name: t('savings.title') })
   await expect(mine.getByText(of(0, 10000)).first()).toBeVisible()
   const goal = (await fetchGroupSavings(ava.client, group.id))[0]!
   await setSavingsProgress(ava.client, goal, 7300)
 
-  // Ben adds $10 in two taps, told first who sees it, and takes it back.
+  // Ben adds $10, told first who sees it, and takes it back.
   const member = await openAs(ben)
   await member.goto(`/plans/${plan.id}`)
   const his = member.getByRole('region', { name: t('savings.title') })
@@ -49,6 +58,7 @@ test('save up for a plan: hidden progress, a two tap update with undo, then open
   const sheet = member.getByRole('dialog', { name: t('savings.update.title') })
   await expect(sheet.getByText(/^Only you and Ava\S* see this number\.$/)).toBeVisible()
   await sheet.getByRole('button', { name: t('savings.update.add', { amount: '$10' }) }).click()
+  await sheet.getByRole('button', { name: t('common.save') }).click()
   await expect(his.getByText(of(1000, 10000))).toBeVisible()
   await member.getByRole('button', { name: t('common.undo') }).click()
   await expect(his.getByText(of(0, 10000))).toBeVisible()
