@@ -21,17 +21,16 @@ test('payment pushes turned off on the Me page stay off, and payments still reac
 
   const page = await openAs(me)
   await page.goto('/me')
-  await expect(
-    page.getByRole('heading', { name: t('settings.notificationPrefs.title') }),
-  ).toBeVisible()
+  await page.getByText(t('settings.notificationPrefs.title')).click()
   // Email is off on this server, so only push can be chosen for now.
-  await expect(page.getByText(t('settings.notificationPrefs.emailSoon'))).toBeVisible()
+  await expect(page.getByText(t('settings.notificationPrefs.hintPush'))).toBeVisible()
   const payments = page.getByRole('switch', { name: pushSwitch('payments') })
   await expect(payments).toBeChecked()
   await payments.click()
   await expect(payments).not.toBeChecked()
 
   await page.reload()
+  await page.getByText(t('settings.notificationPrefs.title')).click()
   await expect(page.getByRole('switch', { name: pushSwitch('payments') })).not.toBeChecked()
   await expect(page.getByRole('switch', { name: pushSwitch('expense_added') })).toBeChecked()
 

@@ -125,6 +125,7 @@ test('a friend link makes friends; blocking ends it and Unblock is on Me', async
   await expect(page.getByText(t('friends.empty.title'))).toBeVisible()
 
   await page.goto('/me')
+  await page.getByText(t('settings.privacy.blocked')).click()
   await page
     .getByRole('button', { name: t('people.blocked.unblockName', { name: ava.name }) })
     .click()

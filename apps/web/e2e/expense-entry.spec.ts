@@ -40,9 +40,11 @@ test.describe('expense entry', () => {
 
     // 90 paid 60 by me and 30 by Ben, split equally between three.
     await startExpense(page, group, '90', description)
-    // Escape closes the sheet and puts focus back on "Paid by".
+    // Escape closes the sheet and puts focus back on "Paid by". Opened from the keyboard, as
+    // someone who needs that would: Safari never focuses a button that was clicked or tapped.
     const paidByButton = page.getByRole('button', { name: t('expenses.fields.paidBy') })
-    await paidByButton.click()
+    await paidByButton.focus()
+    await page.keyboard.press('Enter')
     await page.getByRole('dialog', { name: t('expenses.payers.title') }).waitFor()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)

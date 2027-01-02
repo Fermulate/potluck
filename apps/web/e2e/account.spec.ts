@@ -157,6 +157,10 @@ test('two-step sign in: set up, asked at sign in, wrong code refused, off with a
   openAs,
 }) => {
   const user = await newUser()
+  // A phone that has been signed in all along.
+  const phone = await openAs(user)
+  await phone.goto('/home')
+  await expect(phone.getByText(t('nav.groups')).first()).toBeVisible()
   const page = await openAs(user)
   await page.goto('/me')
 
@@ -178,6 +182,14 @@ test('two-step sign in: set up, asked at sign in, wrong code refused, off with a
   await expect(codes).toBeVisible()
   await page.getByRole('button', { name: t('security.twoFactor.recovery.done') }).click()
   await expect(security(page).getByText(t('security.twoFactor.on'), { exact: true })).toBeVisible()
+
+  // The phone is asked for a code too, and carries on where it was.
+  await phone.goto('/plans')
+  await expect(phone).toHaveURL(/\/two-factor/)
+  await phone.getByLabel(t('security.twoFactor.code')).fill(totp(secret))
+  await phone.getByRole('button', { name: t('security.challenge.submit') }).click()
+  await expect(phone).toHaveURL(/\/plans$/)
+  await expect(phone.getByText(t('empty.plans.title'))).toBeVisible()
 
   // A password alone gets nowhere, in the app or through the API.
   const elsewhere = await openAs(null)

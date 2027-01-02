@@ -24,6 +24,12 @@ test('plan an event: paint times, watch the heatmap, lock it in, RSVP, add to ca
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
   const eventId = page.url().split('/').pop()!
 
+  // The guest hears about it once: asked for their times, and nothing else.
+  const { data: told } = await guest.client.from('notifications').select('type').like('type', '%.%')
+  expect(told?.map((n) => n.type).filter((type) => /^(event|availability)\./.test(type))).toEqual([
+    'availability.requested',
+  ])
+
   // The host is free tomorrow 10:00 to 12:00 (UTC, like everyone here).
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
   const slots = ['10:00', '10:30', '11:00', '11:30'].map((time) => ({
@@ -63,13 +69,25 @@ test('plan an event: paint times, watch the heatmap, lock it in, RSVP, add to ca
     .click()
   await expect(page.getByText(t('events.locked'))).toBeVisible()
 
-  // RSVP and add it to a calendar.
+  // Whoever locks it in is going; the guest still has to say.
+  const going = { name: t('rsvp.status.going') }
   const rsvp = page.getByRole('radiogroup', { name: t('rsvp.title') })
-  await rsvp.getByRole('radio', { name: t('rsvp.status.going') }).click()
-  await expect(rsvp.getByRole('radio', { name: t('rsvp.status.going') })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  )
+  await expect(rsvp.getByRole('radio', going)).toBeChecked()
+  const reply = other.getByRole('radiogroup', { name: t('rsvp.title') })
+  await expect(reply).toBeVisible()
+  await expect(reply.getByRole('radio', { checked: true })).toHaveCount(0)
+  await reply.getByRole('radio', going).click()
+  await expect(reply.getByRole('radio', going)).toBeChecked()
+
+  // The host fixes the title after all. Only the host can, and the guest sees it live.
+  await expect(other.getByRole('button', { name: t('events.edit.title') })).toHaveCount(0)
+  await page.getByRole('button', { name: t('events.edit.title') }).click()
+  const edit = page.getByRole('dialog', { name: t('events.edit.title') })
+  const renamed = unique('Brunch')
+  await edit.getByLabel(t('events.create.titleLabel')).fill(renamed)
+  await edit.getByRole('button', { name: t('common.save') }).click()
+  await expect(page.getByRole('heading', { level: 1, name: renamed })).toBeVisible()
+  await expect(other.getByRole('heading', { level: 1, name: renamed })).toBeVisible()
 
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -78,6 +96,43 @@ test('plan an event: paint times, watch the heatmap, lock it in, RSVP, add to ca
   expect(download.suggestedFilename()).toMatch(/\.ics$/)
   const ics = await readFile((await download.path())!, 'utf8')
   expect(ics).toContain('BEGIN:VCALENDAR')
-  expect(ics).toContain(title)
+  expect(ics).toContain(renamed)
   expect(ics).toContain(`DTSTART:${tomorrow.replaceAll('-', '')}T100000Z`)
+})
+
+test('a plan started from Home goes to the group opened last, and stays listed once called off', async ({
+  newUser,
+  openAs,
+}) => {
+  const me = await newUser()
+  const names = [unique('Alpha'), unique('Zulu')]
+  await groupWith(me, [], { name: names[0] })
+  const zulu = await groupWith(me, [], { name: names[1] })
+  const page = await openAs(me)
+  await page.goto(`/groups/${zulu.id}`)
+  await expect(page.getByRole('heading', { level: 1, name: zulu.name })).toBeVisible()
+  await page.goto('/home')
+  await page.getByRole('link', { name: t('timeline.empty.action') }).click()
+  await expect(page.getByLabel(t('events.create.groupLabel'))).toHaveText(new RegExp(zulu.name))
+
+  const title = unique('Kayaking')
+  await page.getByLabel(t('events.create.titleLabel')).fill(title)
+  await page.getByRole('button', { name: t('events.create.submit') }).click()
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
+  await page
+    .getByRole('button', { name: t('events.cancel') })
+    .filter({ visible: true })
+    .click()
+  await page
+    .getByRole('dialog', { name: t('events.cancelTitle') })
+    .getByRole('button', { name: t('events.cancel') })
+    .click()
+  await expect(page.getByText(t('events.cancelledBanner'))).toBeVisible()
+
+  for (const path of ['/plans', `/groups/${zulu.id}/plans`]) {
+    await page.goto(path)
+    await expect(page.getByRole('link', { name: new RegExp(title) })).toContainText(
+      t('events.status.cancelled'),
+    )
+  }
 })

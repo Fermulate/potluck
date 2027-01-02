@@ -219,6 +219,7 @@ test.describe('export and import', () => {
     await page.goto('/me')
     const section = page.getByRole('region', { name: t('transfer.yourData.title') })
 
+    await section.getByText(t('transfer.yourData.summary')).click()
     const json = page.waitForEvent('download')
     await section.getByRole('button', { name: t('transfer.yourData.backup') }).click()
     const backup = backupSchema.parse(JSON.parse(await text(await json)))

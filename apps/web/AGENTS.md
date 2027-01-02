@@ -26,7 +26,8 @@ Per-feature notes (payers and refunds, repeating expenses, language, two-step si
 - Offline: forms in `MoneyPageShell` disable save with `OfflineSaveNote` and `useWarnBeforeUnload`
   (`src/lib/online.ts`); a screen that throws shows `RouteError`.
 - Errors: `errorMessage(error, scope)` from `src/lib/errors.ts` (scopes `expenses.errors`,
-  `events.errors`, then `errors.codes`). Not found is `isNotFoundError()`.
+  `events.errors`, then `errors.codes`). Not found is `isNotFoundError()`. A screen shows
+  `LoadProblem` for `loadProblem(...queries)` (`features/shell`) before its skeleton or empty state.
 - Dates: pass the viewer's zone from `resolveTimeZone` (`src/lib/locale.ts`); calendar dates
   (`spent_at`, windows) render pinned to UTC. Amounts and dates take `intlLocale()`, never `DEFAULT_LOCALE`
   (landing only).
