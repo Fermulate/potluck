@@ -2133,6 +2133,39 @@ export type Database = {
       }
       clear_mfa_recovery_codes: { Args: Record<PropertyKey, never>; Returns: number }
       close_quick_poll: { Args: { code: string; token: string }; Returns: undefined }
+      create_event: {
+        Args: { ask?: string[]; payload: Json }
+        Returns: {
+          created_at: string
+          created_by: string | null
+          day_end_minute: number
+          day_start_minute: number
+          description: string | null
+          duration_minutes: number
+          emoji: string | null
+          ends_at: string | null
+          group_id: string
+          id: string
+          location: string | null
+          min_attendees: number
+          reminder_sent_at: string | null
+          rsvp_deadline: string | null
+          slot_minutes: number
+          starts_at: string | null
+          status: Database['public']['Enums']['event_status']
+          timezone: string
+          title: string
+          updated_at: string
+          window_end: string
+          window_start: string
+        }
+        SetofOptions: {
+          from: '*'
+          to: 'events'
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       create_expense: {
         Args: { payload: Json }
         Returns: {

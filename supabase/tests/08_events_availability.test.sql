@@ -1,7 +1,7 @@
 -- Events RLS, set_availability, request_availability, best_slots,
--- schedule_event, cancel_event, RSVPs, my_timeline.
+-- create_event, schedule_event, cancel_event, RSVPs, my_timeline.
 begin;
-select plan(60);
+select plan(77);
 
 select tests.create_user('owner');
 select tests.create_user('admin');
@@ -46,8 +46,12 @@ select throws_ok(
   '23514', null, 'unknown time zones are rejected on insert'
 );
 select throws_ok(
-  $$ update public.events set timezone = 'Mars/Base' where id = tests.id('ev') $$,
-  '23514', null, 'and on update'
+  $$ update public.events set day_start_minute = 660 where id = tests.id('ev') $$,
+  '42501', null, 'the hours people answer for never change'
+);
+select throws_ok(
+  $$ update public.events set window_end = current_date + 5 where id = tests.id('ev') $$,
+  '42501', null, 'nor do the days'
 );
 select is((select created_by from public.events where id = tests.id('ev')), tests.uid('m1'), 'creator recorded');
 
@@ -273,6 +277,11 @@ select tests.login('admin');
 select lives_ok($$ select schedule_event(tests.id('ev'), pg_temp.at(1, '10:30')) $$, 'admins can reschedule');
 reset role;
 select is(
+  (select array_agg(r.user_id) from public.event_rsvps r where r.event_id = tests.id('ev') and r.status = 'going'),
+  array[tests.uid('m1')],
+  'whoever locked in the time is going, and moving it answers for nobody'
+);
+select is(
   (select count(*)::int from public.activity where verb = 'event.scheduled' and subject_id = tests.id('ev')),
   2,
   'reschedule logged as event.scheduled again'
@@ -308,7 +317,7 @@ select tests.login('m2');
 select results_eq(
   $$ select event_id, status, my_rsvp, going_count, availability_requested, availability_submitted from my_timeline() $$,
   $$ values
-    (tests.id('ev'), 'scheduled'::public.event_status, 'going'::public.rsvp_status, 1, false, true),
+    (tests.id('ev'), 'scheduled'::public.event_status, 'going'::public.rsvp_status, 2, false, true),
     (tests.id('poll'), 'polling'::public.event_status, null::public.rsvp_status, 0, true, false) $$,
   'timeline lists scheduled events and open polls with my state'
 );
@@ -334,6 +343,98 @@ select throws_ok(
   '23514', 'event_not_schedulable', 'cancelled events stay cancelled'
 );
 select throws_ok($$ select schedule_event(gen_random_uuid(), now()) $$, 'PT404', 'event_not_found', 'unknown event');
+
+-- create_event
+create function pg_temp.plan(title text, id uuid default null) returns jsonb language sql as $$
+  select jsonb_build_object(
+    'id', id, 'group_id', tests.id('g'), 'title', title, 'timezone', 'UTC',
+    'window_start', current_date + 1, 'window_end', current_date + 2, 'day_start_minute', 600,
+    'day_end_minute', 720, 'slot_minutes', 30, 'duration_minutes', 60, 'min_attendees', 2,
+    'status', 'scheduled', 'starts_at', now(), 'created_by', tests.uid('owner')
+  )
+$$;
+grant execute on function pg_temp.plan(text, uuid) to authenticated, anon;
+select tests.remember('once', gen_random_uuid());
+select tests.login('m1');
+select is(
+  (select (id, status, starts_at, created_by)::text
+   from create_event(pg_temp.plan('Board games', tests.id('once')), array[tests.uid('m1'), tests.uid('m2')])),
+  (tests.id('once'), 'polling'::public.event_status, null::timestamptz, tests.uid('m1'))::text,
+  'a new plan is the caller''s own open poll, whatever else the payload says'
+);
+select is(
+  (select id from create_event(pg_temp.plan('Board games', tests.id('once')), array[tests.uid('m2')])),
+  tests.id('once'),
+  'the same id again returns the plan already made'
+);
+select tests.login('m2');
+select throws_ok(
+  $$ select create_event(pg_temp.plan('Taken', tests.id('once'))) $$,
+  'PT404', 'event_not_found', 'an id someone else used stays theirs'
+);
+reset role;
+select is(
+  (select jsonb_object_agg(n.user_id, n.type) from public.notifications n
+   where n.data ->> 'event_id' = tests.id('once')::text),
+  jsonb_build_object(
+    tests.uid('owner'), 'event.created', tests.uid('admin'), 'event.created',
+    tests.uid('m3'), 'event.created', tests.uid('m2'), 'availability.requested'
+  ),
+  'everyone else hears once: the people asked from the request, the rest from the new plan'
+);
+select is(
+  (select count(*)::int from public.notifications n where n.data ->> 'event_id' = tests.id('once')::text),
+  4,
+  'and nobody twice'
+);
+select is(
+  (select array_agg(a.verb) from public.activity a where a.subject_id = tests.id('once')),
+  array['event.created'],
+  'the feed has one row for it'
+);
+select is(
+  (select array_agg(r.user_id) from public.availability_requests r where r.event_id = tests.id('once')),
+  array[tests.uid('m2')],
+  'the request is on the plan, never for the one who made it'
+);
+select tests.login('m1');
+insert into public.events (group_id, title) values (tests.id('g'), 'Old client');
+reset role;
+select is(
+  (select count(*)::int from public.notifications n where n.type = 'event.created' and n.data ->> 'event_title' = 'Old client'),
+  4,
+  'a plan made without create_event still tells everyone'
+);
+select tests.login('m1');
+select throws_ok(
+  $$ select create_event(pg_temp.plan('Strangers'), array[tests.uid('outsider')]) $$,
+  'PT404', 'member_not_found', 'only people in the group can be asked'
+);
+select tests.login('outsider');
+select throws_ok($$ select create_event(pg_temp.plan('Sneaky')) $$, '42501', 'not_a_member', 'outsiders cannot plan in the group');
+select tests.login_anon();
+select throws_ok($$ select create_event(pg_temp.plan('Sneaky')) $$, '42501', null, 'nor can anyone signed out');
+
+-- A reply given before the time was locked in stands.
+reset role;
+insert into public.event_rsvps (event_id, user_id, status) values (tests.id('once'), tests.uid('owner'), 'maybe');
+select tests.login('owner');
+select lives_ok($$ select schedule_event(tests.id('once'), pg_temp.at(1, '10:00')) $$, 'the owner locks it in');
+reset role;
+select is(
+  (select array_agg((r.user_id, r.status)::text) from public.event_rsvps r where r.event_id = tests.id('once')),
+  array[(tests.uid('owner'), 'maybe'::public.rsvp_status)::text],
+  'their own earlier reply is left alone'
+);
+
+-- Archived groups take no new plans and no edits.
+update public.groups set archived_at = now() where id = tests.id('g');
+select tests.login('m1');
+select throws_ok($$ select create_event(pg_temp.plan('Too late')) $$, '23514', 'group_archived', 'no new plans in an archived group');
+select throws_ok(
+  $$ update public.events set title = 'Too late' where id = tests.id('poll') $$,
+  '23514', 'group_archived', 'and no edits to the ones it has'
+);
 
 select * from finish();
 rollback;

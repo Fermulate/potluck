@@ -77,7 +77,13 @@ export interface HomeBalance {
 
 /** Event with the group bits list screens show. */
 export type PlanEventWithGroup = PlanEvent & {
-  group: { name: string; emoji: string | null; color: string | null } | null
+  group: {
+    name: string
+    emoji: string | null
+    color: string | null
+    /** Only on a single plan: an archived group's plans are read only. */
+    archived_at?: string | null
+  } | null
 }
 
 /**
@@ -145,7 +151,7 @@ export async function fetchMyTimeline(
   return data ?? []
 }
 
-/** Scheduled or finished events that already ended, newest first. */
+/** Events that already ended and ones called off at any point, newest first. */
 export async function fetchPastEvents(
   client: PotluckClient,
   options: { before: string; limit?: number },
@@ -153,9 +159,9 @@ export async function fetchPastEvents(
   const { data, error } = await client
     .from('events')
     .select('*, group:groups(name, emoji, color)')
-    .in('status', ['scheduled', 'done'])
-    .lt('ends_at', options.before)
-    .order('starts_at', { ascending: false })
+    .or(`status.eq.cancelled,and(status.in.(scheduled,done),ends_at.lt.${options.before})`)
+    // A poll called off before it had a time has no `starts_at`.
+    .order('window_start', { ascending: false })
     .limit(options.limit ?? 20)
   if (error) fail(error)
   return (data ?? []) as PlanEventWithGroup[]
@@ -262,7 +268,7 @@ export async function fetchPlanEvent(
 ): Promise<PlanEventWithGroup> {
   const { data, error } = await client
     .from('events')
-    .select('*, group:groups(name, emoji, color)')
+    .select('*, group:groups(name, emoji, color, archived_at)')
     .eq('id', eventId)
     .maybeSingle()
   if (error) fail(error)
@@ -441,12 +447,42 @@ export interface CreatePlanInput {
   timezone: string
 }
 
+/**
+ * Starts a poll and asks `ask` for their times, in one go: each of them hears about it once. With
+ * an `id` (made once per draft), trying again after a lost reply returns the plan already made.
+ */
 export async function createPlanEvent(
   client: PotluckClient,
-  input: CreatePlanInput,
+  input: CreatePlanInput & { id?: string },
+  ask: string[] = [],
 ): Promise<PlanEvent> {
-  const { data, error } = await client.from('events').insert(input).select('*').single()
+  const { data, error } = await client.rpc('create_event', { payload: { ...input }, ask })
   if (error) fail(error)
+  return data
+}
+
+/** Everything about a plan that can change once its poll is open. */
+export interface PlanDetailsInput {
+  title: string
+  description: string | null
+  location: string | null
+}
+
+/** Changes what a plan is called, where it is and its details. Organizer, owner and admins. */
+export async function updatePlanDetails(
+  client: PotluckClient,
+  eventId: string,
+  details: PlanDetailsInput,
+): Promise<PlanEvent> {
+  const { data, error } = await client
+    .from('events')
+    .update(details)
+    .eq('id', eventId)
+    .select('*')
+    .maybeSingle()
+  if (error) fail(error)
+  // Row level security hides the row from an update rather than refusing it.
+  if (!data) throw new PlanError('not_allowed')
   return data
 }
 

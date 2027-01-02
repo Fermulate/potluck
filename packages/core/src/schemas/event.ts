@@ -9,13 +9,18 @@ export const SLOT_SIZES = [15, 30, 60] as const
 const DAY_MS = 86_400_000
 const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / DAY_MS
 
+/** What can change about a plan once its poll is open: never the days and hours people answer for. */
+export const eventDetailsSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  description: optionalText(2000),
+  location: optionalText(200),
+})
+
 /** Payload for creating an event. Defaults match the `events` table. */
 export const eventCreateSchema = z
   .object({
     group_id: id,
-    title: z.string().trim().min(1).max(120),
-    description: optionalText(2000),
-    location: optionalText(200),
+    ...eventDetailsSchema.shape,
     emoji: optionalText(16),
     window_start: dateOnly,
     window_end: dateOnly,

@@ -149,7 +149,9 @@ select schedule_event(tests.id('past'), now() - interval '1 day');
 reset role;
 insert into public.event_rsvps (event_id, user_id, status) values
   (tests.id('soon'), tests.uid('m1'), 'going'),
-  (tests.id('soon'), tests.uid('m2'), 'declined');
+  (tests.id('soon'), tests.uid('m2'), 'declined')
+-- Whoever locked it in is going already.
+on conflict (event_id, user_id) do update set status = excluded.status;
 delete from public.notifications;
 -- Ignore events that exist outside this test (seed or dev data) so the counts below are this test's only.
 update public.events set reminder_sent_at = now()

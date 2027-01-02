@@ -10,7 +10,7 @@
 --   new cron job              -> a cron.job check
 -- Count the assertions and update plan(N); finish() fails when it is off.
 begin;
-select plan(144);
+select plan(145);
 
 select tables_are('public', array[
   'profiles', 'friendships', 'blocks', 'reports',
@@ -95,6 +95,7 @@ select has_function('public', 'remind_debt', array['uuid', 'uuid', 'text'], 'rem
 select has_function('public', 'set_availability', array['uuid', 'jsonb'], 'set_availability');
 select has_function('public', 'request_availability', array['uuid', 'uuid[]'], 'request_availability');
 select has_function('public', 'best_slots', array['uuid', 'integer'], 'best_slots');
+select has_function('public', 'create_event', array['jsonb', 'uuid[]'], 'create_event');
 select has_function('public', 'schedule_event', array['uuid', 'timestamp with time zone'], 'schedule_event');
 select has_function('public', 'cancel_event', array['uuid'], 'cancel_event');
 select has_function('public', 'my_timeline', array['timestamp with time zone', 'timestamp with time zone'], 'my_timeline');
