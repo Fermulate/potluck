@@ -556,8 +556,8 @@ end;
 $$;
 
 -- What an organizer may change: name, target_cents, split, people, due_on, people_open,
--- total_open. A goal is saved with its target and people; any other setting left out stays as it is. How it is tracked and the currency stay: numbers people entered would
--- change meaning under them.
+-- total_open. A goal is saved with its target and people; any other setting left out stays as it is.
+-- How it is tracked and the currency stay: numbers people entered would change meaning under them.
 --
 -- Opening up progress that was for organizers only shows the group numbers people entered under
 -- a stricter promise. Once anyone else has entered one, that takes confirm_reveal = true, and
