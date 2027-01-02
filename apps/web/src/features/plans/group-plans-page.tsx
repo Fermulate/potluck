@@ -13,11 +13,18 @@ import { Appear } from '@/features/timeline/appear'
 import { DayTimeline } from '@/features/timeline/day-timeline'
 import { groupByDay } from '@/features/timeline/days'
 import { PlanRow } from '@/features/timeline/plan-row'
-import { fromEvent, fromTimeline, type PlanRowData } from '@/features/timeline/plan-row-data'
+import {
+  fromEvent,
+  fromTimeline,
+  newestFirst,
+  type PlanRowData,
+} from '@/features/timeline/plan-row-data'
 import { PollCards } from './poll-cards'
 import { GroupSavings, StartGroupSavings } from '@/features/savings/group-savings'
 import { SavingsLoadFailed } from '@/features/savings/plan-savings'
 import { useGroupSavings } from '@/features/savings/use-savings'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 import { useNow } from './use-now'
 import { useTimelineRange } from './use-range'
 import { useViewer } from './viewer'
@@ -28,7 +35,7 @@ function useGroupEventsRealtime(groupId: string) {
   useRealtime(
     `group-plans:${groupId}`,
     [{ table: 'events', filter: `group_id=eq.${groupId}` }],
-    () => bump(plansKeys.groupEvents(groupId), plansKeys.timelineAll()),
+    () => bump(plansKeys.groupEvents(groupId), plansKeys.timelineAll(), plansKeys.past()),
   )
 }
 
@@ -66,9 +73,7 @@ export function GroupPlansPage({ groupId }: { groupId: string }) {
         r.status === 'cancelled' ||
         (r.status === 'scheduled' && r.endsAt && Date.parse(r.endsAt) < now),
     )
-    .sort(
-      (a, b) => Date.parse(b.startsAt ?? b.windowStart) - Date.parse(a.startsAt ?? a.windowStart),
-    )
+    .sort(newestFirst)
     .slice(0, 10)
   const days = groupByDay(upcoming, (r) => r.startsAt!, { timeZone, now })
   const todayKey = dayKey(now, timeZone)
@@ -80,6 +85,9 @@ export function GroupPlansPage({ groupId }: { groupId: string }) {
       </Link>
     </Button>
   )
+
+  const problem = loadProblem(events)
+  if (problem) return <LoadProblem query={problem} />
 
   if (events.isPending) {
     return (
@@ -130,7 +138,7 @@ export function GroupPlansPage({ groupId }: { groupId: string }) {
       {polls.length > 0 && (
         <Appear as="section" className="flex flex-col gap-3">
           <h3 className="px-1 text-lg font-bold">{t('events.sections.groupPolls')}</h3>
-          {needsTimes.length > 0 && <PollCards plans={needsTimes} />}
+          {needsTimes.length > 0 && <PollCards plans={needsTimes} showGroup={false} />}
           {otherPolls.length > 0 && (
             <Card padding="none" className="divide-y divide-line overflow-hidden">
               {otherPolls.map((plan) => (

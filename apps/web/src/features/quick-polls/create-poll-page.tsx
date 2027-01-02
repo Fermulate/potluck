@@ -33,7 +33,7 @@ import {
 import { WindowFields } from '@/features/plans/window-fields'
 import { Notice, PublicFrame } from '@/features/shell/public-page'
 import { errorMessage } from '@/lib/errors'
-import { detectTimezone } from '@/lib/locale'
+import { detectTimezone, timeZoneCity } from '@/lib/locale'
 import { supabase } from '@/lib/supabase'
 import { pollMemory } from './poll-memory'
 
@@ -167,7 +167,7 @@ export function CreatePollPage() {
               />
             </Field>
             <p className="-mt-2 text-xs text-mute">
-              {t('quickPolls.page.timezoneNote', { zone: timeZone })}
+              {t('quickPolls.page.timezoneNote', { zone: timeZoneCity(timeZone) })}
             </p>
           </Card>
 

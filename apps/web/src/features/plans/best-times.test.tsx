@@ -34,7 +34,9 @@ const slots: PlanBestSlot[] = [
 describe('BestTimes', () => {
   it('shows the top pick with who is missing, and locks it in after confirming', async () => {
     const onLock = vi.fn().mockResolvedValue(undefined)
-    render(<BestTimes slots={slots} members={members} timeZone="UTC" canLock onLock={onLock} />)
+    render(
+      <BestTimes answered slots={slots} members={members} timeZone="UTC" canLock onLock={onLock} />,
+    )
     expect(screen.getByText('Without Cleo')).toBeInTheDocument()
     expect(screen.getByText('2 yes, 0 maybe')).toBeInTheDocument()
 
@@ -48,7 +50,9 @@ describe('BestTimes', () => {
 
   it('lets organizers pick a runner up', async () => {
     const onLock = vi.fn().mockResolvedValue(undefined)
-    render(<BestTimes slots={slots} members={members} timeZone="UTC" canLock onLock={onLock} />)
+    render(
+      <BestTimes answered slots={slots} members={members} timeZone="UTC" canLock onLock={onLock} />,
+    )
     fireEvent.click(screen.getByRole('button', { name: /^Pick this one/ }))
     await screen.findByRole('dialog')
     fireEvent.click(screen.getAllByRole('button', { name: 'Lock it in' }).at(-1)!)
@@ -57,7 +61,14 @@ describe('BestTimes', () => {
 
   it('hides lock in from people who cannot schedule', () => {
     render(
-      <BestTimes slots={slots} members={members} timeZone="UTC" canLock={false} onLock={vi.fn()} />,
+      <BestTimes
+        answered
+        slots={slots}
+        members={members}
+        timeZone="UTC"
+        canLock={false}
+        onLock={vi.fn()}
+      />,
     )
     expect(screen.queryByRole('button', { name: 'Lock it in' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Pick this one/ })).not.toBeInTheDocument()
@@ -67,6 +78,7 @@ describe('BestTimes', () => {
     const closed: PlanMember = { ...member('z', 'Deleted user'), deleted: true }
     render(
       <BestTimes
+        answered
         slots={[
           { ...slots[0]!, missing: ['z'] },
           { ...slots[1]!, missing: ['b', 'z'] },
@@ -85,6 +97,7 @@ describe('BestTimes', () => {
   it('counts missing people whose names it cannot read', () => {
     render(
       <BestTimes
+        answered
         slots={[{ ...slots[0]!, missing: ['c'] }]}
         members={[...members.slice(0, 2), member('c', '')]}
         timeZone="UTC"
@@ -96,7 +109,9 @@ describe('BestTimes', () => {
   })
 
   it('has a hopeful empty state', () => {
-    render(<BestTimes slots={[]} members={members} timeZone="UTC" canLock onLock={vi.fn()} />)
+    render(
+      <BestTimes answered slots={[]} members={members} timeZone="UTC" canLock onLock={vi.fn()} />,
+    )
     expect(screen.getByText(/No time works for enough people yet/)).toBeInTheDocument()
   })
 })

@@ -1,13 +1,7 @@
 import { avatarSrc } from '@/lib/queries'
-import {
-  createPlanEvent,
-  planQueries,
-  plansKeys,
-  requestAvailability,
-  type PlanMember,
-} from '@potluck/api'
+import { createPlanEvent, planQueries, plansKeys, type PlanMember } from '@potluck/api'
 import { dayKey, eventCreateSchema, SLOT_SIZES } from '@potluck/core'
-import { hasMessage, t } from '@potluck/i18n'
+import { formatDate, hasMessage, t } from '@potluck/i18n'
 import {
   Avatar,
   Button,
@@ -18,6 +12,7 @@ import {
   EmptyState,
   Field,
   Input,
+  MoreOptions,
   PageHeader,
   SegmentedControl,
   Select,
@@ -29,17 +24,25 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { fromZonedTime } from 'date-fns-tz'
 import { Minus, Plus } from 'lucide-react'
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { supabase } from '@/lib/supabase'
 import { Help } from '@/features/help/help'
 import { BackToPlans } from './back-link'
+import { lastGroup } from '@/lib/last-group'
+import { timeZoneCity } from '@/lib/locale'
+import { newRequestId } from '@/lib/request-id'
 import { planErrorMessage } from './format'
 import { useDiscardGuard } from '@/features/shell/use-discard-guard'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 import { useViewer, useViewerProfile } from './viewer'
 import { addDays, durationOptions, type PollWindow } from './window'
 import { WindowFields } from './window-fields'
 
 const EMOJIS = ['🍽️', '🍕', '🌮', '🍜', '🥾', '🎲', '🎬', '🏖️', '🎉', '☕']
+const DEFAULT_SLOT = '30'
+const DEFAULT_MIN = 2
+
 /** The last user-perceived character typed, so a multi code point emoji stays whole. */
 const lastGrapheme = (value: string) =>
   [...new Intl.Segmenter().segment(value)].at(-1)?.segment ?? ''
@@ -70,7 +73,19 @@ export function CreatePlanPage({ groupId: initialGroup }: CreatePlanPageProps) {
   const profile = useViewerProfile()
   const groups = useQuery(planQueries.groups(supabase))
   const [groupId, setGroupId] = useState<string | undefined>(initialGroup)
-  const effectiveGroup = groupId ?? groups.data?.[0]?.id
+  // From a group, that one; from anywhere else, the one last opened here, if it still takes plans.
+  const [last] = useState(() => lastGroup(viewer.userId))
+  const effectiveGroup =
+    groupId ?? (groups.data?.find((g) => g.id === last) ?? groups.data?.[0])?.id
+
+  const problem = loadProblem(groups, profile)
+  if (problem) {
+    return (
+      <Page>
+        <LoadProblem query={problem} />
+      </Page>
+    )
+  }
 
   if (groups.isPending || profile.isPending) {
     return (
@@ -79,21 +94,6 @@ export function CreatePlanPage({ groupId: initialGroup }: CreatePlanPageProps) {
           <Skeleton className="h-48" />
           <Skeleton className="h-64" />
         </div>
-      </Page>
-    )
-  }
-
-  if (groups.isError) {
-    return (
-      <Page>
-        <EmptyState
-          title={t('errors.generic')}
-          action={
-            <Button variant="ink" onClick={() => void groups.refetch()}>
-              {t('common.retry')}
-            </Button>
-          }
-        />
       </Page>
     )
   }
@@ -168,14 +168,16 @@ export function PlanForm({ groups, groupId, onGroupChange, timeZone, viewerId }:
     dayStartMinute: 600,
     dayEndMinute: 1320,
   }))
-  const [slot, setSlot] = useState<'15' | '30' | '60'>('30')
+  const [slot, setSlot] = useState<'15' | '30' | '60'>(DEFAULT_SLOT)
   const [duration, setDuration] = useState(120)
-  const [minAttendees, setMinAttendees] = useState(2)
+  const [minAttendees, setMinAttendees] = useState(DEFAULT_MIN)
   const [deadline, setDeadline] = useState('')
   // Members to ask, per group; undefined means "everyone" (the default).
   const [picked, setPicked] = useState<Record<string, Set<string>>>({})
   const [errors, setErrors] = useState<Partial<Record<FormField, string>>>({})
   const [submitting, setSubmitting] = useState(false)
+  // The same plan sent again (its reply was lost) keeps its id, so it is made only once.
+  const sent = useRef<{ draft: string; id: string } | null>(null)
 
   const others = useMemo(
     () => (members.data ?? []).filter((m) => m.userId !== viewerId && !m.deleted),
@@ -225,15 +227,11 @@ export function PlanForm({ groups, groupId, onGroupChange, timeZone, viewerId }:
     setErrors({})
     setSubmitting(true)
     try {
-      const event = await createPlanEvent(supabase, { ...parsed.data, timezone: timeZone })
-      const ids = [...selected].filter((id) => others.some((m) => m.userId === id))
-      if (ids.length > 0) {
-        try {
-          await requestAvailability(supabase, event.id, ids)
-        } catch (error) {
-          toast.error(planErrorMessage(error))
-        }
-      }
+      const input = { ...parsed.data, timezone: timeZone }
+      const ask = [...selected].filter((id) => others.some((m) => m.userId === id))
+      const draft = JSON.stringify([input, ask])
+      if (sent.current?.draft !== draft) sent.current = { draft, id: newRequestId() }
+      const event = await createPlanEvent(supabase, { ...input, id: sent.current.id }, ask)
       void queryClient.invalidateQueries({ queryKey: plansKeys.timelineAll() })
       void queryClient.invalidateQueries({ queryKey: plansKeys.groupEvents(groupId) })
       toast.success(t('events.create.created'))
@@ -253,7 +251,14 @@ export function PlanForm({ groups, groupId, onGroupChange, timeZone, viewerId }:
       className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start"
     >
       <Section title={t('events.create.sectionWhat')} className="lg:col-start-1 lg:row-start-1">
-        {groups.length > 1 && (
+        {groups.length === 1 ? (
+          <p className="-mt-2 flex items-center gap-2 font-semibold">
+            {groups[0]!.emoji && <span aria-hidden>{groups[0]!.emoji}</span>}
+            <span className="min-w-0 wrap-anywhere">
+              {t('events.create.forGroup', { group: groups[0]!.name })}
+            </span>
+          </p>
+        ) : (
           <Field label={t('events.create.groupLabel')} error={errors.group_id}>
             <Select
               value={groupId}
@@ -323,7 +328,7 @@ export function PlanForm({ groups, groupId, onGroupChange, timeZone, viewerId }:
         className="lg:col-start-2 lg:row-start-1 lg:self-stretch"
         aside={
           <span className="text-xs text-mute">
-            {t('events.create.timezoneNote', { zone: timeZone })}
+            {t('events.create.timezoneNote', { zone: timeZoneCity(timeZone) })}
           </span>
         }
       >
@@ -334,18 +339,38 @@ export function PlanForm({ groups, groupId, onGroupChange, timeZone, viewerId }:
           errors={errors}
           idPrefix="plan"
         />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field
-            label={t('events.create.durationLabel')}
-            error={errors.duration_minutes}
-            id="plan-duration_minutes"
-          >
-            <Select
-              value={String(duration)}
-              onValueChange={(v) => setDuration(Number(v))}
-              options={durationOptions()}
-            />
-          </Field>
+        <Field
+          label={t('events.create.durationLabel')}
+          error={errors.duration_minutes}
+          id="plan-duration_minutes"
+        >
+          <Select
+            value={String(duration)}
+            onValueChange={(v) => setDuration(Number(v))}
+            options={durationOptions()}
+          />
+        </Field>
+        <MoreOptions
+          label={t('common.moreOptions')}
+          summary={t('events.create.options', {
+            count: Number(slot),
+            min: minAttendees,
+            deadline: deadline
+              ? t('events.create.deadlineBy', {
+                  date: formatDate(fromZonedTime(deadline, timeZone), {
+                    timeZone,
+                    style: 'weekday',
+                  }),
+                })
+              : t('events.create.deadlineNone'),
+          })}
+          open={
+            slot !== DEFAULT_SLOT ||
+            minAttendees !== DEFAULT_MIN ||
+            deadline !== '' ||
+            !!(errors.min_attendees || errors.rsvp_deadline)
+          }
+        >
           <div className="flex flex-col gap-2">
             <span className="text-sm font-semibold">{t('events.create.slotLabel')}</span>
             <SegmentedControl<'15' | '30' | '60'>
@@ -360,8 +385,6 @@ export function PlanForm({ groups, groupId, onGroupChange, timeZone, viewerId }:
               }))}
             />
           </div>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
           <Field
             label={t('events.create.minAttendeesLabel')}
             hint={t('events.create.minAttendeesHint')}
@@ -407,7 +430,7 @@ export function PlanForm({ groups, groupId, onGroupChange, timeZone, viewerId }:
               onChange={(e) => setDeadline(e.target.value)}
             />
           </Field>
-        </div>
+        </MoreOptions>
       </Section>
 
       <Section
@@ -445,6 +468,7 @@ export function PlanForm({ groups, groupId, onGroupChange, timeZone, viewerId }:
           </p>
         )}
 
+        <p className="text-sm text-mute">{t('events.create.fixedNote')}</p>
         <Button type="submit" size="lg" block loading={submitting} disabled={!members.isSuccess}>
           {t('events.create.submit')}
         </Button>

@@ -26,14 +26,12 @@ const members: PlanMember[] = [
 ]
 
 const createPlanEvent = vi.fn()
-const requestAvailability = vi.fn()
 let loadMembers: () => Promise<PlanMember[]> = async () => members
 vi.mock('@potluck/api', async (importOriginal) => {
   const actual = await importOriginal<typeof Api>()
   return {
     ...actual,
     createPlanEvent: (...args: unknown[]) => createPlanEvent(...args),
-    requestAvailability: (...args: unknown[]) => requestAvailability(...args),
     planQueries: {
       ...actual.planQueries,
       members: (_client: unknown, groupId: string) => ({
@@ -66,7 +64,6 @@ function renderForm() {
 describe('PlanForm', () => {
   beforeEach(() => {
     createPlanEvent.mockReset().mockResolvedValue({ id: 'new-event' })
-    requestAvailability.mockReset().mockResolvedValue(2)
     navigate.mockReset()
     loadMembers = async () => members
   })
@@ -80,7 +77,7 @@ describe('PlanForm', () => {
     expect(createPlanEvent).not.toHaveBeenCalled()
   })
 
-  it('creates the poll in the viewer zone, nudges the picked members, then opens it', async () => {
+  it('creates the poll in the viewer zone, asking the picked members, then opens it', async () => {
     renderForm()
     fireEvent.change(screen.getByLabelText("What's the plan?"), {
       target: { value: 'Taco night' },
@@ -102,13 +99,44 @@ describe('PlanForm', () => {
       min_attendees: 2,
       location: null,
     })
-    await waitFor(() =>
-      expect(requestAvailability).toHaveBeenCalledWith(expect.anything(), 'new-event', ['ben']),
-    )
+    expect(createPlanEvent.mock.calls[0]![2]).toEqual(['ben'])
+    await waitFor(() => expect(navigate).toHaveBeenCalled())
     expect(navigate).toHaveBeenCalledWith({
       to: '/plans/$eventId',
       params: { eventId: 'new-event' },
     })
+  })
+
+  it('sends the same plan under the same id when the first try got lost', async () => {
+    createPlanEvent.mockRejectedValueOnce(new Error('Failed to fetch'))
+    renderForm()
+    await screen.findByText('Ben Ortiz')
+    const title = screen.getByLabelText("What's the plan?")
+    fireEvent.change(title, { target: { value: 'Taco night' } })
+    const submit = screen.getByRole('button', { name: 'Start the poll' })
+    fireEvent.click(submit)
+    await screen.findByRole('alert')
+    fireEvent.click(submit)
+    await waitFor(() => expect(createPlanEvent).toHaveBeenCalledTimes(2))
+    const ids = createPlanEvent.mock.calls.map((call) => (call[1] as { id: string }).id)
+    expect(ids[0]).toBeTruthy()
+    expect(ids[1]).toBe(ids[0])
+  })
+
+  it('folds the rarer settings away under a line that says what they are', async () => {
+    renderForm()
+    await screen.findByText('Ben Ortiz')
+    const more = screen.getByText('More options').closest('details')!
+    expect(more).not.toHaveAttribute('open')
+    expect(more).toHaveTextContent('30 minute grid, at least 2 people, no RSVP deadline')
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    expect(more).toHaveAttribute('open')
+    expect(more).toHaveTextContent('at least 3 people')
+  })
+
+  it('names the group even when there is only one', async () => {
+    renderForm()
+    expect(await screen.findByText('With Hike crew')).toBeInTheDocument()
   })
 
   it('keeps a multi code point emoji whole and only the last one typed', async () => {

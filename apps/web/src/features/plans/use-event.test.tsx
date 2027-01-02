@@ -1,6 +1,7 @@
 import type * as Api from '@potluck/api'
 import type * as Auth from '@/lib/auth'
 import { PlanError, plansKeys, type PlanAvailabilityRow } from '@potluck/api'
+import { toast } from '@potluck/ui'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
@@ -205,6 +206,32 @@ describe('useMyAvailability', () => {
     await flush()
     expect(calls).toHaveLength(2)
   })
+
+  it.each(['on screen', 'after leaving the plan'])(
+    'waits for the connection without a word of failure, %s',
+    async (where) => {
+      const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      const failed = vi.mocked(toast.error).mockClear()
+      const { result, unmount } = renderHook(() => useMyAvailability(EVENT, 'me', map()), {
+        wrapper,
+      })
+      act(() => result.current.change(map([slotA, 'yes'])))
+      act(() => vi.advanceTimersByTime(60_000))
+      await flush()
+      expect(result.current.state).toBe('offline')
+      expect(calls).toHaveLength(0)
+      if (where !== 'on screen') unmount()
+
+      online.mockReturnValue(true)
+      act(() => {
+        window.dispatchEvent(new Event('online'))
+      })
+      await flush()
+      expect(calls.map((c) => c.slots)).toEqual([[{ slot_start: slotA, level: 'yes' }]])
+      expect(failed).not.toHaveBeenCalled()
+      online.mockRestore()
+    },
+  )
 
   it('sends a paint still waiting on the pause when the painter unmounts', async () => {
     const { result, unmount } = renderHook(() => useMyAvailability(EVENT, 'me', map()), {

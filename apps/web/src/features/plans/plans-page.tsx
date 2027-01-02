@@ -12,7 +12,14 @@ import { Appear } from '@/features/timeline/appear'
 import { DayTimeline } from '@/features/timeline/day-timeline'
 import { groupByDay } from '@/features/timeline/days'
 import { PlanRow } from '@/features/timeline/plan-row'
-import { fromEvent, fromTimeline, type PlanRowData } from '@/features/timeline/plan-row-data'
+import {
+  fromEvent,
+  fromTimeline,
+  newestFirst,
+  type PlanRowData,
+} from '@/features/timeline/plan-row-data'
+import { LoadProblem } from '@/features/shell/load-problem'
+import { loadProblem } from '@/features/shell/load-state'
 import { PollCards } from './poll-cards'
 import { useNow } from './use-now'
 import { useTimelineRange } from './use-range'
@@ -38,14 +45,14 @@ export function PlansPage() {
   const endedBy = (r: PlanRowData) => Date.parse(r.endsAt ?? r.startsAt!) < now
   const upcoming = visible(scheduled.filter((r) => !endedBy(r)))
   const days = groupByDay(upcoming, (r) => r.startsAt!, { timeZone, now })
-  const ended = scheduled
-    .filter(endedBy)
-    .sort((a, b) => Date.parse(b.startsAt!) - Date.parse(a.startsAt!))
-  const pastRows = visible([...ended, ...(past.data ?? []).map(fromEvent)])
+  const pastRows = visible(
+    [...scheduled.filter(endedBy), ...(past.data ?? []).map(fromEvent)].sort(newestFirst),
+  )
   const todayKey = dayKey(now, timeZone)
 
   const loading = timeline.isPending
-  const empty = !loading && rows.length === 0 && pastRows.length === 0
+  const problem = loadProblem(timeline, past)
+  const empty = !loading && !problem && rows.length === 0 && pastRows.length === 0
 
   const planButton = (
     <Button asChild size="sm" leadingIcon={<Plus aria-hidden />}>
@@ -91,7 +98,9 @@ export function PlansPage() {
         </div>
       )}
 
-      {loading ? (
+      {problem ? (
+        <LoadProblem query={problem} />
+      ) : loading ? (
         <div aria-busy className="mt-8 flex flex-col gap-4">
           <Skeleton shape="line" className="w-32" />
           <Skeleton className="h-36" />
@@ -140,18 +149,16 @@ export function PlansPage() {
             </section>
           )}
 
-          <section className="flex flex-col gap-3">
-            <SectionTitle title={t('events.sections.past')} />
-            {pastRows.length > 0 ? (
+          {pastRows.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <SectionTitle title={t('events.sections.past')} />
               <Card padding="none" className="divide-y divide-line overflow-hidden">
                 {pastRows.map((plan) => (
                   <PlanRow key={plan.id} plan={plan} timeZone={timeZone} />
                 ))}
               </Card>
-            ) : (
-              <p className="text-sm text-mute">{t('events.emptyPast')}</p>
-            )}
-          </section>
+            </section>
+          )}
         </div>
       )}
     </div>

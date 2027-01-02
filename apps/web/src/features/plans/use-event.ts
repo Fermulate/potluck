@@ -46,7 +46,12 @@ export function useEventRealtime(eventId: string, groupId: string | undefined) {
           break
         case 'events':
           if (groupId) {
-            bump(plansKeys.event(eventId), plansKeys.timelineAll(), plansKeys.groupEvents(groupId))
+            bump(
+              plansKeys.event(eventId),
+              plansKeys.timelineAll(),
+              plansKeys.past(),
+              plansKeys.groupEvents(groupId),
+            )
           }
           break
         case 'event_rsvps':
@@ -78,7 +83,7 @@ export function useEventRealtime(eventId: string, groupId: string | undefined) {
   )
 }
 
-export type SaveState = 'idle' | 'saving' | 'saved' | 'error' | 'failed' | 'rejected'
+export type SaveState = 'idle' | 'saving' | 'saved' | 'offline' | 'error' | 'failed' | 'rejected'
 
 function writeCache(
   queryClient: QueryClient,
@@ -115,7 +120,8 @@ function slotRows(value: ReadonlyMap<string, PaintLevel>) {
  * Local, optimistic copy of the viewer's availability. Until the first paint it mirrors the
  * server rows; every change then shows immediately (the heatmap reads the same cache) and is
  * saved after a short pause. Saves run one at a time so the server always ends on the latest
- * map; a save that fails for a passing reason is retried with backoff, then marked failed,
+ * map; offline it waits for the connection, and a save that fails for a passing reason is
+ * retried with backoff, then marked failed,
  * while one the server rejects outright (poll closed, not a member, bad slots) is dropped and
  * the server state refetched. A pending save is flushed when the owner unmounts or the tab is
  * hidden, so mount this where it outlives the painter; when the page is left, the newest unsaved
@@ -144,6 +150,10 @@ export function useMyAvailability(
     if (inFlight.current) return
     const next = pending.current
     if (!next) return
+    if (!navigator.onLine) {
+      setState('offline')
+      return
+    }
     pending.current = null
     setState('saving')
     inFlight.current = (async () => {
@@ -175,11 +185,15 @@ export function useMyAvailability(
         // Keep the failed copy unless something newer is already waiting.
         if (!pending.current) pending.current = next
         const willRetry = timer.current !== undefined || attempts.current < RETRIES
-        setState(willRetry ? 'error' : 'failed')
-        toast.error(planErrorMessage(error), {
-          id: `availability-${eventId}`,
-          action: { label: t('common.retry'), onClick: () => void saveRef.current() },
-        })
+        setState(!navigator.onLine ? 'offline' : willRetry ? 'error' : 'failed')
+        // The line under the grid tells of a save being tried again; only giving up is worth
+        // interrupting for.
+        if (!willRetry && navigator.onLine) {
+          toast.error(t('events.errors.saveGaveUp'), {
+            id: `availability-${eventId}`,
+            action: { label: t('common.retry'), onClick: () => void saveRef.current() },
+          })
+        }
         if (timer.current === undefined && attempts.current < RETRIES) {
           attempts.current += 1
           timer.current = window.setTimeout(
@@ -231,12 +245,22 @@ export function useMyAvailability(
         void save()
       }
     }
+    const onOnline = () => {
+      attempts.current = 0
+      void save()
+    }
     document.addEventListener('visibilitychange', onHide)
     window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('online', onOnline)
     return () => {
       document.removeEventListener('visibilitychange', onHide)
       window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('online', onOnline)
       void save()
+      // Left while offline: these times still go out once the connection is back.
+      if (pending.current && !navigator.onLine) {
+        window.addEventListener('online', onOnline, { once: true })
+      }
     }
   }, [save, eventId])
 

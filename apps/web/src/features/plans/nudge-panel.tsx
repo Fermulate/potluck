@@ -7,7 +7,7 @@ import {
 import { formatRelative, t } from '@potluck/i18n'
 import { Avatar, Button, Card, ProgressRing, toast } from '@potluck/ui'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { BellRing, Check } from 'lucide-react'
+import { BellRing } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { planErrorMessage } from './format'
 
@@ -64,7 +64,9 @@ export function NudgePanel({
           </span>
         </ProgressRing>
         <div className="min-w-0 flex-1">
-          <h2 className="font-bold">{t('events.nudgeTitle')}</h2>
+          <h2 className="font-bold">
+            {waiting.length === 0 ? t('events.allResponded') : t('events.nudgeTitle')}
+          </h2>
           <p className="text-sm text-mute">
             {t('events.respondedCount', { count: done, total: people.length })}
           </p>
@@ -84,12 +86,7 @@ export function NudgePanel({
           </Button>
         </div>
       )}
-      {waiting.length === 0 ? (
-        <p className="flex items-center gap-2 border-t border-line px-4 py-3 text-sm text-olive-ink">
-          <Check aria-hidden className="size-4" />
-          {t('events.allResponded')}
-        </p>
-      ) : (
+      {waiting.length > 0 && (
         <ul className="divide-y divide-line border-t border-line">
           {waiting.map((m) => {
             const request = requestFor.get(m.userId)

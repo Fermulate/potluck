@@ -11,6 +11,8 @@ export interface BestTimesProps {
   slots: PlanBestSlot[] | undefined
   members: PlanMember[]
   timeZone: string
+  /** Whether anyone has given times yet: before that there is nothing to rank or miss. */
+  answered: boolean
   canLock: boolean
   onLock: (startsAt: string) => Promise<unknown>
   /** Called with the slot being looked at, so the heatmap can outline it. */
@@ -25,6 +27,7 @@ export function BestTimes({
   slots,
   members,
   timeZone,
+  answered,
   canLock,
   onLock,
   onPreview,
@@ -45,14 +48,16 @@ export function BestTimes({
     )
   }
 
-  if (slots.length === 0) {
+  if (!answered || slots.length === 0) {
     return (
       <Card tone="ghost" padding="roomy" className="flex flex-col gap-2">
         <p className="flex items-center gap-1.5 text-sm font-bold">
           <Sparkles aria-hidden className="size-4" />
           {t('bestTime.title')}
         </p>
-        <p className="flourish text-2xl leading-tight">{t('bestTime.none')}</p>
+        <p className="flourish text-2xl leading-tight">
+          {answered ? t('bestTime.none') : t('bestTime.noAnswers')}
+        </p>
       </Card>
     )
   }
@@ -122,7 +127,7 @@ export function BestTimes({
               size="sm"
               label={t('availability.freeCount', { count: free(top!).length })}
             />
-            <span className="truncate text-sm">{whoIsMissing(top!)}</span>
+            <span className="min-w-0 text-sm text-pretty">{whoIsMissing(top!)}</span>
           </div>
           {canLock && (
             <Button size="sm" variant="ink" onClick={() => setConfirming(top!)}>
@@ -151,7 +156,7 @@ export function BestTimes({
                       {formatTime(slot.starts_at, { timeZone })}
                     </span>
                   </p>
-                  <p className="truncate text-xs text-mute">
+                  <p className="text-xs text-pretty text-mute">
                     <span className="tabular font-semibold">
                       {t('bestTime.score', { yes: slot.yes_count, maybe: slot.maybe_count })}
                     </span>

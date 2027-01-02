@@ -3,6 +3,8 @@ import { Field, Input, Select } from '@potluck/ui'
 import { formatMinuteOfDay } from './format'
 import { addDays, windowDays, type PollWindow, type WindowField } from './window'
 
+const DAY_END = 24 * 60
+
 /**
  * The date range and daily hours of a poll, shared by plans and quick polls. Each control's id is
  * `<idPrefix>-<field>` so a form can focus the first one with an error. With `maxDays`, the last
@@ -39,7 +41,8 @@ export function WindowFields({
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3">
+      {/* Two dates side by side need more room than a 360px phone leaves them. */}
+      <div className="grid gap-3 min-[380px]:grid-cols-2">
         <Field
           label={t('events.create.windowFrom')}
           error={errors.window_start}
@@ -80,7 +83,15 @@ export function WindowFields({
         <Field label={t('events.create.hoursFrom')}>
           <Select
             value={String(value.dayStartMinute)}
-            onValueChange={(v) => onChange({ ...value, dayStartMinute: Number(v) })}
+            onValueChange={(v) => {
+              const start = Number(v)
+              // Hours never run past midnight: a start at or after the end moves the end along.
+              const end =
+                start < value.dayEndMinute
+                  ? value.dayEndMinute
+                  : Math.min(DAY_END, start + value.dayEndMinute - value.dayStartMinute)
+              onChange({ ...value, dayStartMinute: start, dayEndMinute: end })
+            }}
             options={hourOptions.slice(0, -1)}
           />
         </Field>
@@ -92,7 +103,7 @@ export function WindowFields({
           <Select
             value={String(value.dayEndMinute)}
             onValueChange={(v) => onChange({ ...value, dayEndMinute: Number(v) })}
-            options={hourOptions.slice(1)}
+            options={hourOptions.filter((o) => Number(o.value) > value.dayStartMinute)}
           />
         </Field>
       </div>

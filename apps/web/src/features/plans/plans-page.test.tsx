@@ -186,9 +186,44 @@ describe('PlansPage', () => {
     expect(links[0]).toHaveAttribute('href', '/new/plan')
   })
 
-  it('says when nothing has happened yet', async () => {
+  it('has no section for past plans before there are any', async () => {
     seed([timeline[0]!], false)
     renderWithProviders(<PlansPage />, { path: '/plans' })
-    expect(await screen.findByText(t('events.emptyPast'))).toBeInTheDocument()
+    await screen.findByRole('link', { name: /Taco night/ })
+    expect(screen.queryByRole('heading', { name: t('events.sections.past') })).toBeNull()
+  })
+
+  it('keeps plans that were called off, with or without a time', async () => {
+    seed([], false)
+    db().respond('from:events', {
+      data: [
+        {
+          id: 'ev-off',
+          group_id: 'g-hike',
+          title: 'Kayaking',
+          status: 'cancelled',
+          starts_at: null,
+          window_start: at(9).toISOString().slice(0, 10),
+          window_end: at(9).toISOString().slice(0, 10),
+        },
+      ],
+    })
+    renderWithProviders(<PlansPage />, { path: '/plans' })
+    expect(await screen.findByRole('link', { name: /Kayaking/ })).toHaveTextContent(
+      t('events.status.cancelled'),
+    )
+  })
+
+  it('says so when plans cannot load, and tries again', async () => {
+    resetDb({ tables: { profiles: [viewerProfile], groups: [], events: [] } }).respond(
+      'rpc:my_timeline',
+      { error: { message: 'boom happened' } },
+      { data: timeline },
+    )
+    renderWithProviders(<PlansPage />, { path: '/plans' })
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('errors.generic'))
+    expect(screen.queryByText(t('empty.plans.title'))).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: t('common.retry') }))
+    expect(await screen.findByRole('link', { name: /Taco night/ })).toBeInTheDocument()
   })
 })

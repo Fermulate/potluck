@@ -31,7 +31,7 @@ import { BestTimes } from '@/features/plans/best-times'
 import { DeadEnd, Notice, Pitch, PublicFrame } from '@/features/shell/public-page'
 import { useSession } from '@/lib/auth'
 import { errorCode, errorMessage, isNotFoundError } from '@/lib/errors'
-import { detectTimezone } from '@/lib/locale'
+import { detectTimezone, timeZoneCity } from '@/lib/locale'
 import { newRequestId } from '@/lib/request-id'
 import { supabase } from '@/lib/supabase'
 import { pollMemory, type PollMemory } from './poll-memory'
@@ -237,7 +237,7 @@ function Poll({
               )}
             </WindowFacts>
             <p className="text-sm text-mute">
-              {closes} {t('quickPolls.page.timezoneNote', { zone: timeZone })}
+              {closes} {t('quickPolls.page.timezoneNote', { zone: timeZoneCity(timeZone) })}
             </p>
             {!justMade && <SharePoll code={code} title={title} />}
           </header>
@@ -334,6 +334,7 @@ function Poll({
                 slots={results.best}
                 members={results.people}
                 timeZone={timeZone}
+                answered
                 canLock={false}
                 onLock={async () => undefined}
                 nameOf={(person) => person?.displayName ?? ''}
