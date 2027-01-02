@@ -12,7 +12,7 @@ import { useEffect, useEffectEvent } from 'react'
  * The router never hears about these entries: they are written with the native `pushState` (the
  * router wraps the one on `window.history`) and their `popstate` stops here. Before the router
  * writes an entry of its own it has to wait for `leaveBackEntries()`, or the new page would sit on
- * top of them (`closeLayersOnBack` in the web app's router setup).
+ * top of them (`closeSheetsOnBack` in the web app).
  */
 
 /** How many layers deep a history entry is. Kept in the entry, so it survives a reload. */

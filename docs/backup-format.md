@@ -42,7 +42,7 @@ A balance is not stored: it follows from the expenses and payments (ADR 3 and AD
 
 ## Spreadsheet export
 
-The same layout for one group (group settings or the expenses tab), everything (Me) and one friend (Me). Comma separated, UTF-8 with a byte order mark, CRLF line ends. Column names are in the app's language; English names below.
+The same layout for one group (group settings), everything (Me) and one friend (Me). Comma separated, UTF-8 with a byte order mark, CRLF line ends. Column names are in the app's language; English names below.
 
 | Column                       | What                                                                                                              |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
