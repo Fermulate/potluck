@@ -41,7 +41,7 @@ export const events = {
     everyone: 'Todos',
     nobody: 'Ninguém',
     selectedCount: '{count} de {total} escolhidos',
-    timezoneNote: 'Horários em {zone}.',
+    timezoneNote: 'Horários de {zone}.',
     sectionWhat: 'O plano',
     sectionWhen: 'Quando',
     sectionWho: 'Quem',
@@ -49,6 +49,12 @@ export const events = {
     created: 'Votação aberta. Agora é esperar pelo chat do grupo.',
     noGroups: 'Entre num grupo ou crie um primeiro, depois planeje algo com eles.',
     discardTitle: 'Descartar este plano?',
+    forGroup: 'Com {group}',
+    options: 'Grade de {count} minutos, pelo menos {min} pessoas, {deadline}',
+    deadlineNone: 'sem prazo para confirmar',
+    deadlineBy: 'confirmar até {date}',
+    fixedNote:
+      'Os dias e horários ficam fixos quando a votação abre. O título, o local e os detalhes ainda podem mudar.',
   },
   durationMinutes_one: '{count} minuto',
   durationMinutes_other: '{count} minutos',
@@ -68,21 +74,21 @@ export const events = {
   nudge: 'Lembrar',
   nudged: 'Lembrete enviado {when}',
   nudgeAgain: 'Lembrar de novo',
-  allResponded: 'Todos já marcaram os horários.',
+  allResponded: 'Todos já marcaram os horários',
   requestSent_one: 'Lembrete enviado a {count} pessoa.',
   requestSent_other: 'Lembrete enviado a {count} pessoas.',
   awaiting: 'Esperando por {names}',
   lock: 'Confirmar',
   lockTitle: 'Confirmar este horário?',
-  lockConfirm: 'Confirmar {date}? Todos serão avisados.',
+  lockConfirm:
+    'Confirmar {date}? Todos serão avisados e você fica como presente. Depois disso, o horário não pode mais mudar.',
   locked: 'Confirmado. Nos vemos lá.',
   cancel: 'Cancelar o plano',
   cancelTitle: 'Cancelar este plano?',
-  cancelConfirm: 'Cancelar {event}? Todos serão avisados.',
+  cancelConfirm: 'Cancelar {event}? Todos serão avisados, e não dá para reabrir.',
   cancelled: 'Plano cancelado.',
   cancelledBanner: 'Este plano foi cancelado.',
   doneBanner: 'Este já aconteceu. Esperamos que tenha sido bom.',
-  reopen: 'Reabrir a votação',
   addToCalendar: 'Adicionar à agenda',
   googleCalendar: 'Google Calendar',
   subscribeCalendar: 'Assinar no seu app de agenda',
@@ -101,7 +107,7 @@ export const events = {
   durationShort: 'Dura {duration}',
   minPeople_one: 'Precisa de pelo menos {count} pessoa',
   minPeople_other: 'Precisa de pelo menos {count} pessoas',
-  timezoneNote: 'Horários mostrados em {zone}.',
+  timezoneNote: 'Horários de {zone}.',
   back: 'Voltar aos planos',
   notFound: {
     title: 'Esse plano saiu para passear',
@@ -143,7 +149,6 @@ export const events = {
     body: 'Escolha alguns dias e deixe cada um marcar quando está livre.',
     action: 'Planejar algo',
   },
-  emptyPast: 'Nada no retrovisor ainda.',
   errors: {
     event_not_found: 'Não foi possível encontrar esse plano.',
     event_not_polling: 'Este plano não está mais recebendo horários.',
@@ -172,6 +177,11 @@ export const events = {
     invalid_guest_limit: 'Um link aceita de 1 a 100 convidados.',
     saveFailed: 'Seus horários não foram salvos. Vamos continuar tentando.',
     saveGaveUp: 'Seus horários ainda não foram salvos. Toque em Tentar de novo para reenviar.',
+  },
+  edit: {
+    title: 'Editar plano',
+    hint: 'Os dias e horários não mudam: as pessoas já responderam com base neles.',
+    saved: 'Plano atualizado.',
   },
 } satisfies Translation<typeof en.events>
 
@@ -230,6 +240,12 @@ export const availability = {
   heatGridLabel: 'A disponibilidade de todos para {event}',
   mySlots_one: '{count} horário pintado',
   mySlots_other: '{count} horários pintados',
+  swipeHint: 'Deslize as datas para ver mais dias.',
+  heatLegendMine: {
+    yes: 'Você',
+    maybe: 'Você, talvez',
+  },
+  offline: 'Você está sem conexão. Seus horários serão salvos quando ela voltar.',
 } satisfies Translation<typeof en.availability>
 
 export const bestTime = {
@@ -242,8 +258,10 @@ export const bestTime = {
   missingCount_one: '{count} não pode ir',
   missingCount_other: '{count} não podem ir',
   lockIn: 'Escolher este',
-  none: 'Ainda não há horário que sirva para gente suficiente. Lembre os atrasados ou amplie o período.',
+  none: 'Nenhum horário serve para gente suficiente ainda. Um lembrete pode ajudar.',
   others: 'Outras opções',
+  noAnswers:
+    'Nenhuma resposta ainda. Os melhores horários aparecem aqui conforme as pessoas pintam.',
 } satisfies Translation<typeof en.bestTime>
 
 export const rsvp = {
@@ -423,7 +441,7 @@ export const guests = {
     heatGridLabel: 'Como está para todos em {event}',
     gridLabel: 'Seus horários para {event}',
     cellCount: '{count} de {total} podem',
-    timezoneNote: 'Os horários estão no seu fuso, {zone}.',
+    timezoneNote: 'Os horários estão no seu fuso ({zone}).',
     pitchTitle: 'Está organizando algo?',
     pitchBody: 'O Potluck acha a noite e depois divide a conta. Grátis, sem anúncios.',
     pitchAction: 'Experimente o Potluck',
@@ -449,6 +467,7 @@ export const guests = {
     signUp: 'Cadastre-se grátis',
     home: 'Voltar ao Potluck',
     action: 'Veja o que é o Potluck',
+    notFoundTitle: 'Nenhum plano aqui',
   },
   scheduled: {
     kicker: '{name} marcou um horário',

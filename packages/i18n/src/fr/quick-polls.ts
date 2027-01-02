@@ -30,7 +30,7 @@ export const quickPolls = {
   page: {
     closes: "Ouvert jusqu'au {date}.",
     resultsUntil: "Les résultats restent visibles jusqu'au {date}.",
-    timezoneNote: 'Les horaires sont dans ton fuseau, {zone}.',
+    timezoneNote: 'Les horaires sont dans ton fuseau ({zone}).',
     answered_one: '{count} sur {max} a répondu',
     answered_other: '{count} sur {max} ont répondu',
     anonymousNote: 'Les réponses sont anonymes.',

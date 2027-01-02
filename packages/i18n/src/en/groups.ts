@@ -185,6 +185,8 @@ export const groups = {
       cleared: 'New expenses split equally again.',
     },
     currencyLockedNow: 'Locked, because this group has money in it.',
+    /** Above the button; `deleteConfirm` asks. */
+    deleteHint: 'Gone for everyone. Anyone in it can restore it from Groups for 30 days.',
   },
 } as const
 
@@ -215,6 +217,7 @@ export const members = {
   balanceOwes: 'owes {amount}',
   settled: 'settled',
   formerMember: 'Former member',
+  makeOwnerHint: 'They run the group from then on and can delete it. You stay on as an admin.',
 } as const
 
 export const roles = {

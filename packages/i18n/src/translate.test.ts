@@ -20,6 +20,12 @@ describe('t', () => {
     expect(t('home.greeting.evening', { name: 'Sam' })).toBe('Evening, Sam.')
   })
 
+  it('never ends a sentence on two full stops', () => {
+    expect(t('events.organizer', { name: 'Ava' })).not.toMatch(/\.$/)
+    expect(t('quickPolls.page.closes', { date: '8 de jan.' })).toMatch(/[^.]\.$/)
+    expect(t('quickPolls.page.closes', { date: 'Fri, Jan 8' })).toMatch(/Jan 8\.$/)
+  })
+
   it('picks the plural form from count', () => {
     expect(t('groups.memberCount', { count: 1 })).toBe('1 member')
     expect(t('groups.memberCount', { count: 4 })).toBe('4 members')

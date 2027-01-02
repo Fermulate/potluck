@@ -101,15 +101,17 @@ function resolve(key: string, count: unknown): string | undefined {
 /**
  * Translate `key`, filling `{placeholders}` from `params`. Numbers are formatted with digit
  * grouping and keep every fraction digit. Unknown keys return the key itself; missing params
- * leave the placeholder in place.
+ * leave the placeholder in place. A value that ends in a full stop (an abbreviated month in
+ * Portuguese) takes the place of the sentence's own.
  */
 export function t<K extends MessageKey>(key: K, ...[params]: ParamArgs<K>): string {
   const values = (params ?? {}) as Record<string, string | number | undefined>
   const template = resolve(key, values.count) ?? key
-  return template.replace(/\{(\w+)\}/g, (match, name: string) => {
+  return template.replace(/\{(\w+)\}(\.(?!\.))?/g, (match, name: string, stop = '') => {
     const value = values[name]
     if (value === undefined) return match
-    return typeof value === 'number' ? numberFormat.format(value) : value
+    const text = typeof value === 'number' ? numberFormat.format(value) : value
+    return text.endsWith('.') ? text : text + stop
   })
 }
 

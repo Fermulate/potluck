@@ -184,6 +184,8 @@ export const groups = {
       cleared: 'Les nouvelles dépenses sont de nouveau partagées à parts égales.',
     },
     currencyLockedNow: "Verrouillée, car ce groupe contient déjà de l'argent.",
+    deleteHint:
+      'Il disparaît pour tout le monde. Chacun peut le restaurer depuis Groupes pendant 30 jours.',
   },
 } satisfies Translation<typeof en.groups>
 
@@ -214,6 +216,7 @@ export const members = {
   balanceOwes: 'doit {amount}',
   settled: 'réglé',
   formerMember: 'Ancien membre',
+  makeOwnerHint: 'Cette personne gère alors le groupe et peut le supprimer. Tu restes admin.',
 } satisfies Translation<typeof en.members>
 
 export const roles = {

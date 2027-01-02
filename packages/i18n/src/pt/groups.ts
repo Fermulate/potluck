@@ -183,6 +183,7 @@ export const groups = {
       cleared: 'As despesas novas voltam a ser divididas em partes iguais.',
     },
     currencyLockedNow: 'Bloqueada, porque este grupo já tem valores.',
+    deleteHint: 'Some para todos. Qualquer pessoa do grupo pode restaurá-lo em Grupos por 30 dias.',
   },
 } satisfies Translation<typeof en.groups>
 
@@ -213,6 +214,7 @@ export const members = {
   balanceOwes: 'deve {amount}',
   settled: 'em dia',
   formerMember: 'Ex-membro',
+  makeOwnerHint: 'A pessoa passa a cuidar do grupo e pode excluí-lo. Você continua como admin.',
 } satisfies Translation<typeof en.members>
 
 export const roles = {

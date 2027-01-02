@@ -55,6 +55,7 @@ export const transfer = {
     importHint:
       'Tu viens de Splitwise ? Ouvre le groupe Potluck concerné, puis Réglages, Importer des dépenses.',
     preparing: 'On prépare tout',
+    summary: 'Sauvegardes, tableurs et import',
   },
   group: {
     title: 'Tableurs',

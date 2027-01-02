@@ -55,6 +55,7 @@ export const transfer = {
     importHint:
       'Du kommst von Splitwise? Öffne die passende Potluck-Gruppe, dann Einstellungen, Ausgaben importieren.',
     preparing: 'Wird gepackt',
+    summary: 'Sicherungen, Tabellen und Import',
   },
   group: {
     title: 'Tabellen',

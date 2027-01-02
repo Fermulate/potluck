@@ -53,6 +53,7 @@ export const transfer = {
     importHint:
       'Moving from Splitwise? Open the Potluck group it belongs in, then Settings, Import expenses.',
     preparing: 'Packing it up',
+    summary: 'Backups, spreadsheets, and importing',
   },
   group: {
     title: 'Spreadsheets',

@@ -184,6 +184,8 @@ export const groups = {
       cleared: 'Neue Ausgaben werden wieder gleichmäßig aufgeteilt.',
     },
     currencyLockedNow: 'Gesperrt, weil in dieser Gruppe schon Geld erfasst ist.',
+    deleteHint:
+      'Weg für alle. Alle in der Gruppe können sie 30 Tage lang unter Gruppen wiederherstellen.',
   },
 } satisfies Translation<typeof en.groups>
 
@@ -214,6 +216,7 @@ export const members = {
   balanceOwes: 'schuldet {amount}',
   settled: 'beglichen',
   formerMember: 'Ehemaliges Mitglied',
+  makeOwnerHint: 'Die Person leitet dann die Gruppe und kann sie löschen. Du bleibst Admin.',
 } satisfies Translation<typeof en.members>
 
 export const roles = {

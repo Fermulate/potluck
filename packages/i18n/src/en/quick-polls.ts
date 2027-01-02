@@ -29,7 +29,7 @@ export const quickPolls = {
   page: {
     closes: 'Open until {date}.',
     resultsUntil: 'Results stay up until {date}.',
-    timezoneNote: 'Times are in your time zone, {zone}.',
+    timezoneNote: 'Times are in your time zone ({zone}).',
     answered_one: '{count} of {max} answered',
     answered_other: '{count} of {max} answered',
     anonymousNote: 'Answers are anonymous.',
