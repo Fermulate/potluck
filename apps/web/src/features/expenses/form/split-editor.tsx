@@ -1,9 +1,10 @@
 import { FADE_RIGHT, useMoreToTheRight } from '@/lib/overflow'
 import { avatarSrc } from '@/lib/queries'
 import type { MoneyMember, SplitTypeValue } from '@potluck/api'
-import { firstName, SPLIT_TYPES } from '@potluck/core'
+import { SPLIT_TYPES } from '@potluck/core'
 import { formatMoney, t } from '@potluck/i18n'
 import { Avatar, Button, IconButton, SegmentedControl, cn } from '@potluck/ui'
+import { memberName } from '@/features/groups/people'
 import { Money } from '../money'
 import {
   Check,
@@ -45,6 +46,9 @@ const MODE_ICONS: Record<SplitTypeValue, ReactNode> = {
   itemized: <ReceiptText />,
 }
 
+/** With more people the slider's handles sit on top of each other: the numbers do the job. */
+const SLIDER_MAX = 6
+
 export interface SplitEditorProps {
   members: MoneyMember[]
   viewerId: string
@@ -65,10 +69,6 @@ export interface SplitEditorProps {
    * holds the custom ones (the percent slider) too.
    */
   disabled?: boolean
-}
-
-function displayName(member: MoneyMember, viewerId: string) {
-  return member.id === viewerId ? t('common.you') : firstName(member.display_name)
 }
 
 export function SplitEditor({
@@ -99,6 +99,11 @@ export function SplitEditor({
     const track = modesRef.current
     const chosen = track?.querySelector<HTMLElement>('[aria-checked="true"]')
     if (!track || !chosen) return
+    // All the way for the last one, so the fade at the edge does not sit on top of it.
+    if (!chosen.nextElementSibling) {
+      track.scrollLeft = track.scrollWidth
+      return
+    }
     const left =
       chosen.getBoundingClientRect().left - track.getBoundingClientRect().left + track.scrollLeft
     if (left < track.scrollLeft) track.scrollLeft = left
@@ -106,6 +111,7 @@ export function SplitEditor({
       track.scrollLeft = left + chosen.offsetWidth - track.clientWidth
     }
   }, [draft.mode])
+  const displayName = (member: MoneyMember) => memberName(member, members, viewerId)
   const byId = new Map(members.map((m) => [m.id, m]))
   const result = previewSplit(draft, amountCents)
   const shares = result.ok ? result.shares : null
@@ -125,7 +131,7 @@ export function SplitEditor({
               extras.map((id) => {
                 const member = byId.get(id)
                 if (id === viewerId) return t('help.rounding.you')
-                return member ? firstName(member.display_name) : t('activity.someone')
+                return member ? displayName(member) : t('activity.someone')
               }),
               3,
             ),
@@ -154,7 +160,7 @@ export function SplitEditor({
         src={avatarSrc(member.avatar_path)}
         size="sm"
       />
-      <span className="truncate font-semibold">{displayName(member, viewerId)}</span>
+      <span className="truncate font-semibold">{displayName(member)}</span>
     </span>
   )
 
@@ -171,7 +177,7 @@ export function SplitEditor({
             {shareCell(m.id)}
           </li>
         ))
-    if (showAmounts && shares && participants.length > 0) {
+    if (showAmounts && amountCents > 0 && shares && participants.length > 0) {
       status = (
         <StatusPill tone="ok">
           {t('expenses.perPerson', {
@@ -193,12 +199,12 @@ export function SplitEditor({
           onValueChange={(cents) =>
             onChange({ ...draft, exact: { ...draft.exact, [m.id]: cents } })
           }
-          aria-label={t('expenses.splitEditor.amountOf', { name: displayName(m, viewerId) })}
+          aria-label={t('expenses.splitEditor.amountOf', { name: displayName(m) })}
           className="w-32"
         />
       </li>
     ))
-    status = (
+    status = (amountCents > 0 || assigned > 0) && (
       <div className="flex flex-wrap items-center justify-between gap-2">
         <StatusPill tone={left === 0 ? 'ok' : left > 0 ? 'left' : 'over'}>
           {left === 0
@@ -231,7 +237,7 @@ export function SplitEditor({
           onValueChange={(bp) =>
             onChange({ ...draft, percent: typePercent(draft.percent, m.id, bp) })
           }
-          aria-label={t('expenses.splitEditor.percentOf', { name: displayName(m, viewerId) })}
+          aria-label={t('expenses.splitEditor.percentOf', { name: displayName(m) })}
           className="w-24"
         />
         {shareCell(m.id)}
@@ -268,8 +274,8 @@ export function SplitEditor({
           onValueChange={(cents) =>
             onChange({ ...draft, adjust: { ...draft.adjust, [m.id]: cents } })
           }
-          minusLabel={t('expenses.adjust.minusOf', { name: displayName(m, viewerId) })}
-          aria-label={t('expenses.adjust.of', { name: displayName(m, viewerId) })}
+          minusLabel={t('expenses.adjust.minusOf', { name: displayName(m) })}
+          aria-label={t('expenses.adjust.of', { name: displayName(m) })}
           className="w-32"
         />
         {shareCell(m.id)}
@@ -286,7 +292,7 @@ export function SplitEditor({
   } else if (draft.mode === 'shares') {
     body = participants.map((m) => {
       const count = draft.shares[m.id] ?? 0
-      const name = displayName(m, viewerId)
+      const name = displayName(m)
       const set = (n: number) =>
         onChange({ ...draft, shares: { ...draft.shares, [m.id]: Math.max(0, Math.min(99, n)) } })
       return (
@@ -354,7 +360,11 @@ export function SplitEditor({
         />
       </div>
       <div className="-mt-2 flex items-start justify-between gap-3">
-        <p className="text-sm text-mute">{t(`splitTypes.${draft.mode}.hint`)}</p>
+        <p className="text-sm text-mute">
+          {draft.mode === 'percent' && participants.length > SLIDER_MAX
+            ? t('splitTypes.percent.hintMany')
+            : t(`splitTypes.${draft.mode}.hint`)}
+        </p>
         <Help topic={SPLIT_HELP[draft.mode]} className="mt-px" />
       </div>
 
@@ -407,7 +417,7 @@ export function SplitEditor({
                       </span>
                     )}
                   </span>
-                  {displayName(m, viewerId)}
+                  {displayName(m)}
                 </button>
               )
             })}
@@ -429,19 +439,21 @@ export function SplitEditor({
             </p>
           ) : (
             <>
-              {draft.mode === 'percent' && participants.length > 1 && (
-                <PercentSlider
-                  people={participants.map((m) => ({
-                    id: m.id,
-                    name: displayName(m, viewerId),
-                    fullName: m.display_name,
-                    avatarSrc: avatarSrc(m.avatar_path),
-                  }))}
-                  percent={draft.percent}
-                  onChange={(percent) => onChange({ ...draft, percent })}
-                  disabled={disabled}
-                />
-              )}
+              {draft.mode === 'percent' &&
+                participants.length > 1 &&
+                participants.length <= SLIDER_MAX && (
+                  <PercentSlider
+                    people={participants.map((m) => ({
+                      id: m.id,
+                      name: displayName(m),
+                      fullName: m.display_name,
+                      avatarSrc: avatarSrc(m.avatar_path),
+                    }))}
+                    percent={draft.percent}
+                    onChange={(percent) => onChange({ ...draft, percent })}
+                    disabled={disabled}
+                  />
+                )}
               {body && <ul className="divide-y divide-line">{body}</ul>}
             </>
           )}

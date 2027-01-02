@@ -23,11 +23,12 @@ import {
 import {
   RECURRENCES,
   can,
-  firstName,
   nextOccurrence,
+  parentCategory,
   suggestCategory,
   type CategoryId,
   type HomeStarter,
+  type TopCategoryId,
 } from '@potluck/core'
 import { formatDate, formatMoney, intlLocale, t } from '@potluck/i18n'
 import {
@@ -38,6 +39,7 @@ import {
   Field,
   Input,
   MoneyInput,
+  MoreOptions,
   Select,
   Skeleton,
   Switch,
@@ -46,6 +48,7 @@ import {
   toast,
   useMediaQuery,
 } from '@potluck/ui'
+import { memberName } from '@/features/groups/people'
 import { AddPlaceholderSheet } from '@/features/groups/placeholders'
 import { Help } from '@/features/help/help'
 import { joinNames } from '@/features/plans/format'
@@ -58,6 +61,7 @@ import { useUserId } from '@/lib/auth'
 import { errorCode, isNetworkError } from '@/lib/errors'
 import { useOnline, useWarnBeforeUnload } from '@/lib/online'
 import { OfflineSaveNote } from '@/features/shell/offline'
+import { useDiscardGuard } from '@/features/shell/use-discard-guard'
 import { newRequestId } from '@/lib/request-id'
 import { supabase } from '@/lib/supabase'
 import { openMemberIds, templateAsExpense } from '@/features/recurring/template'
@@ -200,6 +204,22 @@ export function ExpenseForm(props: ExpenseFormProps) {
 
 type Recurrence = RecurrenceValue | 'none'
 
+/** The top level categories in `used`, the most used first. */
+function usualFirst(used: readonly (string | null)[]): TopCategoryId[] {
+  const counts = new Map<TopCategoryId, number>()
+  for (const category of used) {
+    const top = parentCategory(category)
+    if (top !== 'other') counts.set(top, (counts.get(top) ?? 0) + 1)
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([id]) => id)
+}
+
+/** "Not a refund, no notes, every month": one line, one capital. */
+function sentence(parts: readonly string[]): string {
+  const text = parts.map((part) => part.charAt(0).toLocaleLowerCase() + part.slice(1)).join(', ')
+  return text.charAt(0).toLocaleUpperCase() + text.slice(1)
+}
+
 function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
   const { group } = props
   const template = props.mode === 'recurring' ? props.template : null
@@ -257,8 +277,12 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
   const [categoryTouched, setCategoryTouched] = useState(!!editing || !!preset)
   const categoryHistory = useQuery({
     ...categoryHistoryQueryOptions(supabase, group.id),
-    enabled: !categoryTouched,
+    enabled: !editing,
   })
+  const usualCategories = useMemo(
+    () => usualFirst((categoryHistory.data ?? []).map((row) => row.category)),
+    [categoryHistory.data],
+  )
   const suggestion = useMemo(
     () => (categoryTouched ? null : suggestCategory(description, categoryHistory.data ?? [])),
     [categoryTouched, description, categoryHistory.data],
@@ -337,7 +361,12 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
   const payersCheck = checkDraftPayers(payers, total)
   const descriptionError =
     submitted && !description.trim() ? t('expenses.form.descriptionRequired') : undefined
-  const amountError = submitted && total <= 0 ? t('expenses.form.amountRequired') : undefined
+  const amountError =
+    submitted && total <= 0
+      ? draft.mode === 'itemized'
+        ? t('expenses.form.itemsRequired')
+        : t('expenses.form.amountRequired')
+      : undefined
   // An unchanged split is not resent, so the stored shares (former members' too) stay as they are.
   const keepSplit = !!editing && total === editing.amount_cents && sameSplit(draft, savedDraft)
   const formerInDraft = formerParticipants(
@@ -345,7 +374,7 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
     template ? openMemberIds(group.members) : memberIds,
   )
   const formerNames = joinNames(
-    formerInDraft.map((id) => firstName(formerMember(id).display_name)),
+    formerInDraft.map((id) => memberName(formerMember(id), group.members, me)),
     3,
   )
   const formerError =
@@ -396,7 +425,11 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
       ? t('expenses.form.youBlocked', {
           names: joinNames(
             blockedHere.map((id) =>
-              firstName((group.members.find((m) => m.id === id) ?? formerMember(id)).display_name),
+              memberName(
+                group.members.find((m) => m.id === id) ?? formerMember(id),
+                group.members,
+                me,
+              ),
             ),
             3,
           ),
@@ -453,6 +486,7 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
       void queryClient.invalidateQueries({ queryKey: moneyKeys.recurringOne(saved.id) })
       void queryClient.invalidateQueries({ queryKey: moneyKeys.activity() })
       toast.success(t('expenses.recurring.savedToast', { description: saved.description }))
+      guard.release()
       props.onDone(saved.id)
     },
     onError: failSave,
@@ -574,6 +608,7 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
           toast.error(moneyErrorMessage(error))
         }
       }
+      guard.release()
       props.onDone(saved.id)
     },
     onError: (error) => {
@@ -626,6 +661,21 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
   // Offline, saving waits: the button is off and the entry stays in the form (and the tab asks
   // before closing). A save the network dropped leaves the form as typed, with a Try again.
   const online = useOnline()
+  // What someone put in, not what the form filled in itself (a currency, a date, a split).
+  const entry = JSON.stringify([
+    amount,
+    description.trim(),
+    notes.trim(),
+    attachments?.map((a) => a.key) ?? [],
+    draft.items.map((item) => [item.name.trim(), item.amountCents]),
+    ...(editing ? [currency, category, payers, draft, refund, spentAt, recurrence] : []),
+  ])
+  const [blankEntry] = useState(entry)
+  const guard = useDiscardGuard({
+    dirty: entry !== blankEntry,
+    title: editing ? t('expenses.form.discardChangesTitle') : t('expenses.form.discardTitle'),
+    onClose: props.onClose,
+  })
   const typed = !!editing || amount !== null || description.trim() !== '' || notes.trim() !== ''
   useWarnBeforeUnload(unreached || (!online && typed))
 
@@ -647,10 +697,34 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
   // repeats exactly that save (same request id), so nothing typed meanwhile could be dropped.
   const held = saving || unreached
 
+  const notesField = (
+    <Field label={t('expenses.fields.notes')} hint={t('common.optional')}>
+      <TextArea
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        placeholder={t('expenses.fields.notesPlaceholder')}
+        maxLength={2000}
+        rows={2}
+      />
+    </Field>
+  )
+  const repeats = !editing && !refund && recurrence !== 'none'
+  const optionsSummary = sentence([
+    refund ? t('expenses.form.options.refund') : t('expenses.form.options.noRefund'),
+    notes.trim() ? t('expenses.form.options.notes') : t('expenses.form.options.noNotes'),
+    ...(editing || refund
+      ? []
+      : [
+          recurrence === 'none'
+            ? t('expenses.form.options.once')
+            : t(`expenses.recurrence.${recurrence}`),
+        ]),
+  ])
+
   return (
     <MoneyPageShell
       title={formTitle(props.mode)}
-      onClose={props.onClose}
+      onClose={guard.close}
       width="lg"
       aside={
         <span className="hidden max-w-[40%] items-center gap-1.5 truncate rounded-pill bg-sunken px-3 py-1.5 text-sm font-semibold sm:inline-flex">
@@ -713,15 +787,15 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
               )}
               {locked ? (
                 <>
-                  <span className="text-[3.5rem] leading-none font-extrabold tracking-tight">
-                    <Money cents={total} currency={currency} tone="neutral" split />
+                  <span className="w-full text-center text-[3.5rem] leading-none font-extrabold tracking-tight">
+                    <Money cents={total} currency={currency} tone="neutral" split fit />
                   </span>
                   <p className="text-sm text-mute">{t('expenses.fields.amount')}</p>
                 </>
               ) : draft.mode === 'itemized' ? (
                 <>
-                  <span className="text-[3.5rem] leading-none font-extrabold tracking-tight">
-                    <Money cents={total} currency={currency} tone="neutral" split />
+                  <span className="w-full text-center text-[3.5rem] leading-none font-extrabold tracking-tight">
+                    <Money cents={total} currency={currency} tone="neutral" split fit />
                   </span>
                   <p className="text-sm text-mute">{t('expenses.form.itemizedTotal')}</p>
                 </>
@@ -787,6 +861,7 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
             <CategoryPicker
               value={category}
               onChange={pickCategory}
+              usual={usualCategories}
               suggested={!categoryTouched && category !== null}
             />
 
@@ -823,19 +898,6 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
                 />
               </Field>
             </div>
-            {!template && (
-              <div className="-mt-2 flex items-start justify-between gap-3">
-                <Switch
-                  label={t('expenses.refund.label')}
-                  description={refund ? t('expenses.refund.hint') : undefined}
-                  checked={refund}
-                  onCheckedChange={setRefund}
-                  disabled={locked}
-                  className="flex-1"
-                />
-                <Help topic="refunds" className="mt-0.5" />
-              </div>
-            )}
             {/* On a phone the shortcuts sit right under "Paid by", above the fold; on a wide
               screen they join the split editor. */}
             {!locked && !wide && quickSplit}
@@ -953,17 +1015,9 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
           </section>
 
           <div className="flex flex-col gap-6 lg:col-start-1 lg:row-start-2">
-            <Field label={t('expenses.fields.notes')} hint={t('common.optional')}>
-              <TextArea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder={t('expenses.fields.notesPlaceholder')}
-                maxLength={2000}
-                rows={2}
-              />
-            </Field>
             {template ? (
               <>
+                {notesField}
                 <Field
                   label={t('expenses.fields.recurring')}
                   aside={<Help topic="recurringEdit" />}
@@ -980,38 +1034,58 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
                 {props.mode === 'recurring' && props.actions}
               </>
             ) : (
-              <AttachmentsField
-                value={fileDrafts}
-                onChange={setAttachments}
-                status={filesReady ? 'ready' : storedFiles.isError ? 'failed' : 'loading'}
-                onRetry={() => void storedFiles.refetch()}
-                retrying={storedFiles.isFetching}
-              />
-            )}
-            {!editing && !refund && (
-              <Field
-                label={t('expenses.fields.recurring')}
-                hint={
-                  recurrence !== 'none'
-                    ? `${t('expenses.recurring.hint')} ${t('expenses.recurring.firstOn', {
-                        date: formatDate(nextOccurrence(spentAt, recurrence), {
-                          timeZone: 'UTC',
-                          style: 'weekday',
-                        }),
-                      })}`
-                    : undefined
-                }
-                aside={<Help topic="recurring" />}
-              >
-                <Select
-                  value={recurrence}
-                  onValueChange={(v) => setRecurrence(v as Recurrence)}
-                  options={(['none', ...RECURRENCES] as const).map((r) => ({
-                    value: r,
-                    label: t(`expenses.recurrence.${r}`),
-                  }))}
+              <>
+                <AttachmentsField
+                  value={fileDrafts}
+                  onChange={setAttachments}
+                  status={filesReady ? 'ready' : storedFiles.isError ? 'failed' : 'loading'}
+                  onRetry={() => void storedFiles.refetch()}
+                  retrying={storedFiles.isFetching}
                 />
-              </Field>
+                <MoreOptions
+                  label={t('common.moreOptions')}
+                  summary={optionsSummary}
+                  open={refund || notes.trim() !== '' || repeats}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <Switch
+                      label={t('expenses.refund.label')}
+                      description={t('expenses.refund.hint')}
+                      checked={refund}
+                      onCheckedChange={setRefund}
+                      disabled={locked}
+                      className="flex-1"
+                    />
+                    <Help topic="refunds" className="mt-0.5" />
+                  </div>
+                  {notesField}
+                  {!editing && !refund && (
+                    <Field
+                      label={t('expenses.fields.recurring')}
+                      hint={
+                        recurrence !== 'none'
+                          ? `${t('expenses.recurring.hint')} ${t('expenses.recurring.firstOn', {
+                              date: formatDate(nextOccurrence(spentAt, recurrence), {
+                                timeZone: 'UTC',
+                                style: 'weekday',
+                              }),
+                            })}`
+                          : undefined
+                      }
+                      aside={<Help topic="recurring" />}
+                    >
+                      <Select
+                        value={recurrence}
+                        onValueChange={(v) => setRecurrence(v as Recurrence)}
+                        options={(['none', ...RECURRENCES] as const).map((r) => ({
+                          value: r,
+                          label: t(`expenses.recurrence.${r}`),
+                        }))}
+                      />
+                    </Field>
+                  )}
+                </MoreOptions>
+              </>
             )}
           </div>
         </fieldset>
@@ -1027,6 +1101,7 @@ function LoadedExpenseForm(props: ExpenseFormProps & { group: MoneyGroup }) {
           setCurrency(next)
         }}
       />
+      {guard.dialog}
     </MoneyPageShell>
   )
 }

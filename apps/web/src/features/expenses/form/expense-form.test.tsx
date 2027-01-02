@@ -18,6 +18,7 @@ import {
 } from '../test-utils'
 import { ExpenseForm } from './expense-form'
 
+vi.mock('@/features/shell/use-discard-guard', () => import('@/test/discard-guard'))
 vi.mock('@/lib/supabase', () => import('../fake-supabase'))
 vi.mock('@/lib/auth', () => ({ useUserId: () => 'aaaaaaaa-0000-4000-8000-000000000001' }))
 // What the server has stored under an expense id, split and all.
@@ -374,6 +375,7 @@ describe('ExpenseForm', () => {
       fireEvent.change(screen.getByRole('textbox', { name: 'What was it?' }), {
         target: { value: 'Cabin deposit' },
       })
+      fireEvent.click(screen.getByRole('button', { name: t('categories.more') }))
       fireEvent.click(screen.getByRole('radio', { name: /Lodging/ }))
       fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 

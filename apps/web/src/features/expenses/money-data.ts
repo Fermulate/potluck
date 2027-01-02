@@ -7,7 +7,7 @@ import {
   myProfileQueryOptions,
   type MoneyPerson,
 } from '@potluck/api'
-import { firstName } from '@potluck/core'
+import { shortName } from '@potluck/core'
 import { t } from '@potluck/i18n'
 import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
@@ -90,18 +90,30 @@ export function invalidateMoney(queryClient: QueryClient, groupId: string, expen
   void queryClient.invalidateQueries({ queryKey: insightsKeys.all })
 }
 
-/** First name, or "You" for the viewer. */
-export function useNameOf() {
+/**
+ * First name, or "You" for the viewer. Two people with the same first name are told apart
+ * (core `shortName`): among a group's members with `groupId`, else among everyone you share with.
+ */
+export function useNameOf(groupId?: string) {
   const people = usePeople()
+  const members = useMoneyGroup(groupId).data?.members
   const me = useUserId()
+  const among = useMemo(
+    () =>
+      (members ?? [...people.values()])
+        .filter((p) => p.id !== me)
+        .map((p) => ({ id: p.id, name: p.display_name })),
+    [members, people, me],
+  )
   return useMemo(
     () =>
       (id: string | null | undefined, { lower = false }: { lower?: boolean } = {}) => {
         if (!id) return t('activity.someone')
         if (id === me) return lower ? t('common.youLower') : t('common.you')
-        return firstName(people.get(id)?.display_name ?? t('activity.someone'))
+        const name = people.get(id)?.display_name
+        return name ? shortName({ id, name }, among) : t('activity.someone')
       },
-    [people, me],
+    [people, among, me],
   )
 }
 

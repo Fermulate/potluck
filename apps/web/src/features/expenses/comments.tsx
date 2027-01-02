@@ -51,24 +51,36 @@ function threadSource(subject: CommentSubject): ThreadSource {
 
 /** Comment thread on an expense. */
 export function ExpenseComments({
+  groupId,
   expenseId,
   canModerate,
   readOnly = false,
 }: {
+  groupId?: string
   expenseId: string
   canModerate: boolean
   /** Archived groups: comments can be read but not added or removed. */
   readOnly?: boolean
 }) {
-  return <CommentThread subject={{ expenseId }} canModerate={canModerate} readOnly={readOnly} />
+  return (
+    <CommentThread
+      groupId={groupId}
+      subject={{ expenseId }}
+      canModerate={canModerate}
+      readOnly={readOnly}
+    />
+  )
 }
 
 /** Comment thread on an expense or a payment. New comments show up instantly and for everyone. */
 export function CommentThread({
+  groupId,
   subject,
   canModerate,
   readOnly = false,
 }: {
+  /** The group it is in, for the names. */
+  groupId?: string
   subject: CommentSubject
   canModerate: boolean
   /** Archived groups: comments can be read but not added or removed. */
@@ -76,7 +88,7 @@ export function CommentThread({
 }) {
   const me = useUserId()
   const people = usePeople()
-  const nameOf = useNameOf()
+  const nameOf = useNameOf(groupId)
   const timeZone = useTimeZone()
   const queryClient = useQueryClient()
   const source = threadSource(subject)

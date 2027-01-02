@@ -17,6 +17,7 @@ import { ExpenseForm } from './expense-form'
 
 const listFiles = vi.hoisted(() => vi.fn<(expenseId: string) => Promise<unknown[]>>())
 
+vi.mock('@/features/shell/use-discard-guard', () => import('@/test/discard-guard'))
 vi.mock('@/lib/supabase', () => import('../fake-supabase'))
 vi.mock('@/lib/auth', () => ({ useUserId: () => 'aaaaaaaa-0000-4000-8000-000000000001' }))
 vi.mock('@potluck/api', async (importOriginal) => {

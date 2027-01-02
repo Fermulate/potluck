@@ -1,5 +1,11 @@
 import type * as Api from '@potluck/api'
-import { importExpenses, moneyKeys, moneyQueries, transferKeys } from '@potluck/api'
+import {
+  addPlaceholderMember,
+  importExpenses,
+  moneyKeys,
+  moneyQueries,
+  transferKeys,
+} from '@potluck/api'
 import { ledgerCsv } from '@potluck/core'
 import { formatMoney, setLocale, t } from '@potluck/i18n'
 import { queryOptions } from '@tanstack/react-query'
@@ -24,9 +30,11 @@ vi.mock('@/lib/auth', () => ({ useUserId: () => 'aaaaaaaa-0000-4000-8000-0000000
 vi.mock('@potluck/api', async (importOriginal) => ({
   ...(await importOriginal<typeof Api>()),
   importExpenses: vi.fn(async () => ({ expenses: 3, payments: 1 })),
+  addPlaceholderMember: vi.fn(),
 }))
 
 const save = vi.mocked(importExpenses)
+const add = vi.mocked(addPlaceholderMember)
 // Radix scrolls the picked option into view; jsdom cannot scroll.
 Element.prototype.scrollIntoView ??= () => {}
 
@@ -501,6 +509,19 @@ describe('ImportScreen', () => {
     expect(save.mock.calls[0]![2][0]).toMatchObject({
       splits: expect.arrayContaining([{ user_id: SEAT, share_cents: 3000 }]),
     })
+  })
+
+  it('adds someone the group does not have, right from the name menu', async () => {
+    add.mockResolvedValueOnce(GONE)
+    renderScreen({ group: { members: members.filter((m) => m.display_name !== 'Cleo Park') } })
+    await upload(SPLITWISE)
+    await pick('Cleo Park', t('transfer.import.addPerson', { name: 'Cleo Park' }))
+    await waitFor(() =>
+      expect(add).toHaveBeenCalledWith(expect.anything(), {
+        groupId: GROUP_ID,
+        displayName: 'Cleo Park',
+      }),
+    )
   })
 
   it('lets an admin import payments between two other people', async () => {

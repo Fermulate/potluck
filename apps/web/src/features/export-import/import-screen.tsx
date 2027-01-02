@@ -1,6 +1,10 @@
 import {
+  addPlaceholderMember,
+  groupKeys,
   importExpenses,
+  moneyKeys,
   moneyQueries,
+  peopleKeys,
   transferKeys,
   transferQueries,
   type FxHistory,
@@ -11,6 +15,7 @@ import {
   MAX_IMPORT_ROWS,
   SKIP_PERSON,
   alreadyThere,
+  can,
   dayKey,
   failedLine,
   guessMapping,
@@ -71,6 +76,7 @@ import {
 import { Help } from '@/features/help/help'
 import { netLabel } from '@/features/balances/net-label'
 import { useUserId } from '@/lib/auth'
+import { errorMessage } from '@/lib/errors'
 import { avatarSrc } from '@/lib/queries'
 import { supabase } from '@/lib/supabase'
 import { importLabelSets } from './labels'
@@ -257,7 +263,7 @@ function rowLine(row: ImportRow, me: string, nameOf: ReturnType<typeof useNameOf
 /** Everyone's balance after the import, in the group currency, drawn like the balances tab. */
 function BalancesAfter({ plan, group }: { plan: ImportPlan; group: MoneyGroup }) {
   const me = useUserId()
-  const nameOf = useNameOf()
+  const nameOf = useNameOf(group.id)
   const people = usePeople()
   const balances = useQuery(moneyQueries.balances(supabase, group.id))
   const now = new Map((balances.data ?? []).map((b) => [b.user_id, b.net_cents]))
@@ -413,9 +419,12 @@ export function ImportScreen({ groupId }: { groupId: string }) {
   return <ImportBody group={group.data} />
 }
 
+/** The menu line that adds the person in the file to the group. */
+const ADD_PERSON = 'add-person'
+
 function ImportBody({ group }: { group: MoneyGroup }) {
   const me = useUserId()
-  const nameOf = useNameOf()
+  const nameOf = useNameOf(group.id)
   const people = usePeople()
   const timeZone = useTimeZone()
   const navigate = useNavigate()
@@ -648,8 +657,38 @@ function ImportBody({ group }: { group: MoneyGroup }) {
       value: f.id,
       label: t('transfer.import.leftOption', { name: f.name }),
     })),
+  ]
+  // Whoever may add people by name can do it right in the menu, for a name nobody here has.
+  const canAdd =
+    !group.is_direct &&
+    !group.archived_at &&
+    !!myRole &&
+    can(myRole, 'placeholder.add', { membersCanInvite: group.members_can_invite })
+  const taken = new Set(group.members.map((m) => m.display_name.trim().toLocaleLowerCase()))
+  const optionsFor = (name: string) => [
+    ...options_,
+    ...(canAdd && !taken.has(name.trim().toLocaleLowerCase())
+      ? [{ value: ADD_PERSON, label: t('transfer.import.addPerson', { name }) }]
+      : []),
     { value: SKIP_PERSON, label: t('transfer.import.skipPerson') },
   ]
+  const match = (index: number, id: string) =>
+    setMapping((m) => m.map((value, j) => (j === index ? id : value)))
+  const addPerson = useMutation({
+    mutationFn: ({ name }: { index: number; name: string }) =>
+      addPlaceholderMember(supabase, { groupId: group.id, displayName: name.trim() }),
+    onSuccess: async (id, { index, name }) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: groupKeys.all }),
+        queryClient.invalidateQueries({ queryKey: peopleKeys.placeholders(group.id) }),
+        queryClient.invalidateQueries({ queryKey: moneyKeys.people() }),
+        queryClient.invalidateQueries({ queryKey: moneyKeys.groupInfo(group.id) }),
+      ])
+      match(index, id)
+      toast.success(t('people.placeholder.added', { name: name.trim() }))
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  })
 
   const skippedBy = (reason: SkipReason) =>
     plan?.skipped.filter((s) => s.reason === reason).length ?? 0
@@ -780,10 +819,11 @@ function ImportBody({ group }: { group: MoneyGroup }) {
                       <Select
                         value={mapping[i] ?? ''}
                         onValueChange={(id) =>
-                          setMapping((m) => m.map((value, j) => (j === i ? id : value)))
+                          id === ADD_PERSON ? addPerson.mutate({ index: i, name }) : match(i, id)
                         }
+                        disabled={addPerson.isPending}
                         placeholder={t('transfer.import.notMatched')}
-                        options={options_}
+                        options={optionsFor(name)}
                       />
                     </Field>
                   )

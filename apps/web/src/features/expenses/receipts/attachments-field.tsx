@@ -87,7 +87,8 @@ export function AttachmentsField({
             </span>
           )}
         </span>
-        <Help topic="receipts" />
+        {/* Who can see them matters once there is something to see. */}
+        {value.length > 0 && <Help topic="receipts" />}
       </div>
       {status === 'loading' && <Spinner label={t('expenses.attachments.loading')} />}
       {status === 'failed' && (

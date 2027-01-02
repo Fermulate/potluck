@@ -39,7 +39,7 @@ export function MoneyPageShell({
   }, [onClose])
 
   return (
-    <div className="md:px-6 md:py-8 lg:py-10">
+    <div className="md:px-6 md:pt-8 md:pb-28 lg:py-10">
       <motion.section
         aria-labelledby="money-page-title"
         initial={desktop || reduced ? { opacity: 0 } : { y: '100%' }}

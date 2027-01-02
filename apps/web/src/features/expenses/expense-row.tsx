@@ -7,7 +7,7 @@ import { ArrowRightLeft, Repeat } from 'lucide-react'
 import type { ReactNode } from 'react'
 import {
   paidSummary,
-  settlementText,
+  settlementTitle,
   viewerLine,
   type NameOf,
   type ViewerLine,
@@ -186,7 +186,6 @@ export function SettlementRow({
    */
   square?: boolean
 }) {
-  const text = settlementText(settlement, viewerId, nameOf, locale)
   return (
     <div className="flex items-center pr-2 transition-colors duration-150 hover:bg-sunken/70">
       <Link
@@ -203,7 +202,7 @@ export function SettlementRow({
               <ArrowRightLeft className="size-5" />
             </span>
           }
-          title={text}
+          title={settlementTitle(settlement, viewerId, nameOf)}
           subtitle={
             settlement.note ?? (square ? t('balances.settledShort') : t('settle.paymentShort'))
           }

@@ -77,6 +77,22 @@ describe('SplitEditor locale', () => {
   })
 })
 
+describe('SplitEditor items', () => {
+  it('empties and refills who had an item in one tap', () => {
+    render(<Harness mode="itemized" />)
+    const item = t('expenses.itemizedEditor.untitled', { number: 1 })
+    const all = draft().items[0]!.userIds
+    fireEvent.click(
+      screen.getByRole('button', { name: t('expenses.itemizedEditor.noneLabel', { item }) }),
+    )
+    expect(draft().items[0]!.userIds).toEqual([])
+    fireEvent.click(
+      screen.getByRole('button', { name: t('expenses.itemizedEditor.allLabel', { item }) }),
+    )
+    expect(draft().items[0]!.userIds).toEqual(all)
+  })
+})
+
 describe('SplitEditor people', () => {
   it('offers adding someone new only when the form can', () => {
     const { unmount } = render(<Harness mode="equal" />)

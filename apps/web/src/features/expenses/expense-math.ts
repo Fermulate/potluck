@@ -219,6 +219,18 @@ export function groupCsv(
   )
 }
 
+/** "You paid Kai", "Kai paid you" or "Kai paid Lena": a payment whose amount stands beside it. */
+export function settlementTitle(
+  settlement: Pick<Settlement, 'from_user' | 'to_user'>,
+  viewerId: string,
+  nameOf: (id: string) => string,
+): string {
+  const { from_user: from, to_user: to } = settlement
+  if (from === viewerId) return t('settle.toPerson', { name: nameOf(to) })
+  if (to === viewerId) return t('settle.receiving', { name: nameOf(from) })
+  return t('settle.between', { from: nameOf(from), to: nameOf(to) })
+}
+
 /** "You paid Kai $20.00", "Kai paid you $20.00" or "Kai paid Lena $20.00". */
 export function settlementText(
   settlement: Settlement,

@@ -195,18 +195,15 @@ export function ScanReceipt({
           if (file) void read(file)
         }}
       />
-      <span className="inline-flex items-center gap-1">
-        <Button
-          variant="secondary"
-          size="sm"
-          leadingIcon={<ScanLine />}
-          onClick={pickAgain}
-          className="bg-card"
-        >
-          {t('expenses.scan.button')}
-        </Button>
-        <Help topic="receiptScan" />
-      </span>
+      <Button
+        variant="secondary"
+        size="sm"
+        leadingIcon={<ScanLine />}
+        onClick={pickAgain}
+        className="bg-card"
+      >
+        {t('expenses.scan.button')}
+      </Button>
       <Sheet open={state.phase !== 'idle'} onOpenChange={(open) => !open && close()}>
         <SheetContent
           title={
@@ -219,6 +216,7 @@ export function ScanReceipt({
           size={state.phase === 'review' ? 'lg' : 'md'}
           footer={footer}
         >
+          <Help topic="receiptScan" showLabel className="mb-4" />
           {state.phase === 'reading' && url && (
             <Reading url={url} stage={state.stage} progress={state.progress} />
           )}

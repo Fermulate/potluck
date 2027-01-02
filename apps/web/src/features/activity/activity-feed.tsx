@@ -48,7 +48,7 @@ export function ActivityFeed({ groupId, person }: { groupId?: string; person?: s
   useActivityRealtime()
   const me = useUserId()
   const people = usePeople()
-  const nameOf = useNameOf()
+  const nameOf = useNameOf(groupId)
   const timeZone = useTimeZone()
   const reduced = usePrefersReducedMotion()
   const groups = useMyGroups()
